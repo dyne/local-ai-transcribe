@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "oracle": "3e86d0db23a8f42580f4ea04369cd675ec6446da",
+  "fixed_before_native_implementation": true,
+  "samples": {"encoding": "IEEE754 float32 little endian", "maximum_absolute_error": 0.000001, "rms_error": 0.0000001},
+  "exact": ["frame and waveform lengths", "window rate and start", "VAD counters", "hangover state", "kept windows", "text", "segment timestamps", "serialized SRT and TXT"],
+  "repeat_reference": {"maximum_absolute_error": 0, "rms_error": 0},
+  "inference_scope": "same model revision, matched OpenVINO/GenAI/tokenizers release recorded in oracle/environment.json, CPU device and generation settings; other hardware requires separate observations"
+}

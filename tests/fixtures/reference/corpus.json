@@ -1,0 +1,85 @@
+{
+  "cases": [
+    {
+      "chunk_seconds": 30,
+      "file": "speech.wav",
+      "id": "speech",
+      "sha256": "1f39c722193e3d1b74c4818773503ca576dfa6b242435e0420d0c29eafd86fb1",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "silence.wav",
+      "id": "silence",
+      "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "weak-noisy.wav",
+      "id": "weak-noisy",
+      "sha256": "4c959569555a3134a4f0c63eac2253f3e6c1f2d2ea2f71fe9b11feb8d42f57c9",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "stereo-44100.wav",
+      "id": "stereo-44100",
+      "sha256": "7da0e815cd95b24148b6e7500539ce1e68ed4301ce02b2e3fb11d1e8a08dbed3",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "speech-48000.wav",
+      "id": "speech-48000",
+      "sha256": "a46db0d1340c8e784c9be79ac08d88f2d9d2acd133bd535ded3e048581e43043",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "unusual-11025.wav",
+      "id": "unusual-11025",
+      "sha256": "002791433b268f8582dcb710697cb344dccc077829bd0dbf42e49f9d455829f6",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "short-tail.wav",
+      "id": "short-tail",
+      "sha256": "ff81e418e39a9c5e913112d701a72f3244dedaf5fc7b7c53346d2ddf3f0d4bec",
+      "silence_detect": true
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "bypass.wav",
+      "id": "bypass",
+      "sha256": "1f39c722193e3d1b74c4818773503ca576dfa6b242435e0420d0c29eafd86fb1",
+      "silence_detect": false
+    },
+    {
+      "chunk_seconds": 6,
+      "file": "hangover.wav",
+      "id": "hangover",
+      "sha256": "d0c3f0936c4927b118493fe79cde7450d31988027216a084386395795eef33bb",
+      "silence_detect": true,
+      "vad": {
+        "min_utterance_ms": 210
+      }
+    },
+    {
+      "chunk_seconds": 30,
+      "file": "offset.mkv",
+      "id": "offset",
+      "sha256": "dbf8cea12b76261cff49a33ce288a3349325c94650d83eecae40a676d0b34d7d",
+      "silence_detect": true
+    }
+  ],
+  "generator_ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "seed": 20261213,
+  "source": {
+    "description": "John F. Kennedy inaugural address, 1961-01-20; first six seconds of sample",
+    "license": "US federal government work, public domain (17 USC 105)",
+    "sha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+    "url": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.6/samples/jfk.wav"
+  }
+}

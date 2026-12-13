@@ -1,0 +1,71 @@
+{
+  "archives": [
+    {
+      "archive": "openvino_genai_ubuntu24_2026.5.1.0_x86_64.tar.gz",
+      "bytes": 142799953,
+      "execution": "Linux configure/build/CTest and installed probe observed",
+      "genai_declared_version": "2026.5.1.0",
+      "native_extraction_python_artifacts": [],
+      "platform": "linux_x64",
+      "runtime_declared_version": "2026.5.1",
+      "sha256": "82448ac2dd1f89af7e69eb53885ef176ca3aae59e2c23d875fa23271116577b3",
+      "tokenizers_declared_version": "2026.5.1.0 (matched official archive)"
+    },
+    {
+      "archive": "openvino_genai_windows_2026.5.1.0_x86_64.zip",
+      "bytes": 265666980,
+      "execution": "Windows execution unobserved; archive/hash/CRC/declarations/DLL presence/extraction validated on Linux",
+      "genai_declared_version": "2026.5.1.0",
+      "native_extraction_python_artifacts": [],
+      "platform": "windows_x64",
+      "runtime_declared_version": "2026.5.1",
+      "sha256": "2b256746069443dacf4e90437ee824a6f0ae2a0ff691fefdda20f4df23aa3b64",
+      "tokenizers_declared_version": "2026.5.1.0 (matched official archive)"
+    }
+  ],
+  "comparison": {
+    "automatic_language_windows": 1,
+    "cpu_fallback": "same CPU, static property omitted, isolated fallback cache populated",
+    "retained_reference_windows": 9,
+    "segment_text": "exact",
+    "segment_timestamps": "exact",
+    "static_cpu_property": "rejected by CPU plugin",
+    "text": "exact after v2 strip"
+  },
+  "hardware": {
+    "cpu": "AMD Ryzen 7 PRO 8700GE w/ Radeon 780M Graphics ",
+    "gpu": "unobserved",
+    "npu": "unobserved",
+    "platform": "Linux-6.12.118+deb13-amd64-x86_64-with-glibc2.41",
+    "tested_device": "CPU"
+  },
+  "isolation": {
+    "child_process_trace": "unobserved; strace unavailable",
+    "configure_build_ctest": "PATH with native tools only; no Python executable",
+    "installed_probe": "outside source tree with PATH=/nonexistent and external native SDK",
+    "loaded_python_libraries": 0,
+    "sdk_package": "external runtime for probe; application packaging remains later work"
+  },
+  "loaded_versions": {
+    "genai_version": "2026.5.1.0-3735-bda821b6f4f",
+    "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1"
+  },
+  "model": {
+    "generation_config_sha256": "fc88d71574a6d528db596db83093f5ad56371518e78d3e117f77951356bc0419",
+    "repository": "OpenVINO/whisper-tiny-fp16-ov",
+    "revision": "44662d68573bd732e50fc295d1c1ec47e77f67df"
+  },
+  "native_expected_sha256": "779fec034b13a935be30249551758c96bc25a7f56da94b320b7e7ceb32fea4fd",
+  "observed_at": "2026-12-13T22:36:05.291240+00:00",
+  "oracle": "3e86d0db23a8f42580f4ea04369cd675ec6446da",
+  "reference_results_sha256": "1eff4e90705df76751340fd446f23211b8806561eb8f77a319f145f65fe2a13b",
+  "schema": 1,
+  "toolchain": {
+    "cmake": "3.31.6",
+    "cxx": "GCC 14.2.0",
+    "launcher": "ccache",
+    "native_cxx11_abi": 1,
+    "reference_wheel_cxx11_abi": 0,
+    "standard": "C++20"
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "cpu": "AMD Ryzen 7 PRO 8700GE w/ Radeon 780M Graphics ",
+  "device": "CPU",
+  "ffmpeg_libraries": {
+    "libavcodec": [
+      62,
+      28,
+      103
+    ],
+    "libavdevice": [
+      62,
+      3,
+      103
+    ],
+    "libavfilter": [
+      11,
+      14,
+      103
+    ],
+    "libavformat": [
+      62,
+      12,
+      103
+    ],
+    "libavutil": [
+      60,
+      26,
+      103
+    ],
+    "libswresample": [
+      6,
+      3,
+      103
+    ],
+    "libswscale": [
+      9,
+      5,
+      103
+    ]
+  },
+  "generation": {
+    "language": "<|en|>",
+    "return_timestamps": true,
+    "task": "transcribe"
+  },
+  "model_files": {
+    ".gitattributes": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+    "README.md": "c4ebea396c03a5279cbcc20068834d743e742a2e4aa58ff7079a7945e418521f",
+    "added_tokens.json": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+    "config.json": "0fa6716cbf0b29c17170bd357c40392e4028839fddfe67ec15fc58a20315b567",
+    "generation_config.json": "fc88d71574a6d528db596db83093f5ad56371518e78d3e117f77951356bc0419",
+    "merges.txt": "2df2990a395e35e8dfbc7511e08c12d56018d8d04691e0133e5d63b21e154dc6",
+    "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+    "openvino_decoder_model.bin": "c396b01cec40fe6873d7aa5a367ab8204175207cef4cb829027285f6200e69cb",
+    "openvino_decoder_model.xml": "c5514c5f035c64897415377d6eeb3ca545933630f0724a5a10005ca6910c049f",
+    "openvino_detokenizer.bin": "2542d1fe6c4c5d838e7b7c61b24996b94ae0cb54e64ff6dbaab2b9dd5ddd7ca0",
+    "openvino_detokenizer.xml": "393c5c1f6218793aed82034ddf00c4caa124e706f7b07a9cf5143a855acba9f7",
+    "openvino_encoder_model.bin": "3a5370a29ae8c03c1ec604414c2fafed0469ad7ff85a62c88e368ab7e1be6eb6",
+    "openvino_encoder_model.xml": "8fd7714cbf8d87edd826eb058ae5cd2a82e0c568008155d78d428ef0a366d0e9",
+    "openvino_tokenizer.bin": "846f3c65f7a71f120fce7aaaf41b342f0767eb13e3c4e7c2a54f1d49b5c38fda",
+    "openvino_tokenizer.xml": "6802fb8cb1ede2b66cdfd9727f3ac712365e869b2a70aa7517a2fdeca532c942",
+    "preprocessor_config.json": "994838f1fa6462c8b9b3c90edada831f11f3dd8b4664634e18f4694d005c9dbf",
+    "special_tokens_map.json": "e67ae3a0aaa99abcd9f187138e12db1f65c16a14761c50ef10eef2c174a7a691",
+    "tokenizer.json": "7b469ff15eb7816315aa45eec391f5943d639b9d73d110f5c003df5192fd54e3",
+    "tokenizer_config.json": "21a4fc0483c14b87f4e0bbc177a9a357479bfa7c95aaf21ad53d71e9c5afafb9",
+    "vocab.json": "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9"
+  },
+  "model_repo": "OpenVINO/whisper-tiny-fp16-ov",
+  "model_revision": "44662d68573bd732e50fc295d1c1ec47e77f67df",
+  "openvino": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "oracle": "3e86d0db23a8f42580f4ea04369cd675ec6446da",
+  "oracle_sources": {
+    "local_ai/__init__.py": "12f94ba34e50728c9413b6642faf6d64fab04e8883c07c3792c1efc19947010c",
+    "local_ai/cli.py": "de26f115bf22199e64ef62f020fc0798dfc42f93b024dde431d771bafbf97915",
+    "local_ai/infrastructure/__init__.py": "7f1cca7024f9293fbc3504d987ffb3ed9b30581d5abea23c8c476ce4362fc8d1",
+    "local_ai/infrastructure/openvino/__init__.py": "fbd6413a2a4c9cd0e14af2bb87d14eee4c909351882e45b0157791655ec6b12f",
+    "local_ai/infrastructure/openvino/runtime_env.py": "35cd1e85b234a691a9b3a82ebdbcaf86096059739ed024c6f5b88df4e2b71761",
+    "local_ai/infrastructure/openvino/whisper.py": "67f92c505420416f219dbfebc84dfbd20f6a577dcf22575a2d7bdde397b2ecab",
+    "local_ai/model_preparation.py": "fce49cd19e055ac4467eca67a60e5c8c82e3b21ff01e9f482f0a57aa840b8841",
+    "local_ai/shared/__init__.py": "f07d62aff23d87dee9c9ebe1ee79f85d2fc9f711f370259591a664123d0a92bc",
+    "local_ai/shared/domain/__init__.py": "8ab684f85039807c193f160fa1022170a9c71b3847abefa066f651acea35ea6b",
+    "local_ai/shared/domain/devices.py": "26be4c39507790e0bf746c99818c070ab399b449541165c780a45bc69f6666be",
+    "local_ai/shared/domain/errors.py": "a06fb9bc230a7175d67a7739da817ee7d165d23699c23c953b97b37977dac821",
+    "local_ai/shared/domain/models.py": "08e1b624ef33fac681e4363d13522551aac10872b94287c2c14eb5450b372e4b",
+    "local_ai/slices/__init__.py": "8bca90fef7010f5eb1009fd428b00110fcab2ecca6d43c78ec6ded8d59b84aac",
+    "local_ai/slices/voice/__init__.py": "1593cbce7b4c6ae7c7a09680ff910f996a551f1753e46c767036bc213ccff2de",
+    "local_ai/slices/voice/shared/__init__.py": "be589aa1daec4dd24e3692b415d41484c01014faa84de51b5b3ebf9b5faa0e2a",
+    "local_ai/slices/voice/shared/audio_processing.py": "967957aac043ae812b54c809ffccebf4ca2837e8d2b4c4c50264ccd8223e23ef",
+    "local_ai/slices/voice/shared/media_decode.py": "c6a9cd23f2a16a6ccc57fa14f1fd15747687af0484eb5fd4a46468a4984f0f23",
+    "local_ai/slices/voice/shared/transcript_policy.py": "e844f5f0b8b3d4d7a30dc21873fcf3f8887298fe04e4af56c80239e4a457ad03",
+    "local_ai/slices/voice/transcribe_file/__init__.py": "9eec603bd917e851a2928ba4191869f56b740f1a2ddd553c562dae4062f466dc",
+    "local_ai/slices/voice/transcribe_file/discovery.py": "8ab9c71373c55d36d9bcd53f56f2bb53c279567fc38930bb77a16bce27554054",
+    "local_ai/slices/voice/transcribe_file/request.py": "2a7057e6894d6b564459a5fd6dfb460f7839379ec9226c8d5b55a94be60a7982",
+    "local_ai/slices/voice/transcribe_file/response.py": "0f2017ad01be6a8a5e0631f8db3b4a8301bb798e54401c66f0191011f9780829",
+    "local_ai/slices/voice/transcribe_file/service.py": "54d35d4830b72a819b332a030424969d91073026af1458fe9db3040551951810",
+    "local_ai/slices/voice/transcribe_file/subtitles.py": "cd8548c4e24adbc6ddef6e74d213018568a3806e2aa5c44408f821849b7bc28a"
+  },
+  "packages": {
+    "PyYAML": "6.0.4",
+    "Pygments": "2.21.0",
+    "anyio": "4.16.0",
+    "av": "18.1.1",
+    "click": "8.5.1",
+    "cloudpickle": "3.1.3",
+    "contourpy": "1.3.3",
+    "cycler": "0.12.1",
+    "filelock": "4.5.3",
+    "fonttools": "4.69.1",
+    "fsspec": "2026.9.0",
+    "h11": "0.16.0",
+    "hf-xet": "1.8.2",
+    "httpcore2": "2.18.1",
+    "httpx2": "2.18.1",
+    "huggingface_hub": "2.7.0",
+    "idna": "3.22",
+    "iniconfig": "2.3.1",
+    "joblib": "1.6.0",
+    "kiwisolver": "1.5.1",
+    "matplotlib": "3.11.2",
+    "noisereduce": "3.0.3",
+    "numpy": "2.2.6",
+    "openvino": "2026.5.1",
+    "openvino-genai": "2026.5.1.0",
+    "openvino-telemetry": "2026.5.1",
+    "openvino-tokenizers": "2026.5.1.0",
+    "packaging": "26.4",
+    "pillow": "13.0.0",
+    "pip": "24.0",
+    "pluggy": "1.7.0",
+    "pyparsing": "3.3.3",
+    "pytest": "9.2.0",
+    "python-dateutil": "4.0.0",
+    "scipy": "1.17.1",
+    "setuptools": "65.5.0",
+    "tqdm": "4.70.1",
+    "truststore": "0.10.5",
+    "typing_extensions": "4.16.0",
+    "tzdata": "2026.6",
+    "webrtcvad-wheels": "2.0.14.post1"
+  },
+  "platform": "Linux-6.12.118+deb13-amd64-x86_64-with-glibc2.41",
+  "python": "3.11.11 (main, Dec  6 2024, 20:02:44) [Clang 18.1.8 ]"
+}
