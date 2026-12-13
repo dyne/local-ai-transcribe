@@ -1,0 +1,60 @@
+{
+  "oracle": "v2.2.0 iter_media_chunks",
+  "cases": [
+    {
+      "id": "partial-split",
+      "file": "partial-split.txt",
+      "sha256": "ef62e5f6d98dbb6a83ba0d0bf5933e300a08089243c747c1c8371db5d24a5377"
+    },
+    {
+      "id": "origin-gap",
+      "file": "origin-gap.txt",
+      "sha256": "fc988e8ee83c28ae36fee5f4ad8a5ef5e4420b1e9517d466ff08931e755ebad7"
+    },
+    {
+      "id": "missing-pts-rate",
+      "file": "missing-pts-rate.txt",
+      "sha256": "46ca1a6004ef6864ee611afbd44ce9680236eec64255bc9292d259adfcdaeff9"
+    },
+    {
+      "id": "initial-missing-pts",
+      "file": "initial-missing-pts.txt",
+      "sha256": "2f8750d808a8952c82e6109c6ca7c7c1c1d9c07d8d5f609ed2dc97411326ab16"
+    },
+    {
+      "id": "threshold-10ms",
+      "file": "threshold-10ms.txt",
+      "sha256": "06687054983401d57aed9f76d6816058d085a21e377682c3268857e67f3cfb63"
+    },
+    {
+      "id": "threshold-one-sample",
+      "file": "threshold-one-sample.txt",
+      "sha256": "acbcbfdf8529869100fccc0e24f6e1f976cd3e8393ade6a387a706c243684e60"
+    },
+    {
+      "id": "backward-gap",
+      "file": "backward-gap.txt",
+      "sha256": "1c1c0fa96a9bdc87ed2cbe9316fc58f872618be586b8508a0a43d965969a73e4"
+    },
+    {
+      "id": "negative-start",
+      "file": "negative-start.txt",
+      "sha256": "affa5c67caf7307f98b046a5538dbd3092e17fb42b5038bba381204f50cace00"
+    },
+    {
+      "id": "fractional-ceiling",
+      "file": "fractional-ceiling.txt",
+      "sha256": "88c1ae997111f5649025b7bfa96b6b2787e07288fc512371e72e788276a75528"
+    },
+    {
+      "id": "rate-transition",
+      "file": "rate-transition.txt",
+      "sha256": "a27aa89d4beb03585d0ea3c58b583d7bddfc1815d4eab1cd91ac0cb913dff5fa"
+    },
+    {
+      "id": "empty-skipped",
+      "file": "empty-skipped.txt",
+      "sha256": "3ee2d842806ec88a01e32bfabfba3296ea430dc10471b423dc64ca596c7ac83b"
+    }
+  ]
+}

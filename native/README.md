@@ -6,6 +6,45 @@ and timestamped segments as JSON. Media decoding, preprocessing, transcript
 suppression, model downloads and application CLI behavior belong to later
 targets. The existing v2 application remains unchanged.
 
+`transcribe-media` now provides a streaming first-audio-track reader and a
+frame normalization function. It owns FFmpeg resources through RAII, receives
+all frames from each packet and drains the decoder at EOF. It supports packed
+and planar unsigned 8-bit, signed 16/32/64-bit, float32 and float64 samples.
+Channels are averaged before float32 conversion, integer scaling and clipping,
+matching v2; NaNs remain available for the later sanitation stage. Each returned
+frame owns only its mono samples.
+Contiguous channel means retain NumPy 2.2.6's pairwise reduction order, while
+multi-sample planar means retain channel-by-channel accumulation. The adapted
+reduction's BSD notice is in `native/third-party/NUMPY-LICENSE.txt` and must
+accompany distributions containing it.
+
+`MediaReader` returns lazy mono windows of at most 30 seconds. It subtracts the
+container origin from frame timestamps, advances absent timestamps from the
+previous frame end, and flushes before a sample-rate change or a gap larger
+than `max(0.01, 1/rate)` seconds. Partial tails and source offsets remain intact.
+Each chunk carries the first audio track's end time relative to the origin,
+falling back to container duration when track duration is unavailable, or an
+unknown total. This metadata supports progress without scanning all audio.
+An injected decoded-frame source exercises missing timestamps and rate changes.
+The production reader owns its FFmpeg input and closes it when stopped early.
+
+Native builds also require FFmpeg development headers and shared libraries
+(`libavformat`, `libavcodec`, `libavutil`) with the AVChannelLayout API (FFmpeg
+5 or newer). Supply an SDK prefix through `CMAKE_PREFIX_PATH` when they are
+outside the default compiler search paths. Linux decoding was checked with
+FFmpeg 7.1.5 (libavformat 61.7.103, libavcodec 61.19.101, libavutil 59.39.100).
+The reference job uses PyAV's FFmpeg 8 libraries; the committed PCM frame
+lengths and samples meet the same acceptance bounds through both versions.
+`ctest --test-dir build/native-probe -R '^media_' --output-on-failure` exercises
+normalization, per-frame reference lengths and sample errors, codec tails,
+first-track selection, and invalid inputs without Python or a model.
+Window tests also compare exact L1 starts, rates, duration and decoded samples,
+plus synthetic clock fixtures captured through v2.2.0. A native memory test
+creates and removes sparse 60-second and 7200-second PCM files, checks every
+sample/window, and on Linux compares peak RSS with an 8 MiB growth bound for
+the 120-fold input increase. Windows RSS measurement remains unavailable in
+this harness; Windows execution has not been observed.
+
 The probe starts with the export's generation configuration, then sets the
 `transcribe` task, segment timestamps, and an optional language. It first passes
 `STATIC_PIPELINE=true` and `CACHE_DIR`. Only the exact `CPU` device retries after

@@ -1,0 +1,375 @@
+#include "media_decode.hpp"
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/error.h>
+#include <libavutil/samplefmt.h>
+}
+
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+
+namespace transcribe {
+namespace {
+
+void check(int result, const char* operation) {
+    if (result < 0) {
+        char message[AV_ERROR_MAX_STRING_SIZE]{};
+        av_strerror(result, message, sizeof(message));
+        throw std::runtime_error(std::string(operation) + ": " + message);
+    }
+}
+
+double timestamp_seconds(std::int64_t timestamp, AVRational base) {
+    // Multiply the integer numerator before division, as PyAV's Fraction does.
+    return static_cast<double>(timestamp) * base.num / base.den;
+}
+
+void validate_chunk_seconds(double seconds) {
+    if (!std::isfinite(seconds) || seconds <= 0 || seconds > 30) {
+        throw std::invalid_argument("chunk_seconds must be greater than 0 and at most 30");
+    }
+}
+
+template<class T>
+T pairwise_sum(const auto& sample, std::size_t first, std::size_t count) {
+    // NumPy 2.2.6 loops_utils.h.src reduction order, adapted to a sample accessor.
+    // Copyright NumPy Developers; see third-party/NUMPY-LICENSE.txt.
+    if (count < 8) {
+        T sum = -0.0;
+        for (std::size_t channel = 0; channel < count; ++channel) sum += sample(first + channel);
+        return sum;
+    }
+    if (count <= 128) {
+        std::array<T, 8> lanes;
+        for (std::size_t lane = 0; lane < lanes.size(); ++lane) lanes[lane] = sample(first + lane);
+        std::size_t channel = 8;
+        for (; channel < count - count % 8; channel += 8) {
+            for (std::size_t lane = 0; lane < lanes.size(); ++lane) {
+                lanes[lane] += sample(first + channel + lane);
+            }
+        }
+        T sum = ((lanes[0] + lanes[1]) + (lanes[2] + lanes[3])) +
+                ((lanes[4] + lanes[5]) + (lanes[6] + lanes[7]));
+        for (; channel < count; ++channel) sum += sample(first + channel);
+        return sum;
+    }
+    const auto half = (count / 2) - (count / 2) % 8;
+    return pairwise_sum<T>(sample, first, half) + pairwise_sum<T>(sample, first + half, count - half);
+}
+
+template<class T>
+std::vector<float> normalize(const AVFrame& frame, bool planar) {
+    const auto channels = static_cast<std::size_t>(frame.ch_layout.nb_channels);
+    const auto count = static_cast<std::size_t>(frame.nb_samples);
+    if (count > std::numeric_limits<std::size_t>::max() / channels / sizeof(T)) {
+        throw std::runtime_error("Audio frame size overflow");
+    }
+    std::vector<float> output(count);
+    // NumPy means accumulate integers/doubles in double and float32 in float32.
+    using Accumulator = std::conditional_t<std::is_same_v<T, float>, float, double>;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto channel_sample = [&](std::size_t channel) -> T {
+            const auto* data = frame.extended_data[planar ? channel : 0];
+            if (!data) throw std::runtime_error("Missing audio sample plane");
+            T sample;
+            const auto offset = planar ? i : i * channels + channel;
+            std::memcpy(&sample, data + offset * sizeof(T), sizeof(T));
+            return sample;
+        };
+        float sample;
+        if (channels == 1) {
+            // v2 flattens mono without a mean: preserve signed zero and avoid
+            // int64 -> double -> float32 double rounding at integer midpoints.
+            sample = static_cast<float>(channel_sample(0));
+        } else {
+            Accumulator sum = 0;
+            // Packed channels form the contiguous reduction axis. A one-sample
+            // planar array has that same axis; other planar frames accumulate
+            // channel planes sequentially while NumPy iterates across samples.
+            if (!planar || count == 1) sum += pairwise_sum<Accumulator>(channel_sample, 0, channels);
+            else {
+                for (std::size_t channel = 0; channel < channels; ++channel) sum += channel_sample(channel);
+            }
+            sample = static_cast<float>(sum / static_cast<Accumulator>(channels));
+        }
+        if constexpr (std::is_integral_v<T>) {
+            if constexpr (std::is_unsigned_v<T>) {
+                sample = (sample - 128.0F) / 128.0F;
+            } else {
+                sample /= std::ldexp(1.0F, std::numeric_limits<T>::digits);
+            }
+        }
+        // std::clamp also preserves NaN for the later sanitation stage.
+        output[i] = std::clamp(sample, -1.0F, 1.0F);
+    }
+    return output;
+}
+
+} // namespace
+
+std::vector<float> decode_audio_frame(const AVFrame& frame) {
+    if (frame.nb_samples < 0) throw std::runtime_error("Invalid audio sample count");
+    if (frame.nb_samples == 0) return {};
+    if (frame.ch_layout.nb_channels <= 0 || !frame.extended_data) {
+        throw std::runtime_error("Invalid audio channel layout");
+    }
+    const auto format = static_cast<AVSampleFormat>(frame.format);
+    const bool planar = av_sample_fmt_is_planar(format) != 0;
+    switch (av_get_packed_sample_fmt(format)) {
+    case AV_SAMPLE_FMT_U8: return normalize<std::uint8_t>(frame, planar);
+    case AV_SAMPLE_FMT_S16: return normalize<std::int16_t>(frame, planar);
+    case AV_SAMPLE_FMT_S32: return normalize<std::int32_t>(frame, planar);
+    case AV_SAMPLE_FMT_S64: return normalize<std::int64_t>(frame, planar);
+    case AV_SAMPLE_FMT_FLT: return normalize<float>(frame, planar);
+    case AV_SAMPLE_FMT_DBL: return normalize<double>(frame, planar);
+    default: throw std::runtime_error("Unsupported audio sample format");
+    }
+}
+
+struct AudioReader::Impl {
+    AVFormatContext* format = nullptr;
+    AVCodecContext* codec = nullptr;
+    AVPacket* packet = nullptr;
+    AVFrame* frame = nullptr;
+    int stream_index = -1;
+    bool draining = false;
+    bool finished = false;
+    bool decoded = false;
+
+    ~Impl() {
+        av_frame_free(&frame);
+        av_packet_free(&packet);
+        avcodec_free_context(&codec);
+        avformat_close_input(&format);
+    }
+};
+
+AudioReader::AudioReader(const std::filesystem::path& path) : impl_(std::make_unique<Impl>()) {
+    auto& state = *impl_;
+    const auto utf8 = path.u8string();
+    const std::string filename(utf8.begin(), utf8.end());
+    check(avformat_open_input(&state.format, filename.c_str(), nullptr, nullptr), "Open media");
+    check(avformat_find_stream_info(state.format, nullptr), "Read media streams");
+    for (unsigned i = 0; i < state.format->nb_streams; ++i) {
+        if (state.format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+            state.stream_index = static_cast<int>(i);
+            break;
+        }
+    }
+    if (state.stream_index < 0) throw std::runtime_error("No decodable audio stream found");
+    const auto* parameters = state.format->streams[state.stream_index]->codecpar;
+    const auto* decoder = avcodec_find_decoder(parameters->codec_id);
+    if (!decoder) throw std::runtime_error("No decoder for first audio stream");
+    state.codec = avcodec_alloc_context3(decoder);
+    state.packet = av_packet_alloc();
+    state.frame = av_frame_alloc();
+    if (!state.codec || !state.packet || !state.frame) throw std::bad_alloc();
+    check(avcodec_parameters_to_context(state.codec, parameters), "Copy audio parameters");
+    state.codec->pkt_timebase = state.format->streams[state.stream_index]->time_base;
+    check(avcodec_open2(state.codec, decoder, nullptr), "Open audio decoder");
+}
+
+AudioReader::~AudioReader() = default;
+
+double AudioReader::origin_seconds() const {
+    const auto start = impl_->format->start_time;
+    return start == AV_NOPTS_VALUE ? 0 : static_cast<double>(start) / AV_TIME_BASE;
+}
+
+std::optional<double> media_duration_seconds(const MediaTiming& timing) {
+    std::optional<double> duration;
+    if (timing.audio_duration_seconds) {
+        const double start = timing.audio_start_seconds.value_or(timing.origin_seconds);
+        duration = start - timing.origin_seconds + *timing.audio_duration_seconds;
+    } else duration = timing.container_duration_seconds;
+    if (duration && std::isfinite(*duration) && *duration > 0) return duration;
+    return std::nullopt;
+}
+
+std::optional<double> AudioReader::duration_seconds() const {
+    MediaTiming timing;
+    timing.origin_seconds = origin_seconds();
+    const auto* stream = impl_->format->streams[impl_->stream_index];
+    if (stream->duration != AV_NOPTS_VALUE) {
+        timing.audio_duration_seconds = timestamp_seconds(stream->duration, stream->time_base);
+        if (stream->start_time != AV_NOPTS_VALUE) {
+            timing.audio_start_seconds = timestamp_seconds(stream->start_time, stream->time_base);
+        }
+    }
+    if (impl_->format->duration != AV_NOPTS_VALUE) {
+        timing.container_duration_seconds = static_cast<double>(impl_->format->duration) / AV_TIME_BASE;
+    }
+    return media_duration_seconds(timing);
+}
+
+bool AudioReader::next(AudioFrame& output) {
+    auto& state = *impl_;
+    if (state.finished) return false;
+    while (true) {
+        const int received = avcodec_receive_frame(state.codec, state.frame);
+        if (received >= 0) {
+            // Unref even if conversion or the caller's allocation fails.
+            struct FrameRelease {
+                AVFrame* frame;
+                ~FrameRelease() { av_frame_unref(frame); }
+            } release{state.frame};
+            auto audio = decode_audio_frame(*state.frame);
+            if (audio.empty()) continue;
+            if (state.frame->sample_rate <= 0) throw std::runtime_error("Invalid audio sample rate");
+            output.audio = std::move(audio);
+            output.sample_rate = state.frame->sample_rate;
+            output.time_seconds.reset();
+            if (state.frame->pts != AV_NOPTS_VALUE) {
+                output.time_seconds = timestamp_seconds(state.frame->pts,
+                    state.format->streams[state.stream_index]->time_base);
+            }
+            state.decoded = true;
+            return true;
+        }
+        if (received == AVERROR_EOF) {
+            state.finished = true;
+            if (!state.decoded) throw std::runtime_error("No decodable audio stream found");
+            return false;
+        }
+        if (received != AVERROR(EAGAIN)) check(received, "Decode audio frame");
+        if (state.draining) throw std::runtime_error("Audio decoder requested input after drain");
+
+        int read;
+        do {
+            av_packet_unref(state.packet);
+            read = av_read_frame(state.format, state.packet);
+        } while (read >= 0 && state.packet->stream_index != state.stream_index);
+        if (read == AVERROR_EOF) {
+            check(avcodec_send_packet(state.codec, nullptr), "Drain audio decoder");
+            state.draining = true;
+        } else {
+            check(read, "Read media packet");
+            const int sent = avcodec_send_packet(state.codec, state.packet);
+            av_packet_unref(state.packet);
+            // receive_frame already requested input, so send cannot return EAGAIN.
+            check(sent, "Submit audio packet");
+        }
+    }
+}
+
+struct MediaReader::Impl {
+    std::unique_ptr<AudioReader> reader;
+    FrameSource source;
+    double origin = 0;
+    std::optional<double> duration;
+    double chunk_seconds = 30;
+    AudioFrame frame;
+    std::vector<float> buffer;
+    std::size_t used = 0;
+    std::size_t position = 0;
+    int sample_rate = 0;
+    double window_start = 0;
+    double frame_start = 0;
+    double next_time = 0;
+    bool have_frame = false;
+    bool reconfigure = false;
+    bool eof = false;
+    bool decoded = false;
+
+    void emit(MediaChunk& output) {
+        output.audio.assign(buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(used));
+        output.sample_rate = sample_rate;
+        output.start_seconds = window_start;
+        output.total_seconds = duration;
+        used = 0;
+    }
+};
+
+MediaReader::MediaReader(const std::filesystem::path& path, double chunk_seconds)
+    : impl_(std::make_unique<Impl>()) {
+    validate_chunk_seconds(chunk_seconds);
+    auto& state = *impl_;
+    state.chunk_seconds = chunk_seconds;
+    state.reader = std::make_unique<AudioReader>(path);
+    state.origin = state.reader->origin_seconds();
+    state.duration = state.reader->duration_seconds();
+    state.source = [reader = state.reader.get()](AudioFrame& frame) { return reader->next(frame); };
+}
+
+MediaReader::MediaReader(FrameSource source, MediaTiming timing, double chunk_seconds)
+    : impl_(std::make_unique<Impl>()) {
+    validate_chunk_seconds(chunk_seconds);
+    if (!source) throw std::invalid_argument("Missing decoded frame source");
+    impl_->source = std::move(source);
+    impl_->origin = timing.origin_seconds;
+    impl_->duration = media_duration_seconds(timing);
+    impl_->chunk_seconds = chunk_seconds;
+}
+
+MediaReader::~MediaReader() = default;
+
+bool MediaReader::next(MediaChunk& output) {
+    auto& state = *impl_;
+    while (true) {
+        if (state.have_frame) {
+            if (state.reconfigure) {
+                if (state.used) {
+                    state.emit(output);
+                    return true;
+                }
+                const auto capacity = std::max<std::size_t>(1,
+                    static_cast<std::size_t>(state.frame.sample_rate * state.chunk_seconds));
+                std::vector<float>(capacity).swap(state.buffer);
+                state.sample_rate = state.frame.sample_rate;
+                state.reconfigure = false;
+            }
+            if (state.position == state.frame.audio.size()) {
+                state.next_time = state.frame_start +
+                    static_cast<double>(state.frame.audio.size()) / state.sample_rate;
+                state.have_frame = false;
+                state.decoded = true;
+                continue;
+            }
+            if (state.used == 0) state.window_start = state.frame_start +
+                static_cast<double>(state.position) / state.sample_rate;
+            const auto count = std::min(state.buffer.size() - state.used,
+                state.frame.audio.size() - state.position);
+            std::copy_n(state.frame.audio.begin() + static_cast<std::ptrdiff_t>(state.position), count,
+                state.buffer.begin() + static_cast<std::ptrdiff_t>(state.used));
+            state.used += count;
+            state.position += count;
+            if (state.used == state.buffer.size()) {
+                state.emit(output);
+                return true;
+            }
+        } else if (state.eof) {
+            if (state.used) {
+                state.emit(output);
+                return true;
+            }
+            if (!state.decoded) throw std::runtime_error("No decodable audio stream found");
+            return false;
+        } else {
+            if (!state.source(state.frame)) {
+                state.eof = true;
+                continue;
+            }
+            if (state.frame.audio.empty()) continue;
+            const int rate = state.frame.sample_rate;
+            if (rate <= 0) throw std::runtime_error("Invalid audio sample rate");
+            state.frame_start = state.frame.time_seconds ? *state.frame.time_seconds - state.origin : state.next_time;
+            if (!std::isfinite(state.frame_start)) throw std::runtime_error("Invalid audio frame timestamp");
+            state.reconfigure = rate != state.sample_rate ||
+                std::abs(state.frame_start - state.next_time) > std::max(0.01, 1.0 / rate);
+            state.position = 0;
+            state.have_frame = true;
+        }
+    }
+}
+
+} // namespace transcribe
