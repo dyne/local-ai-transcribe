@@ -1,0 +1,143 @@
+[
+  {
+    "audio": "speech-0-resampled.f32",
+    "audio_sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e",
+    "id": "speech_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 6.0,
+        "start": 0.0,
+        "text": " And so my fellow American, ask not what you are coming."
+      }
+    ],
+    "text": "And so my fellow American, ask not what you are coming."
+  },
+  {
+    "audio": "weak-noisy-0-resampled.f32",
+    "audio_sha256": "bf51c6c36949c7cb877109d1976167e0b2c59661cf9fbef82c203854812de543",
+    "id": "weak-noisy_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 2.0,
+        "start": 0.0,
+        "text": " And go like all of her."
+      },
+      {
+        "end": 4.0,
+        "start": 3.0,
+        "text": " And not."
+      },
+      {
+        "end": 6.0,
+        "start": 5.0,
+        "text": " Like you all come."
+      }
+    ],
+    "text": "And go like all of her. And not. Like you all come."
+  },
+  {
+    "audio": "stereo-44100-0-resampled.f32",
+    "audio_sha256": "b68b2e5d236aadc7220cf7c510c025e7f566189fa796ffe33ef66b01dccd90ae",
+    "id": "stereo-44100_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 6.0,
+        "start": 0.0,
+        "text": " And so my fellow American, as not what you are coming."
+      }
+    ],
+    "text": "And so my fellow American, as not what you are coming."
+  },
+  {
+    "audio": "speech-48000-0-resampled.f32",
+    "audio_sha256": "4968493bbfb4bcceada451700d34975b827bb1245e170632887827c39e136798",
+    "id": "speech-48000_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 6.0,
+        "start": 0.0,
+        "text": " And so my fellow Merrick, as not what you are coming."
+      }
+    ],
+    "text": "And so my fellow Merrick, as not what you are coming."
+  },
+  {
+    "audio": "unusual-11025-0-resampled.f32",
+    "audio_sha256": "11fa4512b55469889f21af1bdd7dd1b9bac02e50eea7673d3342077188a3e6c6",
+    "id": "unusual-11025_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 2.3999998569488525,
+        "start": 0.0,
+        "text": " And so my fellow American,"
+      },
+      {
+        "end": 6.119999885559082,
+        "start": 3.119999885559082,
+        "text": " and not what you are coming."
+      }
+    ],
+    "text": "And so my fellow American, and not what you are coming."
+  },
+  {
+    "audio": "bypass-0-resampled.f32",
+    "audio_sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda",
+    "id": "bypass_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 6.059999942779541,
+        "start": 0.0,
+        "text": " And so my fellow Americans ask not what you are coming"
+      }
+    ],
+    "text": "And so my fellow Americans ask not what you are coming"
+  },
+  {
+    "audio": "hangover-0-resampled.f32",
+    "audio_sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e",
+    "id": "hangover_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 6.0,
+        "start": 0.0,
+        "text": " And so my fellow American, ask not what you are coming."
+      }
+    ],
+    "text": "And so my fellow American, ask not what you are coming."
+  },
+  {
+    "audio": "hangover-1-resampled.f32",
+    "audio_sha256": "2b8701cc1987e3b544c243cbd3d8e0c4dc32557c6d4fe129cf639b2f2891746c",
+    "id": "hangover_1",
+    "sample_count": 3360,
+    "segments": [
+      {
+        "end": 2.0,
+        "start": 0.0,
+        "text": " you"
+      }
+    ],
+    "text": "you"
+  },
+  {
+    "audio": "offset-0-resampled.f32",
+    "audio_sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e",
+    "id": "offset_0",
+    "sample_count": 96000,
+    "segments": [
+      {
+        "end": 6.0,
+        "start": 0.0,
+        "text": " And so my fellow American, ask not what you are coming."
+      }
+    ],
+    "text": "And so my fellow American, ask not what you are coming."
+  }
+]

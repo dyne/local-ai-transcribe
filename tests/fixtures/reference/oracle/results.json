@@ -1,0 +1,6386 @@
+[
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "554dadf2717e21f42e7f4a0b51d30ccd116a53bc13298b525e8a585b427584fb",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3de287e266bfb2bb04c8effbace2944c2917b44083640e4f3e2c7d19d250a3c4",
+        "time": 0.064
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d81051d2d18c5a977340e6dc577c2b71102335fbde096452e275651ca7968cd1",
+        "time": 0.128
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "435b7670b9770a8cd0d9d46279026f97da56d8c43985bca64ca392df96d53b40",
+        "time": 0.192
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0ff1060edf397fe9d5eb0013a5cac684dbaf04f88e042641265bd7a4daf26b2e",
+        "time": 0.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "09751e6cc7b170c4e3f8bf0af72a4ed4e7dc8f264e2356422da4d69275b16f38",
+        "time": 0.32
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d6cb529783f3d64dc2aca72b5d9a338524c4010ea99bef201080a3d515a2a75",
+        "time": 0.384
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a751bb73b86fc3dd643701b03bb9c24eeff492f9e1369fdc6a3d52d1b355f626",
+        "time": 0.448
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "36672410ce4df68066baedd94f648db838a7bc6101505e685e5cb2ba8a9824c4",
+        "time": 0.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc4f8a5b79b5f44954e3bff0068133d2b34aa5ca4fb142e102eae9e136b8b878",
+        "time": 0.576
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "892ab5f0d7a4b836b8e12b9581c1cb7c5bbc0cb6c76b859656f2b5c5df63c0d0",
+        "time": 0.64
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4f2f9c4cad2c33c69277971cf7fd5a35e21f13832940a8784674f5d37bf41f76",
+        "time": 0.704
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5be08979dcf17185e0789e57f222bcb4b8ff0d0c8b38dbd34b74ad951f416c64",
+        "time": 0.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "72b41c9080a12f6d3394ca0a9e718d179440000f25d06b187c0c8a20c55a1b6c",
+        "time": 0.832
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dca356573081d915404fa7f15ca11fbf52184e64916f8b65d4f97f6016224786",
+        "time": 0.896
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ec2ef9735383696287adba55a9898db7b8c281fc8f028be146024337a02b3674",
+        "time": 0.96
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d316e963da5b58f533592b81b937784e41e5f48b982c22fc3a1b76f73972e0",
+        "time": 1.024
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cf726220edc380ae406ae189c47f91221815eb9aaca90e1ab87edea1a9be0b81",
+        "time": 1.088
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bbbf1849b154a484472ea5e64621301e9151226e05bb9ff218abfd385da3c554",
+        "time": 1.152
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b95e88a242cf651b8ed2a9c9c0672e071a0ba964b921293a64261e5113bd4946",
+        "time": 1.216
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "11e5c5dd6b6bc3326fdefab948929ecde2b7faed69de5007d98117add4d35796",
+        "time": 1.28
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c0bdec0fd5895ae57037db505608c9be7ee80f1185ad492778efeced0b3c3059",
+        "time": 1.344
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "54e1098d326e85d2c9f24b5bd80e64bb136c36b369a0a88013c1d93b3d3afef3",
+        "time": 1.408
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5fb586e148ee2c02445c273ea69e25afa5c4f757ea38f40904b29282dd61e0b3",
+        "time": 1.472
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8f318b4eb397333ca6c267d5a9c8b068d9d1d6e7bfdb3f05753f6fc12925e7ee",
+        "time": 1.536
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e57db52927eb1b4400994d365ca3facbd099b3de5c31b1aaa618ef54d219102b",
+        "time": 1.6
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b91f3eaad7dc2552c63f34687f25125cdd33d99e6c8b718fb5570ebc354a9664",
+        "time": 1.664
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0c3a111fe6eaee28d1d5f0e98cf8684cc0b780158c18c1acf46fe9889b5bf6fb",
+        "time": 1.728
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3f00adc0ccfadc720145f4e99dad7fd883c1a49c0f78c9048936a9591ac3b24f",
+        "time": 1.792
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b8e7ebcd0d1f210db893fed59da1bea8add2cc0be669a5b88181a9b654f1d0da",
+        "time": 1.856
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "45c40ef31e12de37ea0ef18c21e68dd5275471d0eaed5c6c19b68e7e5e67e6ed",
+        "time": 1.92
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4578ed2d18c0952e0ffcc041716993483f5d61e2c6e99dc96b8371cbb77d07a0",
+        "time": 1.984
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1d23815a36041e26dd8425a88703928aa00a9818d22d0019f5fd852eaac9649e",
+        "time": 2.048
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "987d52d98e20fcfa992f71f9e98642f9e90bea2f724c858fc709508e37803c02",
+        "time": 2.112
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "49c847e29a830ada10e496672397752be065cdedbbb857041baafe4f99fbc5ff",
+        "time": 2.176
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4ab2a5c27782bb6940f03b5757e1269cc49b7fc8ff0d90597d8bcc10834f2778",
+        "time": 2.24
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d706f0018b8341f8a7316ea37fe23a7a233c6a00fc68cbead5ad47f314e38ce",
+        "time": 2.304
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e84dfa0b0453c849c1dda07c713098f1f8c9a44af6c71a1224e60c8f82090915",
+        "time": 2.368
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bd4dec1bfa548342148a442f7953375e74e1f73e6d5bb3dc8dfb6459344fde7d",
+        "time": 2.432
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fa9c0f5a15f96aeb6e8c2e6fc434c71f1c3e940c926c67451cec34228d4c1ced",
+        "time": 2.496
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e4e2ec4db7d01853ecf1d4decb9409e84a5605770930c287f7b6ab02d2403a97",
+        "time": 2.56
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b37b87d5e6e5128e836a43bbdff526c550fbc70575a87db24476ca7ff7273f7e",
+        "time": 2.624
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd117ebb48fb94fc514a13fe4df2cbffeb76635187466e9af320f78f119c8efe",
+        "time": 2.688
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd0030809edea7c4354ddb2ece4b9924c3c6f360c4da692dc4323da2ee11a433",
+        "time": 2.752
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9e850147dc6a0bcc769f04ed7595dc083cfa81bf348b2e327ac83336fed90f56",
+        "time": 2.816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "454916b6649643c82224f7fd325a9441df9884e695bc49d16fe9d1c509cb75e1",
+        "time": 2.88
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "829cf0b1b48c7261cc80da2ef841e333c5b7332c3f9b7cd2d58a2f85b8c89b2c",
+        "time": 2.944
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8c6863eaa4fc17c781f779a2ebad46d24411c1b13776ec86a3f5e66a477c2279",
+        "time": 3.008
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4bfb8acb81ebc0dd2c160e46d7751ecca575f27c1bc8ea1497fe3d7c440b4d0e",
+        "time": 3.072
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc3c676c4ba278defeb564db549691fd6d84c1fc7a34ee175910b5bbe3e979bb",
+        "time": 3.136
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "61f86a0a22df9b42263734c9971f28c757b6b4fba7652569b5b81db429dd78e7",
+        "time": 3.2
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e88628cf38477e6a9df2a9d3cf510ffbfc0e40d259affa33749fd3e1cb99515a",
+        "time": 3.264
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "84333f04181422242e86b860e4804a3ddebdf5e87e25f716963d5c480d889725",
+        "time": 3.328
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5d8abd0739a13d515bdb799158694bfd1c611f3df0e32b30e30b749360275618",
+        "time": 3.392
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "57cf3afd5fffa2a4b18b7ef04419a426cfe9a93bb8e23dbf63a5a208eec02785",
+        "time": 3.456
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2ea4e54716c6cb91f180977abec5cee8c7dad3e2493c6514fb650f62b2132c58",
+        "time": 3.52
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a7a93586b21ef2cc7f7dc4227ade745a7be4b4846c58e32a467635337cc5fe70",
+        "time": 3.584
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "08864d2966742d6f31953e7eee961cc60e0f0d6a650004083eb29a71dd3cd1a9",
+        "time": 3.648
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "88721c88871d919744126ae0c8d1d759f2817c1be9a0c7da7cce34b9ed6cfa50",
+        "time": 3.712
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cac050bedaed35e5dc522e9346199ef1c38c9387a461b006e305c5bd6ce7f568",
+        "time": 3.776
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2a953fa5e6531eadeb9f4b206b3a60885450f019a821a5584db5851ebcc05694",
+        "time": 3.84
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dc2223c2ed8362689f679803bc8856234b39018e6789ee5752577c24a9fdc41a",
+        "time": 3.904
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2fc194fb6a9b433d31c6f8094063fbdda50fc5f122ce7e1c052436964293e761",
+        "time": 3.968
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bac7547253a6445a3dc768b970ab38097cd5a76174c72f601304d95afefe445f",
+        "time": 4.032
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b53f8b663891106fc6a65359f9407f083d97695ac4a04a23d6850431a863a467",
+        "time": 4.096
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8ed4b61b062fa197e5fd72f250b1eff338278ae39280aa425151e9596803bc0e",
+        "time": 4.16
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e2f15c21ac5fde48c2175404e51d590440c059ccbd6cb374344f66459f59b916",
+        "time": 4.224
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12256be289f120da8d9fd1dd340342242255f27ded96a0e44fa90bcf7f6a7321",
+        "time": 4.288
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a0f0b82f460b119e693c2fdd9b09f897dc8922425ebd9a3cd8062521ced5868e",
+        "time": 4.352
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1472afe5be6858856bf22e54e400a65bb85d5e3ac5b364a4f25775146a8a7092",
+        "time": 4.416
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "95f4733fb7d8d970df4fc28049ad9625cac68c44ac67d79505e3bde7ede0c8f5",
+        "time": 4.48
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "828fffa01b62f33120a184f9e35dc85d7f678b37370e72812db02757416587ba",
+        "time": 4.544
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d6abf44b192069724a0342a8ddd8c68a501229fd7f94b7a371e679385c675e",
+        "time": 4.608
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f654a10cf6445c1fe5667b4f8aa4d647d506ab79713ece08b6477404a7c01ec3",
+        "time": 4.672
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d23bf696c07f8bdefc4239b8a0d62d0fd993345de7926b9b94a2e22b08e64524",
+        "time": 4.736
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d106c30a4e4095c1cc51ae1bd1e8ab554f6441f5101bb247863fe993d046c79f",
+        "time": 4.8
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ce408b221da696c6d7d2d15e35f5a45b72764f4767c3af9a2934889076fcee2a",
+        "time": 4.864
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "536183fc26dc7dcf97125225668ea7d876b3dc1fa7db01a14821c432ed94ba57",
+        "time": 4.928
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0fea82bf54bbd51fdae46751f2e1e64250461f7e89268a766d6f9c172378582d",
+        "time": 4.992
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dd987b253e04a5e86ccc3b65034de1f2eeb64d6508ba1ec37cf71862e5061c8b",
+        "time": 5.056
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1a713dd6be4c5e0c460c2e395a6ee580fdc842f34652a492685e2c9a568acea0",
+        "time": 5.12
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "7bbf3d2ff73977df432f388dab7a4763dd57f9516d8e03b195c1fa8c8a1ac838",
+        "time": 5.184
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "19e5148dcc56938e6d0e3fd7ee505fbfe960f87fcbf0d13954a2e7ab82608d44",
+        "time": 5.248
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d7027597b8f76a1d2eb5d35031279c389eabb4af8efffc1e92d46d28acd86f7b",
+        "time": 5.312
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "240fe52e08628bbf79a0eef784b1d3b9000c377f1fd2b5ee9170999711140fff",
+        "time": 5.376
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2b5af9f73ce2e1b4f53eaeb0417e1f223749304d3e2f7e57c3aabc75e5e77378",
+        "time": 5.44
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1048fb020a122f0d9b5e76f3dda6798f981c639666a1245fb0c6052ee5bc8580",
+        "time": 5.504
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6eb8a9f44ae077855f0c4c09195998366dd5a5022e62ead00da5841e5e8430a1",
+        "time": 5.568
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "04efb29676b82e5e34fa924c4970919d568a81d47325cb407a64eaf0256d879b",
+        "time": 5.632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "132252fb7e42e195d6b5d810eba60d065f4737a725b1eed2bc225beab9a312f7",
+        "time": 5.696
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9d81622f8092abb95aee47acb84b86edde65d3ff3e07e397525f9e6ae20d995f",
+        "time": 5.76
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12aee1144b625f3e2e4599bb6c50127acf0edb88f615930719462082abe8e8e3",
+        "time": 5.824
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "aaae27c132322a9d80be7407062c92a60485c52a34a41d094bdf0f2f64ac160a",
+        "time": 5.888
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 768,
+        "sha256": "04826e6930fc92cb705d83847fe4de323357f6a748c490b590df68ac173fb679",
+        "time": 5.952
+      }
+    ],
+    "id": "speech",
+    "srt": "1\n00:00:00,000 --> 00:00:06,000\nAnd so my fellow American, ask not what you are coming.\n\n",
+    "txt": "And so my fellow American, ask not what you are coming.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 0.0,
+            "text": "And so my fellow American, ask not what you are coming."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 96000 samples at 16000 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 16000,
+        "segments": [
+          {
+            "end": 6.0,
+            "start": 0.0,
+            "text": " And so my fellow American, ask not what you are coming."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "speech-0-decoded.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          },
+          "gated": {
+            "file": "speech-0-gated.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "reduced": {
+            "file": "speech-0-reduced.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "resampled": {
+            "file": "speech-0-resampled.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "sanitized": {
+            "file": "speech-0-sanitized.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 199,
+          "last_speech_frames": 199,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And so my fellow American, ask not what you are coming.",
+        "total": 6.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.064
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.128
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.192
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.32
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.384
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.448
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.576
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.64
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.704
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.832
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+        "time": 0.896
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 640,
+        "sha256": "8ce8ba8e726ee8925e6560d86ac35be1097691d1cfac888e6bd20e804ea9eb15",
+        "time": 0.96
+      }
+    ],
+    "id": "silence",
+    "srt": "",
+    "txt": "",
+    "windows": [
+      {
+        "cues": [],
+        "duration": 1.0,
+        "kept": false,
+        "logs": [
+          "Audio skipped: digital silence"
+        ],
+        "rate": 16000,
+        "segments": [],
+        "stages": {
+          "decoded": {
+            "file": "silence-0-decoded.f32",
+            "peak": 0.0,
+            "rms": 0.0,
+            "samples": 16000,
+            "sha256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74"
+          },
+          "gated": {
+            "file": "silence-0-gated.f32",
+            "peak": 0,
+            "rms": 0,
+            "samples": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "resampled": {
+            "file": "silence-0-resampled.f32",
+            "peak": 0,
+            "rms": 0,
+            "samples": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "sanitized": {
+            "file": "silence-0-sanitized.f32",
+            "peak": 0.0,
+            "rms": 0.0,
+            "samples": 16000,
+            "sha256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 0,
+          "last_max_run": 0,
+          "last_speech_frames": 0,
+          "last_total_frames": 0,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": null,
+        "total": 1.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0accb30c41c0747896e54b3b45f79fcd1790da0ce0700c56e73cf48379a99629",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a7c466d6d50f5045c0af55aa3f25ce8e6006224fcab7313fa2dda8824e545920",
+        "time": 0.064
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "65f9244fe1d9771a2a6857759e13b83a1af2eb1d3de20c15e6725258cd16644e",
+        "time": 0.128
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "17ac6737ce73cf1733065750c7c4c31fe3b3171a771af08e746a701785b85cbd",
+        "time": 0.192
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3062a3cd86f767527718e59cd091f1b2a43761ce1365928c2ad87a3f36875f5b",
+        "time": 0.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f09d167ce8022848eaba5b0a399b8a83595d1dee6f5898f029e0741caeebf424",
+        "time": 0.32
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bbdb7eea6f894072eb7d49cf2425bef7b5357f356c6ff6bb01098cb969271fb3",
+        "time": 0.384
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c316deffc5d3954f19513819d1d7a8aa77c38b8a2b1fc686ce6eb516c9fbc601",
+        "time": 0.448
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a0f4d2d8ba17e176aae9c0799f0dfcb11877920459db1c159557448d003ea8fe",
+        "time": 0.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "837976f5b96451ec3f75f4976641aed2218b9e12b42384cc3c787c441314bae9",
+        "time": 0.576
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f1dd35358b72e41fb2372d04bfe1860122a9d5f0c7606caf27ab9d225ce8cab1",
+        "time": 0.64
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d13bb61b3bfcce19c4d34cf7e63f1b11f385cfcd7c2278b42c7b304a3081e3d9",
+        "time": 0.704
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0ab321627b5ac3b839b67afdf798666d7547125039b3ae90f01412ba5db968f2",
+        "time": 0.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "324f84ab05e1914a5408b3dc0b6cc655daabb0dcfe883bc3b8da74cdf3c00845",
+        "time": 0.832
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "17060d86d0a133a69365a7f7226f65d7facfdf43eed48b1465d725e4f1f172a7",
+        "time": 0.896
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "739116c65b0290cbd31c4508c296e6f697576863d3e666a5b85af8659b4cf4d1",
+        "time": 0.96
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "93173da2da3954254caa3ab87b59501ed2f1c2696de23916fd42ccfc3db4b5f9",
+        "time": 1.024
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "aa7cf68f90f8156651468c54ceb27aa5701796a8d9b5681f5804415bbb77958a",
+        "time": 1.088
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "90ae8e53b4d0433a5423820d73b4d8aaa17430335e9e9520d95cc3c1daec90fe",
+        "time": 1.152
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "44ab231ecc1d67fc50b4090bd25bab9ee5393882859d5f1e0052fe2ae2ea5644",
+        "time": 1.216
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f7b9871866c89e252d53cc4f9acf82886a0caec402959fc28d9ea0d30086757d",
+        "time": 1.28
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b02b9788500a1e46c380da65733bca2c210b137d5fa6054b6cb170d6ba529500",
+        "time": 1.344
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8d181ce87bb35570523a3b9deb51d52ca222d0b1980416a08d7e6fbd12e8de96",
+        "time": 1.408
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bfd298ae15e3a2acf9d4765b1904cca168423387ccc41682818791496d5d774e",
+        "time": 1.472
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a4275f522edb152b10b837fb6aa82c7a40354cbf32c690659b8c2a04c1947e3b",
+        "time": 1.536
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d3a2f7ff5fbe48fc621f8bb5ae6dc2fabd37f33090a99b8071d6be69aa902bb7",
+        "time": 1.6
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0c2018b944e2fdbb160d44093eaeb6da947974476de3567307fa90f776f72fd4",
+        "time": 1.664
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d2faf64c6a005760a648283fe923410d2a1ff65c39b6f116de85862d381d6472",
+        "time": 1.728
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c154ac85a517144bc5b8ec3112790a3d3af1e6b72e85d0d3daf06d6315bb3440",
+        "time": 1.792
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "59e70e9956dc90b1467c32f14707d50a65d1b1ab0b2e3effbe5210ab5ed7a68f",
+        "time": 1.856
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "80c756d62fd857c0dc0fb115bf1f4768b158916faf3921b4b904832a144062da",
+        "time": 1.92
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "885539d427b8002d7bb7ac9d80c4cde6d76ff8692c0f8b1cb0aca8ed4b72ca68",
+        "time": 1.984
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a89ca2cc1b33e7aefd758a481e78495accf7b41e26c5acaa5298a2f7bc85ed9d",
+        "time": 2.048
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0c24b9c41ac339b79c617c0244cdc595ee63c993f7b602fb4e7d51b453928d97",
+        "time": 2.112
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "89037a50015ef8c5b6c48c6102ad9d50b2271c7493758374e8dae6193428a8e0",
+        "time": 2.176
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c77ce217aa84a5a9c05efae3abcc4b98642c6b7585a585f4bf6744fbee98d3d6",
+        "time": 2.24
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f3c7ae48295481cd8c905e7bc7f27648414dd48c2ac7b0e876494a006729d426",
+        "time": 2.304
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a2fdbbcb3b47d651c9b82042956a5d94a64d2982fcabe0b853b2ac1bd84025ee",
+        "time": 2.368
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "95afc23a3054621abedfd9adc644cadb3d7a7ea31c77f0b03f1119db63739fbf",
+        "time": 2.432
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ea0c4104b6920c629b09dc5dc001f528373c507537b524700cc7f20fac475f83",
+        "time": 2.496
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2e020b0eab3bae9a82ac1345068bd42ddbbfd9c0e5652b86d5c8dcedc807a3c6",
+        "time": 2.56
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "97e043255550fc8fd0ab7e94bddf2bc228cc1f867b0acb1ae105ac9259839ede",
+        "time": 2.624
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6ac704c0de2ae689bdb7788c1ddd347198f382241ee217520dae9983f6f0ffaa",
+        "time": 2.688
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6f72582f1364ae990fb69f3d2d4949ca9c0b92ac834d60f844c111b629e992df",
+        "time": 2.752
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "552ff9d6f77de700940647edcc089a5385602b0a32f48101b7da6fe5b639bea7",
+        "time": 2.816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "73d7d8de355d59bea824e2e983eb4ae07b32bdce900bfc944019dfd261b2c889",
+        "time": 2.88
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "271ac930f100e09180f52a3ddec7d71b93343bafb987aa9ad93b6afdd12e5252",
+        "time": 2.944
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "207f5f92e77e47cb7c4a6c1fb2573192d95d2ba96b631b1a3ec197cbc9531030",
+        "time": 3.008
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "77ce82e88bd1497603a28aae3eecd4426d2b0cf5cbc347d5d76c8df4c869829b",
+        "time": 3.072
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d0061aa7cb86083d7ba8f2ad9be0d64249dda70c7560854f1a6fecd3e12f027",
+        "time": 3.136
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "7372d3cfd200fcb3059080992303b16e71f27543e702cfe59c6b819bb152963f",
+        "time": 3.2
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc4ae63c942419d23d0ab92dd8f07c85b3db3706331b17f9740d481ae4cc3e21",
+        "time": 3.264
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ec890cfc22b7e5a3f6ec4d32aa189fc72ca8747e8c749d165ff652c6d23e420f",
+        "time": 3.328
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0e2907abbdd32d1a26d03db5eec576db7df38f2227d536bbe594579657142cf0",
+        "time": 3.392
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "91e96e70a186c2de57876a6ee9ddec00f4c7c5d531278fddd9502100c627caa3",
+        "time": 3.456
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e996f7f3ec65c5d09d0d38dd7360cbfc43d8d22246c5fa74e17c56bc46639d2f",
+        "time": 3.52
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "edb297c12b39229dd09310aa2c493ae69e63bb617fcaa3e29091ec26f477497d",
+        "time": 3.584
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9f96dea209dd061cddec0b6a97a47ab140095dcadbc4ce1c33e5da5a6f6da374",
+        "time": 3.648
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "267b1bd451275719ec25ec0d6400d10cea96758110b854dda30c6c548a1bc429",
+        "time": 3.712
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e310332ab6e4fde5b8d67d8f2439505ba9a2d6d3609313a087519befe244f9c1",
+        "time": 3.776
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "068e44ec168db98c715a9ad3410ff117bdc30a2e98bfaa17d891ed2dd7d42767",
+        "time": 3.84
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3003fba0e36bf0b08e80e02907197bf604d4df22bcbc90ed776c93f61fe7089d",
+        "time": 3.904
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9d169707cd0e20c9a62b980602bcb27573f6baa0ad08179de64e90f887667d39",
+        "time": 3.968
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5a4d34e3fba5a75c103b7eeafb5163b2c9f7550a83fb52473b79c83e7bfbea3b",
+        "time": 4.032
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b75fa17bbd81034bcc5ae719843e9c2f0fa5f4df21508cfb383a41955f35e161",
+        "time": 4.096
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "060680266950edd17395056da583940eb2393e629fc66f1691d8abf6eb15443b",
+        "time": 4.16
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "60d6d4c9fde40f64d6443a28c7e5b768815fced70a25c947c9dd5ec34c3e797e",
+        "time": 4.224
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d98c44b9dde0a3664195975af67eebb8e7f9a0f6745d4f1633cf07fa8798cb42",
+        "time": 4.288
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "25c1d7009a593a624380f831520cb7dcc95a89e1a043c4c545b89cebef13bfd4",
+        "time": 4.352
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b392799f24d40dc4b403b9ea898610451b2707c4fa5e26f31dab206fdb0c3f77",
+        "time": 4.416
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a3b3c73619cdfdfaecb6fabe919fb27a9aeaa277150e9a7b714c213fd1fafc14",
+        "time": 4.48
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "852ed2b1a52c64bc24eb2a0598b8ac4ea7dd979e8009e7c8326f720c8ed4dab6",
+        "time": 4.544
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e22234c7e16e2ea81af1592ad4824d859363166f9340932d58bfe0701589ec08",
+        "time": 4.608
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4b034ad16438a0210075c1505e3558cb8d31d6733df27fc50fc9c0bbb3eaae5a",
+        "time": 4.672
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d496c1e74749d521a781d302ab2ede64f14682410cd56c418d36e16542a8f569",
+        "time": 4.736
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4e8029dc19a7c37972b832bd72ffa5e68bc3a5f8b95fe1253b0582e0b1c79b95",
+        "time": 4.8
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "69dac3e98a370341824c8f36315d74e576505134f0bc1268216bdea691a6957a",
+        "time": 4.864
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d25a159054c7bce2cb4cb66d4679c402e639bac42372a04ba23790470f84db4a",
+        "time": 4.928
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bde2060ec04a7ab75f3806a36d88654751be120f29061bf5f1717e84dc5c9047",
+        "time": 4.992
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b67b0824bd21e8dc4f5db29d0a90df2bfbc6dc6cf10a3da441e2582c12d2d3b6",
+        "time": 5.056
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "59bc197f33e24b10c0c075f1f87fbc948a99a94f070e19bd3ecbd379dcb8ebc6",
+        "time": 5.12
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8e8dd165acc984688ad2edd83b20ce1f2c1e1b4764f97a59f484a742107be616",
+        "time": 5.184
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8ee85355413490f378317bb18b236bfa769925e09f3c40489b8fc816e0eaa75a",
+        "time": 5.248
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a094d09e38efbb177e125be39daa4690f20b1a03b978f3ecbad8029242eb06a8",
+        "time": 5.312
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a857e0e807d4367c1dcce8757f57db98d58f8c97b420419334664a10420b21c4",
+        "time": 5.376
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b3062235ae60224e0383263920fa67687227f0dba8db389b7113dc43e0c70b54",
+        "time": 5.44
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ab5d4f322d528add9a146cf0a8c29db68f27da9888531bb82cb148fe98da1d1d",
+        "time": 5.504
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "64dce4e1905f65a26fa34a0f318e4472bf3d3891904765a370db8c78c48a9563",
+        "time": 5.568
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4764e2ff75609d0b713c6afd51445b6d9fb75e9c0c18c608c6ceeed451e8de96",
+        "time": 5.632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "7a7d5fe74b26b0030b0c5804b7ba03bf8798a23c95da33dc07dda27185328998",
+        "time": 5.696
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "09fcf7ff8bf304d575f7bf64c786b2f2431567901fc751c657079e830c0feca6",
+        "time": 5.76
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "66d59499198fb665991f5e03eca2cfdda1c37094c8b36aafe7c95a8a2b4f65ee",
+        "time": 5.824
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc83c1b6c70fc2020d76f0d9e3d0cbe2fc336fa0a5caccd49678b661ab6fe416",
+        "time": 5.888
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 768,
+        "sha256": "401b007b141e35784ec0f4500c37c2d3dfbfe04bbefb756c38845677669a20a9",
+        "time": 5.952
+      }
+    ],
+    "id": "weak-noisy",
+    "srt": "1\n00:00:00,000 --> 00:00:02,000\nAnd go like all of her.\n\n2\n00:00:03,000 --> 00:00:04,000\nAnd not.\n\n3\n00:00:05,000 --> 00:00:06,000\nLike you all come.\n\n",
+    "txt": "And go like all of her.\nAnd not.\nLike you all come.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 2.0,
+            "start_seconds": 0.0,
+            "text": "And go like all of her."
+          },
+          {
+            "end_seconds": 4.0,
+            "start_seconds": 3.0,
+            "text": "And not."
+          },
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 5.0,
+            "text": "Like you all come."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 96000 samples at 16000 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 16000,
+        "segments": [
+          {
+            "end": 2.0,
+            "start": 0.0,
+            "text": " And go like all of her."
+          },
+          {
+            "end": 4.0,
+            "start": 3.0,
+            "text": " And not."
+          },
+          {
+            "end": 6.0,
+            "start": 5.0,
+            "text": " Like you all come."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "weak-noisy-0-decoded.f32",
+            "peak": 0.0250244140625,
+            "rms": 0.004992008553264229,
+            "samples": 96000,
+            "sha256": "bd737635af5fdc3ee79ccc8a324537416fb1be919a51a8ecfce0d0202ee9872b"
+          },
+          "gated": {
+            "file": "weak-noisy-0-gated.f32",
+            "peak": 0.010663372464478016,
+            "rms": 0.0011189759969301282,
+            "samples": 96000,
+            "sha256": "bf51c6c36949c7cb877109d1976167e0b2c59661cf9fbef82c203854812de543"
+          },
+          "reduced": {
+            "file": "weak-noisy-0-reduced.f32",
+            "peak": 0.010663372464478016,
+            "rms": 0.0011189759969301282,
+            "samples": 96000,
+            "sha256": "bf51c6c36949c7cb877109d1976167e0b2c59661cf9fbef82c203854812de543"
+          },
+          "resampled": {
+            "file": "weak-noisy-0-resampled.f32",
+            "peak": 0.010663372464478016,
+            "rms": 0.0011189759969301282,
+            "samples": 96000,
+            "sha256": "bf51c6c36949c7cb877109d1976167e0b2c59661cf9fbef82c203854812de543"
+          },
+          "sanitized": {
+            "file": "weak-noisy-0-sanitized.f32",
+            "peak": 0.0250244140625,
+            "rms": 0.004992008553264229,
+            "samples": 96000,
+            "sha256": "bd737635af5fdc3ee79ccc8a324537416fb1be919a51a8ecfce0d0202ee9872b"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 48,
+          "last_speech_frames": 110,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And go like all of her. And not. Like you all come.",
+        "total": 6.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "637a6bef1e0371a61f86bb1db9cd8d8a2f2dbddbd167bb49769bb3f28b204d19",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "ec260614beb8d1567235bd9990ba268d77d2437922ecfee137aeb22bb842570a",
+        "time": 0.09287981859410431
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "cf919fbac812dcb23075ad18a49d4345adaef4f9af20500994926e5b19028cf6",
+        "time": 0.18575963718820862
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "7958b9c0207586bba43dfd907558fd8e0243cd29474808a4a057dfb7fa902c3c",
+        "time": 0.2786394557823129
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "e39a132f014ed17d3a5ee0afd6df43a94aab31607ca75d1a31c7d909ef2a988f",
+        "time": 0.37151927437641724
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "f22fd24a2160df8a55e0dd2a84f8215ed2dec36e75fe3a84439991b4fdcc85c8",
+        "time": 0.46439909297052157
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "13bee473ef9a2399a9adaf5875816d7b13976053941099da07385f4dec486b1c",
+        "time": 0.5572789115646258
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "b70261d0b571b21c154e2f5a41476019431369aceb2eecf6187ea9b680940f26",
+        "time": 0.6501587301587302
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "ba73d7cee23a30e392239d154857557aaff4d1a0390d04ffb9d0ec275bf1c217",
+        "time": 0.7430385487528345
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "cafac5c06afd5b5bafdb6442a4048f5be3d97ca809555e88f3c27b2434b7c750",
+        "time": 0.8359183673469388
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "9bb654cd7030034c493be5584b794884f590b37f155d5376947909b2865e10d3",
+        "time": 0.9287981859410431
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "2ee35ee986bc5b220f6a9f6b7a7edca0a75e3eee3a141d7cd0582b61317452eb",
+        "time": 1.0216780045351475
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "ee0520e5d9e6d584ba47ef7b0a34984913dd173e66ba1d627eff15e5ea9dc89d",
+        "time": 1.1145578231292517
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "a02d82ec25b9d1d53bc7a933e83614f614af9a6177c2306e40607192f0d05074",
+        "time": 1.207437641723356
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "311c746c550741f99226b6fd59b341c21b69dcc545b1f41a9f8de595ba94746f",
+        "time": 1.3003174603174603
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "d7db871f9f8438fb921a69499b04cf88ceaf7e4190e1f832fec6ff387569b155",
+        "time": 1.3931972789115645
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "3ffe4a6baf2322cf5ecaa5e793fa645e766f18df81e41f111c16bd9cc25947e4",
+        "time": 1.486077097505669
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "f325e25a6599b6067616a51d067c0299599f760cec67375b544bd2e45b360e77",
+        "time": 1.5789569160997732
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "335d925795e1d4665cf557220fd8c9e1aa9e04a3b0c3690b78c4019b393a6faa",
+        "time": 1.6718367346938776
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "9d9e17e6e2653f94a12f4858b742e8ca6e5cc42451558cd8470ce1b73d2b76fe",
+        "time": 1.7647165532879818
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "fc6022b1124902ba9498b4eaee5ff8eff5930e99a9e96391ab3b2da0839f00cb",
+        "time": 1.8575963718820863
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "a7e47e085b627537bf78ba74b17e08b608358ee8f7f35bec6f951fea13a8cb80",
+        "time": 1.9504761904761905
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "62fee8ff88703b20ec4a6e4f56cdb94772cf458956a42af7c3389826b5830d4b",
+        "time": 2.043356009070295
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "523e865a69526a88cae9bef94d8f7b4e0f69c4056760cab10a679671d937fe17",
+        "time": 2.136235827664399
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "012fceb6c472b44c3c4390b934d2520e1eb8375792828dc14353c2c0b6181612",
+        "time": 2.2291156462585033
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "46859275da42a34db77ccd94c18f0c87f0f5de73ea845638334cb94f75cf5353",
+        "time": 2.3219954648526078
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "e587113481f7f5237998f6bc3089cec191d236b5463ebd9b5e4837e0b53b0497",
+        "time": 2.414875283446712
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "a9077be05ad3c3a04b73d9677e74718bdf8bc956f1ff198fcb9278a5c5bad02e",
+        "time": 2.507755102040816
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "2cf09b326568b6361b33be3a7dddf9559f87d56ccca09cb1493e1ed35fed190c",
+        "time": 2.6006349206349206
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "b0da94e62c29bf233acf12af8676f34336cb9a4cc97f29bab5bf30a5c53989a2",
+        "time": 2.693514739229025
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "7d1a437bc1c31aab39abf3a85887d5218567d7442ed178e6e1f941be026ad5bf",
+        "time": 2.786394557823129
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "3cf7786100f8c112190b4e3c468e36ebf24e29e03f2d29931e14d01f910470c0",
+        "time": 2.8792743764172335
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "a52af71e04e42e9ea856dfa421a0722d418d088f162ba3772906cf42b1c50eda",
+        "time": 2.972154195011338
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "38daf546698f884d4ecc457d6a0968c69df0244f163891f12afae734fb1abc6a",
+        "time": 3.0650340136054424
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "90678a3694f1dd6a3247a511efd60bb7aa868e0148ca6dff9fcae1851cb19b61",
+        "time": 3.1579138321995464
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "531a6cbf1082e90fbf230afb59a4e624357724eb235f1e7ebeed65ed7b813062",
+        "time": 3.250793650793651
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "d8412aeb52cd03e33e57821f1f83928a0da1b9e4c7e57ba6dacb1a507042f82a",
+        "time": 3.3436734693877552
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "517c10a446090e7079e0022d7c106326ba0c347a1e67e2aeaf5da501906ec9fd",
+        "time": 3.436553287981859
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "743144885241ee7b7e637ad3e7369bb2d8e87e8f0466eed653ea923e6a860eb1",
+        "time": 3.5294331065759637
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "904ba1883ed4d0314d6fd90a5ea872ffad672ab0576559a91136c7730d3873a1",
+        "time": 3.622312925170068
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "1b5d181ac0a3f8d5020c3a3c4a0c6e8030fdad9178a2ddb669f88324ff75c808",
+        "time": 3.7151927437641725
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "b509ded7622a731cc8bb813f7d4f3a8ead0f7b662c39210afb21f20541b37f3c",
+        "time": 3.8080725623582765
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "5f91d9ee57f8f92b3c199ccdcc95fb5baffbb1b054a72fc384789cba34cba6c2",
+        "time": 3.900952380952381
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "952749ca653b4e4372d841a31c57b11776b8baff522081af4ffdf9371a4020ac",
+        "time": 3.9938321995464854
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "4bbc2a961b6807de7f0016c398b89dafee371b9cd8ebd8578a3cb5f00524c30e",
+        "time": 4.08671201814059
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "43e09bf35d32cc64e76c88d40586c68d4eb077bd0883ac49e0535851918f9d67",
+        "time": 4.179591836734694
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "8e397f965c54517e817b7a128972e10141c4a89025366e430e35e2f9659d0ebd",
+        "time": 4.272471655328798
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "6021337d9e9c92d6404e3b006bf0622a28fd55723709790084e84f658684a916",
+        "time": 4.365351473922902
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "75015568d950be25e3c88886014310252bbc329e034efdac003e6d10836eaf7a",
+        "time": 4.458231292517007
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "ee2166209c255d3f29b93564ac9ec39b5ba59db53b8d9f105fd45068baeea560",
+        "time": 4.551111111111111
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "0814896974b1f26445ac56b1f9f43b9f0d982d304fc02f61b6ad2aad48368778",
+        "time": 4.6439909297052155
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "e4f4b5f0ec74a55e54abdd8350985cc322ce016ff15ddf04b2cd30206caf608c",
+        "time": 4.73687074829932
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "835c97a2499cc666b1d96ea6d964cdbecd0000b6db786c1b720ad0c415f9b131",
+        "time": 4.829750566893424
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "e3fef41ccb1317a2fecc694ea5128aed58a5e59a21c18e344b35adc4819affc8",
+        "time": 4.922630385487528
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "f2303cd10a44385a1c2dd2f6f7ef3260902623817bfd8dbed52265784af31cb4",
+        "time": 5.015510204081632
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "0096a66607deede5b67255eacb3726bbee24f3d7f53f8321d576194dbfe839a7",
+        "time": 5.108390022675737
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "a57b4feef8e48e4d8d575f733e98d8748eedce8ccf95783119232ec7aaf11bae",
+        "time": 5.201269841269841
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "112c38a6134cec8507ec6031d0aa91c761b56d4ef615bceb3973d3c2f306b757",
+        "time": 5.294149659863946
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "89f619931b57c20722c7092b59c49b39d85dc9ec1caac61c32118db52b460bd2",
+        "time": 5.38702947845805
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "3cd149a88902b931d6dd7d0433f8bcd149fded01900b6b252d12a04c8cc6eba7",
+        "time": 5.479909297052155
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "afc5f3295db2281c9433cf992093c3544e8b3353e94cd578ef601c686abfccc7",
+        "time": 5.572789115646258
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "7c99b646d488d986febe4e13b127cafecd2191e1031c087f5004cde22f340362",
+        "time": 5.6656689342403626
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "9f2db4749fb3647a032adfd0647405e5d9fc21099448bd0480a2c3b44474bbdc",
+        "time": 5.758548752834467
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 4096,
+        "sha256": "4685f3fc9d5af00fd7400b8726bd0fefd30cc8218c2600d7d51414e96fd859dd",
+        "time": 5.851428571428571
+      },
+      {
+        "format": "s16",
+        "layout": "2 channels",
+        "rate": 44100,
+        "samples": 2456,
+        "sha256": "cf85c05a78ab11b32d8eb7dcbe441aa904036173c01071fef3f33ee631f1840f",
+        "time": 5.944308390022676
+      }
+    ],
+    "id": "stereo-44100",
+    "srt": "1\n00:00:00,000 --> 00:00:06,000\nAnd so my fellow American, as not what you are coming.\n\n",
+    "txt": "And so my fellow American, as not what you are coming.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 0.0,
+            "text": "And so my fellow American, as not what you are coming."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 264600 samples at 44100 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 44100,
+        "segments": [
+          {
+            "end": 6.0,
+            "start": 0.0,
+            "text": " And so my fellow American, as not what you are coming."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "stereo-44100-0-decoded.f32",
+            "peak": 0.527130126953125,
+            "rms": 0.10608238176832042,
+            "samples": 264600,
+            "sha256": "6399d04cb2186acd706fde89782412f4e9aec8dc4e66d4407e9a526f02e6109f"
+          },
+          "gated": {
+            "file": "stereo-44100-0-gated.f32",
+            "peak": 0.32983753085136414,
+            "rms": 0.04939905685651307,
+            "samples": 264600,
+            "sha256": "aa5b13c76a6575c7f26df31182adddebd696d8d9e102e77493fd3f6ee24f3bad"
+          },
+          "reduced": {
+            "file": "stereo-44100-0-reduced.f32",
+            "peak": 0.32983753085136414,
+            "rms": 0.04939905685651307,
+            "samples": 264600,
+            "sha256": "aa5b13c76a6575c7f26df31182adddebd696d8d9e102e77493fd3f6ee24f3bad"
+          },
+          "resampled": {
+            "file": "stereo-44100-0-resampled.f32",
+            "peak": 0.3240947127342224,
+            "rms": 0.04969468457680587,
+            "samples": 96000,
+            "sha256": "b68b2e5d236aadc7220cf7c510c025e7f566189fa796ffe33ef66b01dccd90ae"
+          },
+          "sanitized": {
+            "file": "stereo-44100-0-sanitized.f32",
+            "peak": 0.527130126953125,
+            "rms": 0.10608238176832042,
+            "samples": 264600,
+            "sha256": "6399d04cb2186acd706fde89782412f4e9aec8dc4e66d4407e9a526f02e6109f"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 69,
+          "last_speech_frames": 139,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And so my fellow American, as not what you are coming.",
+        "total": 6.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "fb96b26bc80b17310cddb050b275c2683e466503c45f48c6116130cbb441264c",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "4825d1d280ff02726e0dd1853ba044ef18165d18e0bea2b423ece5f1cfc89ffd",
+        "time": 0.08533333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "93bbe5b5e5ca0a82ca57c6f4e47cdb414c5ecde386ba2d4ef15241529844804f",
+        "time": 0.17066666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "516d644018d2893f5c6baba6fbe652a8b723c661ffd6030bac5262e42fa3e93a",
+        "time": 0.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "1434b9c2da8748956df59165f73f7318616df7a3da702a493d6073ceeb25283f",
+        "time": 0.3413333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a136e0e69cb728505846e81d917a88722d602ec0c09830caaad3540fb8bb767c",
+        "time": 0.4266666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "6a70686ba504622c131ae8c9020163ae000eecf8e9bdeb5a47bde33bbb5b5396",
+        "time": 0.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "03c73a8967e99fbecd6f4d9ab36b2ec5379dbb847311a212afca36edd61f0788",
+        "time": 0.5973333333333334
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "e40af622bf465c34fabd7120f2405c3ca46ce3bb336b68c615a21cff6ff58b00",
+        "time": 0.6826666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "e394f2ab8d3598db718d6b18ed0d4bc43b3478dba9737c1cd26098e2de857947",
+        "time": 0.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "2cb7db0a21e793bc929e0f64d7cfb009b10e8ea52ad75f984b71b10ae2d6d9c7",
+        "time": 0.8533333333333334
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "5253c1d3ddf5e129a063f23b4122acef78bac589ec5f8eddfd554cfc2e1e8d41",
+        "time": 0.9386666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "0527795f7c84a2d715aacf2ab7c8689f19a7388396bc3ba1829d4c2faca56af9",
+        "time": 1.024
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "f5552c66ef8f816a7691bffe25c345a105918c2bcde316c02b6ac2e3ac65cb1f",
+        "time": 1.1093333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "ed96742fd0f93f1f9498988e0da8d71269d46b74e77f56e09891a7889d07a484",
+        "time": 1.1946666666666668
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "8d2b08e9c9eba557608fb924255847345ae9f61240f2523fec95d2c23f9e9d34",
+        "time": 1.28
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "47b9f68eeb0303ca5ac150063be4559a75978bb9a97ae290b449802fb368af54",
+        "time": 1.3653333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "816e18d829894cd1375a78b17fbaf25b9e490ca3bf4eb06dd2558c9266919d8c",
+        "time": 1.4506666666666668
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "84cdb8ec227460b94a32692e6c04e133d1f6d335032a5979523a6a2174359af5",
+        "time": 1.536
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a7f4f0c8159241290bd83e6cfc6ac7f7d0a43221f3ef03b83619dc2f710b8d48",
+        "time": 1.6213333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a2a57ae4cf38407e982d65509794b3a7f738d293c0c5870c39bf3e3ccbd96db4",
+        "time": 1.7066666666666668
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "21b8374275c3c4c777aa605cbe83cbf38c2096ea431b552bb1d452093bec546f",
+        "time": 1.792
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "7e43d85397e0990fbfcfe7f894ffed5938e492a8f7ee45cfdd2541ad4ee0a9fd",
+        "time": 1.8773333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "7b46fe1b343aa0fec533a71585e2a4ca6fde41701194a8008b98669acb227e95",
+        "time": 1.9626666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "49d2e4717af37216a1a8f02e3d3faaafd366d203fe3f83069d708cc5526e3c83",
+        "time": 2.048
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "3b0a6e2353024f1dfd5b64299667130abb22f20d27407645aef47220d1e18a3a",
+        "time": 2.1333333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "eac898e50c17b54f4f59c256dac76906437ba5adc9d40bd5cc7ec44f1a524d45",
+        "time": 2.2186666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "5b69e84abcf1d324e16003cae39c1dbb6d5020e5ae14bd5531a91dc14b254883",
+        "time": 2.304
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "b551cb1a5f66a670bbe9e0693e8d566b84874acf3f3bbd0bba175304b92df8bd",
+        "time": 2.3893333333333335
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "06af188f9b5f6df3585bb547ab286b0ca015a7db5236612a1bd86939bd61f302",
+        "time": 2.474666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "722d43ceabbadb38e7835ff74e4532496e08d46047a6710556c2a05804d2b54e",
+        "time": 2.56
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "d512770c7a8fd9903601afe565d0b69ad70756402df102d3c18555e82805c86b",
+        "time": 2.6453333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "0d339d9755328d52c420c4d3eaf3ea19b9249fcc98d23e92eb20ddc6a955e745",
+        "time": 2.7306666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "ca697eedc56c5b75b7ae5af70a262ea9e9ece63f75f9aa6a43f1c16789f04662",
+        "time": 2.816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "dfad31259995cffffc280333d6be9fab6f2868a933bf4ed0e3d875478058fd1e",
+        "time": 2.9013333333333335
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "ab256fa5b08dff46d11ddb85aefa413253f5305389bab1b2e7e170aa36acd364",
+        "time": 2.986666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "7a1944ddf44ff8c7674624cf14c6d9b96379b8d108958ec05461d1715e071c40",
+        "time": 3.072
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "e524c66cc375b0eca188d6b602eb8d89e2f3ba692d5e67dece91a73a04635835",
+        "time": 3.1573333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "359dc76be07b718f3fc79bba29e2ba31c44d3b73d0b021895b15af7b4533f3b5",
+        "time": 3.2426666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a51d956a95c16ba317591896c7a973fe1c85c679a8cb9410f8af5ce5d6abb26c",
+        "time": 3.328
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "034de953432d25376076f518dcf8e0e1b5b2e3386cb52a29c5b5a73fa9e7ea3b",
+        "time": 3.4133333333333336
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "afdb3ba238afd0c1ee1f5542e03a00f40a8067b0fa4c26ba4241ff336829340b",
+        "time": 3.498666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "648a7ad96be7f5a509bd33718ed9606e8d1d652250a95e9cf748bbe4b66710d7",
+        "time": 3.584
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "abb85b2a8fdd8df0e6d676928544869bdb69ad1b8026f2930f85f6c322a4c799",
+        "time": 3.6693333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "487f820c2f33ae9f4a85d8d703e2e7e720b3a577e663d26d98ef4f9293d65683",
+        "time": 3.7546666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "5d6579f7b1e41b8a55119e9c5c310ecdd8ad3d25d0d96b4fb064102120521dca",
+        "time": 3.84
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "0fb14ba64e15e6176bb54d992ae111435e261feaba23090dd0ab4947a6e2af89",
+        "time": 3.925333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "96ac1e770446584bc8bfcca4a63f5e3661f3fbc27bb76eb4c44952ebdb7fb728",
+        "time": 4.010666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "e7ad14d5dc33db2ab1ea59c6d019f02396da524677bc5e371ceafbf29bf68e83",
+        "time": 4.096
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "74a43dfe07cb30239a082e51f36a71582372faf17f0db9f4a29bd0443c814635",
+        "time": 4.181333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "3b6e9566424a8e97f59c182c21fd6cb7bda4c9436d93d0754b03e804f19ab02e",
+        "time": 4.266666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "7c1e90e738f1eb39823c373ffd1e65311e6d14bab271b01b656427f0185e5400",
+        "time": 4.352
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "cbf7fca5657db2774cc09357973acc64ff7a7a73a4e3ab13f9559ad1bbc15be9",
+        "time": 4.437333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "ee60093de17cc9eea2e253896e717593f9dcf6fd9d5abc7f5c2fe52d34bd4e42",
+        "time": 4.522666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "ce025eddee6ff715028dc4a5391e76aabaec1269a2b2c84c475c83b626aee8a0",
+        "time": 4.608
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "65d8bd85fd39c68e11af8ca4b91581444bdd2873b456f29b535dc7651e19daaa",
+        "time": 4.693333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "18914b4dae37947c60256db0f15b13c12ae999e245ad52b6c36c3c11dc6e56d3",
+        "time": 4.778666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "f62c1e00fd0d469674fcaf80c1b464b8ed3a24379068743bbc3e2ab492a21d62",
+        "time": 4.864
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a9ce058732c11cc61372897edd838dd7e55cf72cf41becb33b45d68ddf10bf64",
+        "time": 4.949333333333334
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a7050fb32bc3baa9efbb0dec19fe33239f381b08474868c5a88b3d287ca1d668",
+        "time": 5.034666666666666
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "c10a615a13a3627cd39dc4a69c52063375fc1645d3eef5032e4a6a61ed1c989b",
+        "time": 5.12
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "faa7b34b5ad3a338a8d38085479b35f25690cbc6b0ac55ec01771ebbec53ce19",
+        "time": 5.205333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "130e78bc3ef1b704529f466812b912abfdce530e00a740ed4ab4bdd677f9d341",
+        "time": 5.290666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "87c4a5c5eda1e338f32f9cc46085e01922aae94c7ea987bbfb1cd0e3b083aaeb",
+        "time": 5.376
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "1e4c57096f2832ffffa612bc0fe05989372020521de7b81fb115fa4eed679719",
+        "time": 5.461333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "4c075d4ccfd15f7bda3cb601f0ebea9b511d4a4f6ef080e03b2d52ad475449dd",
+        "time": 5.546666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "7b113d3fb8ab57135412032e1c59eb29939d2475640b6001050a5d131e68d4e9",
+        "time": 5.632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "bd5a1a2e95049767f08b20916fc324727de806c81291a4338d363f44f4ff4ed0",
+        "time": 5.717333333333333
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "a24f7ba28d1604f1e557d94a366412084cda2d990c0b47872debef2a058e6828",
+        "time": 5.802666666666667
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 4096,
+        "sha256": "fc427d4555ef6ddd5796dcd9fcb09319fe7f26a918abd915bbafb2a9186f8bea",
+        "time": 5.888
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 48000,
+        "samples": 1280,
+        "sha256": "88d2fc980160d1f9fbc8e5a081cbdc39520b2b147e1348de77d355a22ce3c94e",
+        "time": 5.973333333333334
+      }
+    ],
+    "id": "speech-48000",
+    "srt": "1\n00:00:00,000 --> 00:00:06,000\nAnd so my fellow Merrick, as not what you are coming.\n\n",
+    "txt": "And so my fellow Merrick, as not what you are coming.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 0.0,
+            "text": "And so my fellow Merrick, as not what you are coming."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 288000 samples at 48000 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 48000,
+        "segments": [
+          {
+            "end": 6.0,
+            "start": 0.0,
+            "text": " And so my fellow Merrick, as not what you are coming."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "speech-48000-0-decoded.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.15741912577562875,
+            "samples": 288000,
+            "sha256": "102c5685600b019ce7094b8e14853a082d0d678e6e46a717d4259a1a0b5d1f83"
+          },
+          "gated": {
+            "file": "speech-48000-0-gated.f32",
+            "peak": 0.48423442244529724,
+            "rms": 0.07438845126954874,
+            "samples": 288000,
+            "sha256": "d256dcb0372830d6e403b86d560956e80d7b915e67302b99df18301cef4ec176"
+          },
+          "reduced": {
+            "file": "speech-48000-0-reduced.f32",
+            "peak": 0.48423442244529724,
+            "rms": 0.07438845126954874,
+            "samples": 288000,
+            "sha256": "d256dcb0372830d6e403b86d560956e80d7b915e67302b99df18301cef4ec176"
+          },
+          "resampled": {
+            "file": "speech-48000-0-resampled.f32",
+            "peak": 0.48423442244529724,
+            "rms": 0.07569610098471836,
+            "samples": 96000,
+            "sha256": "4968493bbfb4bcceada451700d34975b827bb1245e170632887827c39e136798"
+          },
+          "sanitized": {
+            "file": "speech-48000-0-sanitized.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.15741912577562875,
+            "samples": 288000,
+            "sha256": "102c5685600b019ce7094b8e14853a082d0d678e6e46a717d4259a1a0b5d1f83"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 69,
+          "last_speech_frames": 139,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And so my fellow Merrick, as not what you are coming.",
+        "total": 6.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "76396d3c10cea4216f56541bf3b7a30b3a01166c014472757114bd010e9de40e",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "6535b70436ebf2a524e78690e8a0a71593f397953f729cab6c0e7076e6e2ce44",
+        "time": 0.09287981859410431
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "8d05a2c6e3fe24347bf39a9be04dded5c934580564c0dc59293d33b2712ba539",
+        "time": 0.18575963718820862
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "75083a8f0623e292bf6a7bd68aa0176ff566e01499ecf5827198a15d7224c316",
+        "time": 0.2786394557823129
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "713fb625721a5d37ea6de342b7011b6e4dcdf2f63a9f4816b0ca21220dd795b3",
+        "time": 0.37151927437641724
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "272064eca17093591fbd58be37e0bc9a472e919ff14eedfd96b17c9425d20246",
+        "time": 0.46439909297052157
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "35737e25752d209afbe2d909225cd35c43a7249e8655c3331cfa49abca0d31f2",
+        "time": 0.5572789115646258
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "7ed03fc8a1d40329272308cf264bda69f93683f3fc9014511ee25772911644c3",
+        "time": 0.6501587301587302
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "ea1d932fe988c5f4c36dde75edf0547a851726c1ca2dee4d6d5c8444b126ae2f",
+        "time": 0.7430385487528345
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "003ba2707d882980be3453860464c9a9fb1b41749f3778cfdf9e2178ca0b9d59",
+        "time": 0.8359183673469388
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "50213266ed341f5c82e80129435e3a0ccde3189c9f1dc3000535b9a6a2662c3f",
+        "time": 0.9287981859410431
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "8963d2d8c7b2810778ef7684297969fabcf14f6255e0790dbefb760d9e59b553",
+        "time": 1.0216780045351475
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "de67bbf975aa7912a26145f9278ed18c5feb5952e9cd22c7d071cf7a6358b36a",
+        "time": 1.1145578231292517
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "b656b48b5e80ab32aa9f3a01aef74b3fde99359ee75c108ceeac37eec71cd68a",
+        "time": 1.207437641723356
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "4adc7dcb45d6979881bb8506b32785bad955a6e86b32e15d30c8e2882746dfc4",
+        "time": 1.3003174603174603
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "011e4425c5ed8712e31b0d1b65647adc2a8a15c76bd02e0022b46d2d8b5e5524",
+        "time": 1.3931972789115645
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "3f983f86077c14e269c3064c2e8275f9fb85d8178720860261cdf9954c9548b3",
+        "time": 1.486077097505669
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "96e7692db80a3712ab14828739f767dbf23ef00ea05479f3a58ca167b729df58",
+        "time": 1.5789569160997732
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "791cffab09cd6dc23f5a626cbf8523b3ece0322d4e654c2fefb586d6ee1637b9",
+        "time": 1.6718367346938776
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "bb3acf81a38d0b0332dbabe8d0f2416d4fc0dc045667dc5b117c33c674d60811",
+        "time": 1.7647165532879818
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "18f13e59ce7b290567895e26e67aa3a6692562a95affc279fd770335b4f824fe",
+        "time": 1.8575963718820863
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "909130e93f6488502dd4b443dfa430c0e3e7f2911cee899f610bc965e4f44821",
+        "time": 1.9504761904761905
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "60d4dc18269610d60bdf360014386a769c66e734e6f0c0a9a9fdfdd318acbd9c",
+        "time": 2.043356009070295
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "8db4da418f8cb7421087d3920751c8ee237582a0327334f1d77760ff892bad35",
+        "time": 2.136235827664399
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "9215ad295fdc063f18256e25645279091ef51aafae356635adfb0d758c7fa2a4",
+        "time": 2.2291156462585033
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "eb03bd64e032dc3852f5794761cec6288fd9d4454e78093e3362ecef960de179",
+        "time": 2.3219954648526078
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "6b6873be40b497c9b6192bf928aff0bc5ccfbb6d2320e33ac5f27c575ef79966",
+        "time": 2.414875283446712
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "bc39e2b9a79ba1c9787c657e8634e341ec943b0d5de141888b754560609cee25",
+        "time": 2.507755102040816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "ad890049ddd5ca3bc672496d21a63e440f40c5aa6d16e918cd9fe53d02c9f903",
+        "time": 2.6006349206349206
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "8a2450091ab205ac5d0d2244fc99038f2ac2afae6b3a13fef5e2e25138a2465a",
+        "time": 2.693514739229025
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "2b4c47ed6337e9d8f360d8906f97ccb5b8ddfd57305bdbef4fb3d5805227c1c3",
+        "time": 2.786394557823129
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "4053093dcb8363f1055976499cd3a43eeff012d6dfac5ecdd160b93e78ed1a02",
+        "time": 2.8792743764172335
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "17c56facf8d91a0eda11e197783799da5638b20ca0dcf13c3d6bbaf8147e95b1",
+        "time": 2.972154195011338
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "b90057c30e501ec22065b3d9e196c51d9e8ac81a7a536b13d1d5eed5b2791587",
+        "time": 3.0650340136054424
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "a236c96d01944cb776ed7fef76ef0072339a05c2a4e2133711cb254a640ed7d1",
+        "time": 3.1579138321995464
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "4d7f65c60ea5020c8448dfecbc239146556ce885a76244ca9eaa78f0d40d293a",
+        "time": 3.250793650793651
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "e1cd98a32255d66b562dd63a79b5fcd2282992ed2e8e87ed4c402ac03d998950",
+        "time": 3.3436734693877552
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "cbb0610fdd5177e7e6de1a87743ff09527c010b6f9fd9c5269bba4018240cbe1",
+        "time": 3.436553287981859
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "45410468f4d1af59a5faea3b1878d7f7f65cfa1a5b17f4a72d50b768caf9e807",
+        "time": 3.5294331065759637
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "1920ff84d54a5cb012a0159e2335ca131206c4631970962d048ea37bf319a49f",
+        "time": 3.622312925170068
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "ba194985977d4444ec855b798565a87d23d9d3d364f7a57be942ab84e66d2f08",
+        "time": 3.7151927437641725
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "b0c42b60e90f48cf97693b0544e8cb502373853648997d0914949f31b76ceb1a",
+        "time": 3.8080725623582765
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "3b668e7ee6b11f20e44830004ff4af1ad94d0686659ffc792db85f83297c6b09",
+        "time": 3.900952380952381
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "6f771cbd9e760824368334f12ec75936c993d9bc27c275a5e69e44c5b9f1f292",
+        "time": 3.9938321995464854
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "9e466e0ee4a0e52d7bc33a50d31ed96cb8123e10edb34805f7e912f7620d1821",
+        "time": 4.08671201814059
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "675269489b1d6201714b1031ae0bbd7b41cf7241196dcf9558ae0e293a9c6bc9",
+        "time": 4.179591836734694
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "5a599cce4b86462cd8d09e34a503d7d22c6d560b4bee43921368fb6cf0a6e7b7",
+        "time": 4.272471655328798
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "bbc62a124a51c213196413fedd170431d2ba1280d4ac0c24f108955e8a079b4c",
+        "time": 4.365351473922902
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "7346a26ed3ca0892f13645377a645f190e36b24481f21a7c3965fd1c159d1405",
+        "time": 4.458231292517007
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "1d88a3ff9ccf60212bc2aea7b800e50d4199df4b734e0afa1080177c0da2694c",
+        "time": 4.551111111111111
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "8223be37961840234472e8a1031d0dae9ae8557e1699556172317cc544250ca9",
+        "time": 4.6439909297052155
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "f7d926a089d1b2ad18a9bbdec2d8297bbc48fbddb27deb535444a406f6763316",
+        "time": 4.73687074829932
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "de79a3601a5c4d958b159ba57faad5accc3bcbf6910eee1c90b523e4241d4f2e",
+        "time": 4.829750566893424
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "89b202d2ff4207557eac05507ced697281d36f3b9acb8c4b3dedca8925cfbeca",
+        "time": 4.922630385487528
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "4af4a080e1e04b4ced4909ce0b6c3dbd56466597ea036ff6eaa1902231160187",
+        "time": 5.015510204081632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "5c231fdf0f6ec72f532abd891991d0726765dbd9199d12c1bf131af321220040",
+        "time": 5.108390022675737
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "5ea24ab0a222eba51df0d16e9730de85f7524966620b1e01bcd1a38d3a39c140",
+        "time": 5.201269841269841
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "6619bb5a4a5e2eeb4c1c06dc05947974fd0beb6a2d2b3828e2c2d90492f2274f",
+        "time": 5.294149659863946
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "db2fe0a3ea0c1e5e74cf37a95efe91aa3d3a2894955e14ffdc454729f4346eaa",
+        "time": 5.38702947845805
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "25cd2a59c592bd6961bda107e349837d1858a5ac81b4d69dde56476efd792ad4",
+        "time": 5.479909297052155
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "7e7dad02aedf9f401a7a5b6848642092343c59a1af063b368a059c44a9747d15",
+        "time": 5.572789115646258
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "a84c6b10f274ba2ee85c1c9bae6fcc0eeca6ee9fb8bbc4093babbe136282196d",
+        "time": 5.6656689342403626
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "c6dad6981c2a1c78a368c16a0337e4d218e79d495cd63e9e2669f70369b762b5",
+        "time": 5.758548752834467
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 1024,
+        "sha256": "d96f50766e90a0e43e46e583edf95a36f36c1a3692dee9eeb0399f4800cc3a55",
+        "time": 5.851428571428571
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 11025,
+        "samples": 614,
+        "sha256": "17da7dc0002bce1a28c02ac45b3e06f6746f244e89aa1af1700c665f6e907397",
+        "time": 5.944308390022676
+      }
+    ],
+    "id": "unusual-11025",
+    "srt": "1\n00:00:00,000 --> 00:00:02,400\nAnd so my fellow American,\n\n2\n00:00:03,120 --> 00:00:06,000\nand not what you are coming.\n\n",
+    "txt": "And so my fellow American,\nand not what you are coming.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 2.3999998569488525,
+            "start_seconds": 0.0,
+            "text": "And so my fellow American,"
+          },
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 3.119999885559082,
+            "text": "and not what you are coming."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 66150 samples at 11025 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 11025,
+        "segments": [
+          {
+            "end": 2.3999998569488525,
+            "start": 0.0,
+            "text": " And so my fellow American,"
+          },
+          {
+            "end": 6.119999885559082,
+            "start": 3.119999885559082,
+            "text": " and not what you are coming."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "unusual-11025-0-decoded.f32",
+            "peak": 0.78094482421875,
+            "rms": 0.15714719690237755,
+            "samples": 66150,
+            "sha256": "e20d0173083b69e654b2865c64ac5c1af3b2cd22278439d4aa1fada3224c53bd"
+          },
+          "gated": {
+            "file": "unusual-11025-0-gated.f32",
+            "peak": 0.5197768211364746,
+            "rms": 0.05724657747671393,
+            "samples": 66150,
+            "sha256": "627a5ec4278895bbdd233b4a4a7d20fff87afd7ae606d520679082795d6be3a5"
+          },
+          "reduced": {
+            "file": "unusual-11025-0-reduced.f32",
+            "peak": 0.5197768211364746,
+            "rms": 0.05724657747671393,
+            "samples": 66150,
+            "sha256": "627a5ec4278895bbdd233b4a4a7d20fff87afd7ae606d520679082795d6be3a5"
+          },
+          "resampled": {
+            "file": "unusual-11025-0-resampled.f32",
+            "peak": 0.5143739581108093,
+            "rms": 0.054660937446758616,
+            "samples": 96000,
+            "sha256": "11fa4512b55469889f21af1bdd7dd1b9bac02e50eea7673d3342077188a3e6c6"
+          },
+          "sanitized": {
+            "file": "unusual-11025-0-sanitized.f32",
+            "peak": 0.78094482421875,
+            "rms": 0.15714719690237755,
+            "samples": 66150,
+            "sha256": "e20d0173083b69e654b2865c64ac5c1af3b2cd22278439d4aa1fada3224c53bd"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 199,
+          "last_speech_frames": 199,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And so my fellow American, and not what you are coming.",
+        "total": 6.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 369,
+        "sha256": "fe421a8cfa04e30ad9453840bdca7f3be9374eec20acf55dda95b97aadd380a0",
+        "time": 0.0
+      }
+    ],
+    "id": "short-tail",
+    "srt": "",
+    "txt": "",
+    "windows": [
+      {
+        "cues": [],
+        "duration": 0.0230625,
+        "kept": false,
+        "logs": [
+          "Running noise reduction on 369 samples at 16000 Hz",
+          "Running VAD speech detection",
+          "Audio skipped: no speech detected by VAD"
+        ],
+        "rate": 16000,
+        "segments": [],
+        "stages": {
+          "decoded": {
+            "file": "short-tail-0-decoded.f32",
+            "peak": 0.1717529296875,
+            "rms": 0.07374622830572301,
+            "samples": 369,
+            "sha256": "fe421a8cfa04e30ad9453840bdca7f3be9374eec20acf55dda95b97aadd380a0"
+          },
+          "gated": {
+            "file": "short-tail-0-gated.f32",
+            "peak": 0,
+            "rms": 0,
+            "samples": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "reduced": {
+            "file": "short-tail-0-reduced.f32",
+            "peak": 0.14574016630649567,
+            "rms": 0.06196866933401225,
+            "samples": 369,
+            "sha256": "add16b16babb543d918b7c97664591cb4d5a671a4606c585ee51c22a8db7bdeb"
+          },
+          "resampled": {
+            "file": "short-tail-0-resampled.f32",
+            "peak": 0,
+            "rms": 0,
+            "samples": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "sanitized": {
+            "file": "short-tail-0-sanitized.f32",
+            "peak": 0.1717529296875,
+            "rms": 0.07374622830572301,
+            "samples": 369,
+            "sha256": "fe421a8cfa04e30ad9453840bdca7f3be9374eec20acf55dda95b97aadd380a0"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 0,
+          "last_max_run": 1,
+          "last_speech_frames": 1,
+          "last_total_frames": 1,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": null,
+        "total": 0.0230625
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "554dadf2717e21f42e7f4a0b51d30ccd116a53bc13298b525e8a585b427584fb",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3de287e266bfb2bb04c8effbace2944c2917b44083640e4f3e2c7d19d250a3c4",
+        "time": 0.064
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d81051d2d18c5a977340e6dc577c2b71102335fbde096452e275651ca7968cd1",
+        "time": 0.128
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "435b7670b9770a8cd0d9d46279026f97da56d8c43985bca64ca392df96d53b40",
+        "time": 0.192
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0ff1060edf397fe9d5eb0013a5cac684dbaf04f88e042641265bd7a4daf26b2e",
+        "time": 0.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "09751e6cc7b170c4e3f8bf0af72a4ed4e7dc8f264e2356422da4d69275b16f38",
+        "time": 0.32
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d6cb529783f3d64dc2aca72b5d9a338524c4010ea99bef201080a3d515a2a75",
+        "time": 0.384
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a751bb73b86fc3dd643701b03bb9c24eeff492f9e1369fdc6a3d52d1b355f626",
+        "time": 0.448
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "36672410ce4df68066baedd94f648db838a7bc6101505e685e5cb2ba8a9824c4",
+        "time": 0.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc4f8a5b79b5f44954e3bff0068133d2b34aa5ca4fb142e102eae9e136b8b878",
+        "time": 0.576
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "892ab5f0d7a4b836b8e12b9581c1cb7c5bbc0cb6c76b859656f2b5c5df63c0d0",
+        "time": 0.64
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4f2f9c4cad2c33c69277971cf7fd5a35e21f13832940a8784674f5d37bf41f76",
+        "time": 0.704
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5be08979dcf17185e0789e57f222bcb4b8ff0d0c8b38dbd34b74ad951f416c64",
+        "time": 0.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "72b41c9080a12f6d3394ca0a9e718d179440000f25d06b187c0c8a20c55a1b6c",
+        "time": 0.832
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dca356573081d915404fa7f15ca11fbf52184e64916f8b65d4f97f6016224786",
+        "time": 0.896
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ec2ef9735383696287adba55a9898db7b8c281fc8f028be146024337a02b3674",
+        "time": 0.96
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d316e963da5b58f533592b81b937784e41e5f48b982c22fc3a1b76f73972e0",
+        "time": 1.024
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cf726220edc380ae406ae189c47f91221815eb9aaca90e1ab87edea1a9be0b81",
+        "time": 1.088
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bbbf1849b154a484472ea5e64621301e9151226e05bb9ff218abfd385da3c554",
+        "time": 1.152
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b95e88a242cf651b8ed2a9c9c0672e071a0ba964b921293a64261e5113bd4946",
+        "time": 1.216
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "11e5c5dd6b6bc3326fdefab948929ecde2b7faed69de5007d98117add4d35796",
+        "time": 1.28
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c0bdec0fd5895ae57037db505608c9be7ee80f1185ad492778efeced0b3c3059",
+        "time": 1.344
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "54e1098d326e85d2c9f24b5bd80e64bb136c36b369a0a88013c1d93b3d3afef3",
+        "time": 1.408
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5fb586e148ee2c02445c273ea69e25afa5c4f757ea38f40904b29282dd61e0b3",
+        "time": 1.472
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8f318b4eb397333ca6c267d5a9c8b068d9d1d6e7bfdb3f05753f6fc12925e7ee",
+        "time": 1.536
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e57db52927eb1b4400994d365ca3facbd099b3de5c31b1aaa618ef54d219102b",
+        "time": 1.6
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b91f3eaad7dc2552c63f34687f25125cdd33d99e6c8b718fb5570ebc354a9664",
+        "time": 1.664
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0c3a111fe6eaee28d1d5f0e98cf8684cc0b780158c18c1acf46fe9889b5bf6fb",
+        "time": 1.728
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3f00adc0ccfadc720145f4e99dad7fd883c1a49c0f78c9048936a9591ac3b24f",
+        "time": 1.792
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b8e7ebcd0d1f210db893fed59da1bea8add2cc0be669a5b88181a9b654f1d0da",
+        "time": 1.856
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "45c40ef31e12de37ea0ef18c21e68dd5275471d0eaed5c6c19b68e7e5e67e6ed",
+        "time": 1.92
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4578ed2d18c0952e0ffcc041716993483f5d61e2c6e99dc96b8371cbb77d07a0",
+        "time": 1.984
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1d23815a36041e26dd8425a88703928aa00a9818d22d0019f5fd852eaac9649e",
+        "time": 2.048
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "987d52d98e20fcfa992f71f9e98642f9e90bea2f724c858fc709508e37803c02",
+        "time": 2.112
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "49c847e29a830ada10e496672397752be065cdedbbb857041baafe4f99fbc5ff",
+        "time": 2.176
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4ab2a5c27782bb6940f03b5757e1269cc49b7fc8ff0d90597d8bcc10834f2778",
+        "time": 2.24
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d706f0018b8341f8a7316ea37fe23a7a233c6a00fc68cbead5ad47f314e38ce",
+        "time": 2.304
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e84dfa0b0453c849c1dda07c713098f1f8c9a44af6c71a1224e60c8f82090915",
+        "time": 2.368
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bd4dec1bfa548342148a442f7953375e74e1f73e6d5bb3dc8dfb6459344fde7d",
+        "time": 2.432
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fa9c0f5a15f96aeb6e8c2e6fc434c71f1c3e940c926c67451cec34228d4c1ced",
+        "time": 2.496
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e4e2ec4db7d01853ecf1d4decb9409e84a5605770930c287f7b6ab02d2403a97",
+        "time": 2.56
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b37b87d5e6e5128e836a43bbdff526c550fbc70575a87db24476ca7ff7273f7e",
+        "time": 2.624
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd117ebb48fb94fc514a13fe4df2cbffeb76635187466e9af320f78f119c8efe",
+        "time": 2.688
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd0030809edea7c4354ddb2ece4b9924c3c6f360c4da692dc4323da2ee11a433",
+        "time": 2.752
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9e850147dc6a0bcc769f04ed7595dc083cfa81bf348b2e327ac83336fed90f56",
+        "time": 2.816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "454916b6649643c82224f7fd325a9441df9884e695bc49d16fe9d1c509cb75e1",
+        "time": 2.88
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "829cf0b1b48c7261cc80da2ef841e333c5b7332c3f9b7cd2d58a2f85b8c89b2c",
+        "time": 2.944
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8c6863eaa4fc17c781f779a2ebad46d24411c1b13776ec86a3f5e66a477c2279",
+        "time": 3.008
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4bfb8acb81ebc0dd2c160e46d7751ecca575f27c1bc8ea1497fe3d7c440b4d0e",
+        "time": 3.072
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc3c676c4ba278defeb564db549691fd6d84c1fc7a34ee175910b5bbe3e979bb",
+        "time": 3.136
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "61f86a0a22df9b42263734c9971f28c757b6b4fba7652569b5b81db429dd78e7",
+        "time": 3.2
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e88628cf38477e6a9df2a9d3cf510ffbfc0e40d259affa33749fd3e1cb99515a",
+        "time": 3.264
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "84333f04181422242e86b860e4804a3ddebdf5e87e25f716963d5c480d889725",
+        "time": 3.328
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5d8abd0739a13d515bdb799158694bfd1c611f3df0e32b30e30b749360275618",
+        "time": 3.392
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "57cf3afd5fffa2a4b18b7ef04419a426cfe9a93bb8e23dbf63a5a208eec02785",
+        "time": 3.456
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2ea4e54716c6cb91f180977abec5cee8c7dad3e2493c6514fb650f62b2132c58",
+        "time": 3.52
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a7a93586b21ef2cc7f7dc4227ade745a7be4b4846c58e32a467635337cc5fe70",
+        "time": 3.584
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "08864d2966742d6f31953e7eee961cc60e0f0d6a650004083eb29a71dd3cd1a9",
+        "time": 3.648
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "88721c88871d919744126ae0c8d1d759f2817c1be9a0c7da7cce34b9ed6cfa50",
+        "time": 3.712
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cac050bedaed35e5dc522e9346199ef1c38c9387a461b006e305c5bd6ce7f568",
+        "time": 3.776
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2a953fa5e6531eadeb9f4b206b3a60885450f019a821a5584db5851ebcc05694",
+        "time": 3.84
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dc2223c2ed8362689f679803bc8856234b39018e6789ee5752577c24a9fdc41a",
+        "time": 3.904
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2fc194fb6a9b433d31c6f8094063fbdda50fc5f122ce7e1c052436964293e761",
+        "time": 3.968
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bac7547253a6445a3dc768b970ab38097cd5a76174c72f601304d95afefe445f",
+        "time": 4.032
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b53f8b663891106fc6a65359f9407f083d97695ac4a04a23d6850431a863a467",
+        "time": 4.096
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8ed4b61b062fa197e5fd72f250b1eff338278ae39280aa425151e9596803bc0e",
+        "time": 4.16
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e2f15c21ac5fde48c2175404e51d590440c059ccbd6cb374344f66459f59b916",
+        "time": 4.224
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12256be289f120da8d9fd1dd340342242255f27ded96a0e44fa90bcf7f6a7321",
+        "time": 4.288
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a0f0b82f460b119e693c2fdd9b09f897dc8922425ebd9a3cd8062521ced5868e",
+        "time": 4.352
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1472afe5be6858856bf22e54e400a65bb85d5e3ac5b364a4f25775146a8a7092",
+        "time": 4.416
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "95f4733fb7d8d970df4fc28049ad9625cac68c44ac67d79505e3bde7ede0c8f5",
+        "time": 4.48
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "828fffa01b62f33120a184f9e35dc85d7f678b37370e72812db02757416587ba",
+        "time": 4.544
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d6abf44b192069724a0342a8ddd8c68a501229fd7f94b7a371e679385c675e",
+        "time": 4.608
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f654a10cf6445c1fe5667b4f8aa4d647d506ab79713ece08b6477404a7c01ec3",
+        "time": 4.672
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d23bf696c07f8bdefc4239b8a0d62d0fd993345de7926b9b94a2e22b08e64524",
+        "time": 4.736
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d106c30a4e4095c1cc51ae1bd1e8ab554f6441f5101bb247863fe993d046c79f",
+        "time": 4.8
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ce408b221da696c6d7d2d15e35f5a45b72764f4767c3af9a2934889076fcee2a",
+        "time": 4.864
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "536183fc26dc7dcf97125225668ea7d876b3dc1fa7db01a14821c432ed94ba57",
+        "time": 4.928
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0fea82bf54bbd51fdae46751f2e1e64250461f7e89268a766d6f9c172378582d",
+        "time": 4.992
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dd987b253e04a5e86ccc3b65034de1f2eeb64d6508ba1ec37cf71862e5061c8b",
+        "time": 5.056
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1a713dd6be4c5e0c460c2e395a6ee580fdc842f34652a492685e2c9a568acea0",
+        "time": 5.12
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "7bbf3d2ff73977df432f388dab7a4763dd57f9516d8e03b195c1fa8c8a1ac838",
+        "time": 5.184
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "19e5148dcc56938e6d0e3fd7ee505fbfe960f87fcbf0d13954a2e7ab82608d44",
+        "time": 5.248
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d7027597b8f76a1d2eb5d35031279c389eabb4af8efffc1e92d46d28acd86f7b",
+        "time": 5.312
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "240fe52e08628bbf79a0eef784b1d3b9000c377f1fd2b5ee9170999711140fff",
+        "time": 5.376
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2b5af9f73ce2e1b4f53eaeb0417e1f223749304d3e2f7e57c3aabc75e5e77378",
+        "time": 5.44
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1048fb020a122f0d9b5e76f3dda6798f981c639666a1245fb0c6052ee5bc8580",
+        "time": 5.504
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6eb8a9f44ae077855f0c4c09195998366dd5a5022e62ead00da5841e5e8430a1",
+        "time": 5.568
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "04efb29676b82e5e34fa924c4970919d568a81d47325cb407a64eaf0256d879b",
+        "time": 5.632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "132252fb7e42e195d6b5d810eba60d065f4737a725b1eed2bc225beab9a312f7",
+        "time": 5.696
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9d81622f8092abb95aee47acb84b86edde65d3ff3e07e397525f9e6ae20d995f",
+        "time": 5.76
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12aee1144b625f3e2e4599bb6c50127acf0edb88f615930719462082abe8e8e3",
+        "time": 5.824
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "aaae27c132322a9d80be7407062c92a60485c52a34a41d094bdf0f2f64ac160a",
+        "time": 5.888
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 768,
+        "sha256": "04826e6930fc92cb705d83847fe4de323357f6a748c490b590df68ac173fb679",
+        "time": 5.952
+      }
+    ],
+    "id": "bypass",
+    "srt": "1\n00:00:00,000 --> 00:00:06,000\nAnd so my fellow Americans ask not what you are coming\n\n",
+    "txt": "And so my fellow Americans ask not what you are coming\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 0.0,
+            "text": "And so my fellow Americans ask not what you are coming"
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [],
+        "rate": 16000,
+        "segments": [
+          {
+            "end": 6.059999942779541,
+            "start": 0.0,
+            "text": " And so my fellow Americans ask not what you are coming"
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "bypass-0-decoded.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          },
+          "gated": {
+            "file": "bypass-0-gated.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          },
+          "resampled": {
+            "file": "bypass-0-resampled.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          },
+          "sanitized": {
+            "file": "bypass-0-sanitized.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          }
+        },
+        "start": 0.0,
+        "stats": null,
+        "suppressed": false,
+        "text": "And so my fellow Americans ask not what you are coming",
+        "total": 6.0
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "554dadf2717e21f42e7f4a0b51d30ccd116a53bc13298b525e8a585b427584fb",
+        "time": 0.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3de287e266bfb2bb04c8effbace2944c2917b44083640e4f3e2c7d19d250a3c4",
+        "time": 0.064
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d81051d2d18c5a977340e6dc577c2b71102335fbde096452e275651ca7968cd1",
+        "time": 0.128
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "435b7670b9770a8cd0d9d46279026f97da56d8c43985bca64ca392df96d53b40",
+        "time": 0.192
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0ff1060edf397fe9d5eb0013a5cac684dbaf04f88e042641265bd7a4daf26b2e",
+        "time": 0.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "09751e6cc7b170c4e3f8bf0af72a4ed4e7dc8f264e2356422da4d69275b16f38",
+        "time": 0.32
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d6cb529783f3d64dc2aca72b5d9a338524c4010ea99bef201080a3d515a2a75",
+        "time": 0.384
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a751bb73b86fc3dd643701b03bb9c24eeff492f9e1369fdc6a3d52d1b355f626",
+        "time": 0.448
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "36672410ce4df68066baedd94f648db838a7bc6101505e685e5cb2ba8a9824c4",
+        "time": 0.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc4f8a5b79b5f44954e3bff0068133d2b34aa5ca4fb142e102eae9e136b8b878",
+        "time": 0.576
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "892ab5f0d7a4b836b8e12b9581c1cb7c5bbc0cb6c76b859656f2b5c5df63c0d0",
+        "time": 0.64
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4f2f9c4cad2c33c69277971cf7fd5a35e21f13832940a8784674f5d37bf41f76",
+        "time": 0.704
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5be08979dcf17185e0789e57f222bcb4b8ff0d0c8b38dbd34b74ad951f416c64",
+        "time": 0.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "72b41c9080a12f6d3394ca0a9e718d179440000f25d06b187c0c8a20c55a1b6c",
+        "time": 0.832
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dca356573081d915404fa7f15ca11fbf52184e64916f8b65d4f97f6016224786",
+        "time": 0.896
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ec2ef9735383696287adba55a9898db7b8c281fc8f028be146024337a02b3674",
+        "time": 0.96
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d316e963da5b58f533592b81b937784e41e5f48b982c22fc3a1b76f73972e0",
+        "time": 1.024
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cf726220edc380ae406ae189c47f91221815eb9aaca90e1ab87edea1a9be0b81",
+        "time": 1.088
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bbbf1849b154a484472ea5e64621301e9151226e05bb9ff218abfd385da3c554",
+        "time": 1.152
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b95e88a242cf651b8ed2a9c9c0672e071a0ba964b921293a64261e5113bd4946",
+        "time": 1.216
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "11e5c5dd6b6bc3326fdefab948929ecde2b7faed69de5007d98117add4d35796",
+        "time": 1.28
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c0bdec0fd5895ae57037db505608c9be7ee80f1185ad492778efeced0b3c3059",
+        "time": 1.344
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "54e1098d326e85d2c9f24b5bd80e64bb136c36b369a0a88013c1d93b3d3afef3",
+        "time": 1.408
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5fb586e148ee2c02445c273ea69e25afa5c4f757ea38f40904b29282dd61e0b3",
+        "time": 1.472
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8f318b4eb397333ca6c267d5a9c8b068d9d1d6e7bfdb3f05753f6fc12925e7ee",
+        "time": 1.536
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e57db52927eb1b4400994d365ca3facbd099b3de5c31b1aaa618ef54d219102b",
+        "time": 1.6
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b91f3eaad7dc2552c63f34687f25125cdd33d99e6c8b718fb5570ebc354a9664",
+        "time": 1.664
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0c3a111fe6eaee28d1d5f0e98cf8684cc0b780158c18c1acf46fe9889b5bf6fb",
+        "time": 1.728
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3f00adc0ccfadc720145f4e99dad7fd883c1a49c0f78c9048936a9591ac3b24f",
+        "time": 1.792
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b8e7ebcd0d1f210db893fed59da1bea8add2cc0be669a5b88181a9b654f1d0da",
+        "time": 1.856
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "45c40ef31e12de37ea0ef18c21e68dd5275471d0eaed5c6c19b68e7e5e67e6ed",
+        "time": 1.92
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4578ed2d18c0952e0ffcc041716993483f5d61e2c6e99dc96b8371cbb77d07a0",
+        "time": 1.984
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1d23815a36041e26dd8425a88703928aa00a9818d22d0019f5fd852eaac9649e",
+        "time": 2.048
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "987d52d98e20fcfa992f71f9e98642f9e90bea2f724c858fc709508e37803c02",
+        "time": 2.112
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "49c847e29a830ada10e496672397752be065cdedbbb857041baafe4f99fbc5ff",
+        "time": 2.176
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4ab2a5c27782bb6940f03b5757e1269cc49b7fc8ff0d90597d8bcc10834f2778",
+        "time": 2.24
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d706f0018b8341f8a7316ea37fe23a7a233c6a00fc68cbead5ad47f314e38ce",
+        "time": 2.304
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e84dfa0b0453c849c1dda07c713098f1f8c9a44af6c71a1224e60c8f82090915",
+        "time": 2.368
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bd4dec1bfa548342148a442f7953375e74e1f73e6d5bb3dc8dfb6459344fde7d",
+        "time": 2.432
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fa9c0f5a15f96aeb6e8c2e6fc434c71f1c3e940c926c67451cec34228d4c1ced",
+        "time": 2.496
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e4e2ec4db7d01853ecf1d4decb9409e84a5605770930c287f7b6ab02d2403a97",
+        "time": 2.56
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b37b87d5e6e5128e836a43bbdff526c550fbc70575a87db24476ca7ff7273f7e",
+        "time": 2.624
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd117ebb48fb94fc514a13fe4df2cbffeb76635187466e9af320f78f119c8efe",
+        "time": 2.688
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd0030809edea7c4354ddb2ece4b9924c3c6f360c4da692dc4323da2ee11a433",
+        "time": 2.752
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9e850147dc6a0bcc769f04ed7595dc083cfa81bf348b2e327ac83336fed90f56",
+        "time": 2.816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "454916b6649643c82224f7fd325a9441df9884e695bc49d16fe9d1c509cb75e1",
+        "time": 2.88
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "829cf0b1b48c7261cc80da2ef841e333c5b7332c3f9b7cd2d58a2f85b8c89b2c",
+        "time": 2.944
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8c6863eaa4fc17c781f779a2ebad46d24411c1b13776ec86a3f5e66a477c2279",
+        "time": 3.008
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4bfb8acb81ebc0dd2c160e46d7751ecca575f27c1bc8ea1497fe3d7c440b4d0e",
+        "time": 3.072
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc3c676c4ba278defeb564db549691fd6d84c1fc7a34ee175910b5bbe3e979bb",
+        "time": 3.136
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "61f86a0a22df9b42263734c9971f28c757b6b4fba7652569b5b81db429dd78e7",
+        "time": 3.2
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e88628cf38477e6a9df2a9d3cf510ffbfc0e40d259affa33749fd3e1cb99515a",
+        "time": 3.264
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "84333f04181422242e86b860e4804a3ddebdf5e87e25f716963d5c480d889725",
+        "time": 3.328
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5d8abd0739a13d515bdb799158694bfd1c611f3df0e32b30e30b749360275618",
+        "time": 3.392
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "57cf3afd5fffa2a4b18b7ef04419a426cfe9a93bb8e23dbf63a5a208eec02785",
+        "time": 3.456
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2ea4e54716c6cb91f180977abec5cee8c7dad3e2493c6514fb650f62b2132c58",
+        "time": 3.52
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a7a93586b21ef2cc7f7dc4227ade745a7be4b4846c58e32a467635337cc5fe70",
+        "time": 3.584
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "08864d2966742d6f31953e7eee961cc60e0f0d6a650004083eb29a71dd3cd1a9",
+        "time": 3.648
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "88721c88871d919744126ae0c8d1d759f2817c1be9a0c7da7cce34b9ed6cfa50",
+        "time": 3.712
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cac050bedaed35e5dc522e9346199ef1c38c9387a461b006e305c5bd6ce7f568",
+        "time": 3.776
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2a953fa5e6531eadeb9f4b206b3a60885450f019a821a5584db5851ebcc05694",
+        "time": 3.84
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dc2223c2ed8362689f679803bc8856234b39018e6789ee5752577c24a9fdc41a",
+        "time": 3.904
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2fc194fb6a9b433d31c6f8094063fbdda50fc5f122ce7e1c052436964293e761",
+        "time": 3.968
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bac7547253a6445a3dc768b970ab38097cd5a76174c72f601304d95afefe445f",
+        "time": 4.032
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b53f8b663891106fc6a65359f9407f083d97695ac4a04a23d6850431a863a467",
+        "time": 4.096
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8ed4b61b062fa197e5fd72f250b1eff338278ae39280aa425151e9596803bc0e",
+        "time": 4.16
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e2f15c21ac5fde48c2175404e51d590440c059ccbd6cb374344f66459f59b916",
+        "time": 4.224
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12256be289f120da8d9fd1dd340342242255f27ded96a0e44fa90bcf7f6a7321",
+        "time": 4.288
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a0f0b82f460b119e693c2fdd9b09f897dc8922425ebd9a3cd8062521ced5868e",
+        "time": 4.352
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1472afe5be6858856bf22e54e400a65bb85d5e3ac5b364a4f25775146a8a7092",
+        "time": 4.416
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "95f4733fb7d8d970df4fc28049ad9625cac68c44ac67d79505e3bde7ede0c8f5",
+        "time": 4.48
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "828fffa01b62f33120a184f9e35dc85d7f678b37370e72812db02757416587ba",
+        "time": 4.544
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d6abf44b192069724a0342a8ddd8c68a501229fd7f94b7a371e679385c675e",
+        "time": 4.608
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f654a10cf6445c1fe5667b4f8aa4d647d506ab79713ece08b6477404a7c01ec3",
+        "time": 4.672
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d23bf696c07f8bdefc4239b8a0d62d0fd993345de7926b9b94a2e22b08e64524",
+        "time": 4.736
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d106c30a4e4095c1cc51ae1bd1e8ab554f6441f5101bb247863fe993d046c79f",
+        "time": 4.8
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ce408b221da696c6d7d2d15e35f5a45b72764f4767c3af9a2934889076fcee2a",
+        "time": 4.864
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "536183fc26dc7dcf97125225668ea7d876b3dc1fa7db01a14821c432ed94ba57",
+        "time": 4.928
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0fea82bf54bbd51fdae46751f2e1e64250461f7e89268a766d6f9c172378582d",
+        "time": 4.992
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dd987b253e04a5e86ccc3b65034de1f2eeb64d6508ba1ec37cf71862e5061c8b",
+        "time": 5.056
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1a713dd6be4c5e0c460c2e395a6ee580fdc842f34652a492685e2c9a568acea0",
+        "time": 5.12
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "7bbf3d2ff73977df432f388dab7a4763dd57f9516d8e03b195c1fa8c8a1ac838",
+        "time": 5.184
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "19e5148dcc56938e6d0e3fd7ee505fbfe960f87fcbf0d13954a2e7ab82608d44",
+        "time": 5.248
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d7027597b8f76a1d2eb5d35031279c389eabb4af8efffc1e92d46d28acd86f7b",
+        "time": 5.312
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "240fe52e08628bbf79a0eef784b1d3b9000c377f1fd2b5ee9170999711140fff",
+        "time": 5.376
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2b5af9f73ce2e1b4f53eaeb0417e1f223749304d3e2f7e57c3aabc75e5e77378",
+        "time": 5.44
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1048fb020a122f0d9b5e76f3dda6798f981c639666a1245fb0c6052ee5bc8580",
+        "time": 5.504
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6eb8a9f44ae077855f0c4c09195998366dd5a5022e62ead00da5841e5e8430a1",
+        "time": 5.568
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "04efb29676b82e5e34fa924c4970919d568a81d47325cb407a64eaf0256d879b",
+        "time": 5.632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "132252fb7e42e195d6b5d810eba60d065f4737a725b1eed2bc225beab9a312f7",
+        "time": 5.696
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9d81622f8092abb95aee47acb84b86edde65d3ff3e07e397525f9e6ae20d995f",
+        "time": 5.76
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12aee1144b625f3e2e4599bb6c50127acf0edb88f615930719462082abe8e8e3",
+        "time": 5.824
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "aaae27c132322a9d80be7407062c92a60485c52a34a41d094bdf0f2f64ac160a",
+        "time": 5.888
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6ca4ccf8698551fe2a054582b4e83403505a79e478998162156daf05d1a56366",
+        "time": 5.952
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f1cde267498d512900ed20bdfc4ed5de4cba9d84dffea219d122941372ff1666",
+        "time": 6.016
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c588e62108a68bd49354c75d89f1b8bc230ec2718b493d3e5387287fcdcf9234",
+        "time": 6.08
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fc7898e15c2cf76c02abba39a0be704b1ec93d2f8d3a7fe323e904c82a937371",
+        "time": 6.144
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 32,
+        "sha256": "469f39c7b63e863ea6e9eafd777b1603553d67b2e2eee61c656c35ffd9f55a77",
+        "time": 6.208
+      }
+    ],
+    "id": "hangover",
+    "srt": "1\n00:00:00,000 --> 00:00:06,000\nAnd so my fellow American, ask not what you are coming.\n\n",
+    "txt": "And so my fellow American, ask not what you are coming.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 6.0,
+            "start_seconds": 0.0,
+            "text": "And so my fellow American, ask not what you are coming."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 96000 samples at 16000 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 16000,
+        "segments": [
+          {
+            "end": 6.0,
+            "start": 0.0,
+            "text": " And so my fellow American, ask not what you are coming."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "hangover-0-decoded.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          },
+          "gated": {
+            "file": "hangover-0-gated.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "reduced": {
+            "file": "hangover-0-reduced.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "resampled": {
+            "file": "hangover-0-resampled.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "sanitized": {
+            "file": "hangover-0-sanitized.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          }
+        },
+        "start": 0.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 199,
+          "last_speech_frames": 199,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And so my fellow American, ask not what you are coming.",
+        "total": 6.21
+      },
+      {
+        "cues": [],
+        "duration": 0.21,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 3360 samples at 16000 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 16000,
+        "segments": [
+          {
+            "end": 2.0,
+            "start": 0.0,
+            "text": " you"
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "hangover-1-decoded.f32",
+            "peak": 0.0003662109375,
+            "rms": 8.899506949802967e-05,
+            "samples": 3360,
+            "sha256": "114a57329cac280dd622728096f7e3004f34eab21105ae044dcacdc1af347284"
+          },
+          "gated": {
+            "file": "hangover-1-gated.f32",
+            "peak": 0.0003492565592750907,
+            "rms": 8.219168787556091e-05,
+            "samples": 3360,
+            "sha256": "2b8701cc1987e3b544c243cbd3d8e0c4dc32557c6d4fe129cf639b2f2891746c"
+          },
+          "reduced": {
+            "file": "hangover-1-reduced.f32",
+            "peak": 0.0003492565592750907,
+            "rms": 8.219168787556091e-05,
+            "samples": 3360,
+            "sha256": "2b8701cc1987e3b544c243cbd3d8e0c4dc32557c6d4fe129cf639b2f2891746c"
+          },
+          "resampled": {
+            "file": "hangover-1-resampled.f32",
+            "peak": 0.0003492565592750907,
+            "rms": 8.219168787556091e-05,
+            "samples": 3360,
+            "sha256": "2b8701cc1987e3b544c243cbd3d8e0c4dc32557c6d4fe129cf639b2f2891746c"
+          },
+          "sanitized": {
+            "file": "hangover-1-sanitized.f32",
+            "peak": 0.0003662109375,
+            "rms": 8.899506949802967e-05,
+            "samples": 3360,
+            "sha256": "114a57329cac280dd622728096f7e3004f34eab21105ae044dcacdc1af347284"
+          }
+        },
+        "start": 6.0,
+        "stats": {
+          "hangover_frames": 3,
+          "last_max_run": 6,
+          "last_speech_frames": 6,
+          "last_total_frames": 7,
+          "last_was_hangover": true
+        },
+        "suppressed": true,
+        "text": "you",
+        "total": 6.21
+      }
+    ]
+  },
+  {
+    "frames": [
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "554dadf2717e21f42e7f4a0b51d30ccd116a53bc13298b525e8a585b427584fb",
+        "time": 2.0
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3de287e266bfb2bb04c8effbace2944c2917b44083640e4f3e2c7d19d250a3c4",
+        "time": 2.064
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d81051d2d18c5a977340e6dc577c2b71102335fbde096452e275651ca7968cd1",
+        "time": 2.128
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "435b7670b9770a8cd0d9d46279026f97da56d8c43985bca64ca392df96d53b40",
+        "time": 2.192
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0ff1060edf397fe9d5eb0013a5cac684dbaf04f88e042641265bd7a4daf26b2e",
+        "time": 2.256
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "09751e6cc7b170c4e3f8bf0af72a4ed4e7dc8f264e2356422da4d69275b16f38",
+        "time": 2.32
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d6cb529783f3d64dc2aca72b5d9a338524c4010ea99bef201080a3d515a2a75",
+        "time": 2.384
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a751bb73b86fc3dd643701b03bb9c24eeff492f9e1369fdc6a3d52d1b355f626",
+        "time": 2.448
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "36672410ce4df68066baedd94f648db838a7bc6101505e685e5cb2ba8a9824c4",
+        "time": 2.512
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc4f8a5b79b5f44954e3bff0068133d2b34aa5ca4fb142e102eae9e136b8b878",
+        "time": 2.576
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "892ab5f0d7a4b836b8e12b9581c1cb7c5bbc0cb6c76b859656f2b5c5df63c0d0",
+        "time": 2.64
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4f2f9c4cad2c33c69277971cf7fd5a35e21f13832940a8784674f5d37bf41f76",
+        "time": 2.704
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5be08979dcf17185e0789e57f222bcb4b8ff0d0c8b38dbd34b74ad951f416c64",
+        "time": 2.768
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "72b41c9080a12f6d3394ca0a9e718d179440000f25d06b187c0c8a20c55a1b6c",
+        "time": 2.832
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dca356573081d915404fa7f15ca11fbf52184e64916f8b65d4f97f6016224786",
+        "time": 2.896
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ec2ef9735383696287adba55a9898db7b8c281fc8f028be146024337a02b3674",
+        "time": 2.96
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d316e963da5b58f533592b81b937784e41e5f48b982c22fc3a1b76f73972e0",
+        "time": 3.024
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cf726220edc380ae406ae189c47f91221815eb9aaca90e1ab87edea1a9be0b81",
+        "time": 3.088
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bbbf1849b154a484472ea5e64621301e9151226e05bb9ff218abfd385da3c554",
+        "time": 3.152
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b95e88a242cf651b8ed2a9c9c0672e071a0ba964b921293a64261e5113bd4946",
+        "time": 3.216
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "11e5c5dd6b6bc3326fdefab948929ecde2b7faed69de5007d98117add4d35796",
+        "time": 3.28
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "c0bdec0fd5895ae57037db505608c9be7ee80f1185ad492778efeced0b3c3059",
+        "time": 3.344
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "54e1098d326e85d2c9f24b5bd80e64bb136c36b369a0a88013c1d93b3d3afef3",
+        "time": 3.408
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5fb586e148ee2c02445c273ea69e25afa5c4f757ea38f40904b29282dd61e0b3",
+        "time": 3.472
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8f318b4eb397333ca6c267d5a9c8b068d9d1d6e7bfdb3f05753f6fc12925e7ee",
+        "time": 3.536
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e57db52927eb1b4400994d365ca3facbd099b3de5c31b1aaa618ef54d219102b",
+        "time": 3.6
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b91f3eaad7dc2552c63f34687f25125cdd33d99e6c8b718fb5570ebc354a9664",
+        "time": 3.664
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0c3a111fe6eaee28d1d5f0e98cf8684cc0b780158c18c1acf46fe9889b5bf6fb",
+        "time": 3.728
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "3f00adc0ccfadc720145f4e99dad7fd883c1a49c0f78c9048936a9591ac3b24f",
+        "time": 3.792
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b8e7ebcd0d1f210db893fed59da1bea8add2cc0be669a5b88181a9b654f1d0da",
+        "time": 3.856
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "45c40ef31e12de37ea0ef18c21e68dd5275471d0eaed5c6c19b68e7e5e67e6ed",
+        "time": 3.92
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4578ed2d18c0952e0ffcc041716993483f5d61e2c6e99dc96b8371cbb77d07a0",
+        "time": 3.984
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1d23815a36041e26dd8425a88703928aa00a9818d22d0019f5fd852eaac9649e",
+        "time": 4.048
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "987d52d98e20fcfa992f71f9e98642f9e90bea2f724c858fc709508e37803c02",
+        "time": 4.112
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "49c847e29a830ada10e496672397752be065cdedbbb857041baafe4f99fbc5ff",
+        "time": 4.176
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4ab2a5c27782bb6940f03b5757e1269cc49b7fc8ff0d90597d8bcc10834f2778",
+        "time": 4.24
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6d706f0018b8341f8a7316ea37fe23a7a233c6a00fc68cbead5ad47f314e38ce",
+        "time": 4.304
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e84dfa0b0453c849c1dda07c713098f1f8c9a44af6c71a1224e60c8f82090915",
+        "time": 4.368
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bd4dec1bfa548342148a442f7953375e74e1f73e6d5bb3dc8dfb6459344fde7d",
+        "time": 4.432
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fa9c0f5a15f96aeb6e8c2e6fc434c71f1c3e940c926c67451cec34228d4c1ced",
+        "time": 4.496
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e4e2ec4db7d01853ecf1d4decb9409e84a5605770930c287f7b6ab02d2403a97",
+        "time": 4.56
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b37b87d5e6e5128e836a43bbdff526c550fbc70575a87db24476ca7ff7273f7e",
+        "time": 4.624
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd117ebb48fb94fc514a13fe4df2cbffeb76635187466e9af320f78f119c8efe",
+        "time": 4.688
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "fd0030809edea7c4354ddb2ece4b9924c3c6f360c4da692dc4323da2ee11a433",
+        "time": 4.752
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9e850147dc6a0bcc769f04ed7595dc083cfa81bf348b2e327ac83336fed90f56",
+        "time": 4.816
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "454916b6649643c82224f7fd325a9441df9884e695bc49d16fe9d1c509cb75e1",
+        "time": 4.88
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "829cf0b1b48c7261cc80da2ef841e333c5b7332c3f9b7cd2d58a2f85b8c89b2c",
+        "time": 4.944
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8c6863eaa4fc17c781f779a2ebad46d24411c1b13776ec86a3f5e66a477c2279",
+        "time": 5.008
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "4bfb8acb81ebc0dd2c160e46d7751ecca575f27c1bc8ea1497fe3d7c440b4d0e",
+        "time": 5.072
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cc3c676c4ba278defeb564db549691fd6d84c1fc7a34ee175910b5bbe3e979bb",
+        "time": 5.136
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "61f86a0a22df9b42263734c9971f28c757b6b4fba7652569b5b81db429dd78e7",
+        "time": 5.2
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e88628cf38477e6a9df2a9d3cf510ffbfc0e40d259affa33749fd3e1cb99515a",
+        "time": 5.264
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "84333f04181422242e86b860e4804a3ddebdf5e87e25f716963d5c480d889725",
+        "time": 5.328
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "5d8abd0739a13d515bdb799158694bfd1c611f3df0e32b30e30b749360275618",
+        "time": 5.392
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "57cf3afd5fffa2a4b18b7ef04419a426cfe9a93bb8e23dbf63a5a208eec02785",
+        "time": 5.456
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2ea4e54716c6cb91f180977abec5cee8c7dad3e2493c6514fb650f62b2132c58",
+        "time": 5.52
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a7a93586b21ef2cc7f7dc4227ade745a7be4b4846c58e32a467635337cc5fe70",
+        "time": 5.584
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "08864d2966742d6f31953e7eee961cc60e0f0d6a650004083eb29a71dd3cd1a9",
+        "time": 5.648
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "88721c88871d919744126ae0c8d1d759f2817c1be9a0c7da7cce34b9ed6cfa50",
+        "time": 5.712
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "cac050bedaed35e5dc522e9346199ef1c38c9387a461b006e305c5bd6ce7f568",
+        "time": 5.776
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2a953fa5e6531eadeb9f4b206b3a60885450f019a821a5584db5851ebcc05694",
+        "time": 5.84
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dc2223c2ed8362689f679803bc8856234b39018e6789ee5752577c24a9fdc41a",
+        "time": 5.904
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2fc194fb6a9b433d31c6f8094063fbdda50fc5f122ce7e1c052436964293e761",
+        "time": 5.968
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "bac7547253a6445a3dc768b970ab38097cd5a76174c72f601304d95afefe445f",
+        "time": 6.032
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "b53f8b663891106fc6a65359f9407f083d97695ac4a04a23d6850431a863a467",
+        "time": 6.096
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "8ed4b61b062fa197e5fd72f250b1eff338278ae39280aa425151e9596803bc0e",
+        "time": 6.16
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "e2f15c21ac5fde48c2175404e51d590440c059ccbd6cb374344f66459f59b916",
+        "time": 6.224
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12256be289f120da8d9fd1dd340342242255f27ded96a0e44fa90bcf7f6a7321",
+        "time": 6.288
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "a0f0b82f460b119e693c2fdd9b09f897dc8922425ebd9a3cd8062521ced5868e",
+        "time": 6.352
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1472afe5be6858856bf22e54e400a65bb85d5e3ac5b364a4f25775146a8a7092",
+        "time": 6.416
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "95f4733fb7d8d970df4fc28049ad9625cac68c44ac67d79505e3bde7ede0c8f5",
+        "time": 6.48
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "828fffa01b62f33120a184f9e35dc85d7f678b37370e72812db02757416587ba",
+        "time": 6.544
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "15d6abf44b192069724a0342a8ddd8c68a501229fd7f94b7a371e679385c675e",
+        "time": 6.608
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "f654a10cf6445c1fe5667b4f8aa4d647d506ab79713ece08b6477404a7c01ec3",
+        "time": 6.672
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d23bf696c07f8bdefc4239b8a0d62d0fd993345de7926b9b94a2e22b08e64524",
+        "time": 6.736
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d106c30a4e4095c1cc51ae1bd1e8ab554f6441f5101bb247863fe993d046c79f",
+        "time": 6.8
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "ce408b221da696c6d7d2d15e35f5a45b72764f4767c3af9a2934889076fcee2a",
+        "time": 6.864
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "536183fc26dc7dcf97125225668ea7d876b3dc1fa7db01a14821c432ed94ba57",
+        "time": 6.928
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "0fea82bf54bbd51fdae46751f2e1e64250461f7e89268a766d6f9c172378582d",
+        "time": 6.992
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "dd987b253e04a5e86ccc3b65034de1f2eeb64d6508ba1ec37cf71862e5061c8b",
+        "time": 7.056
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1a713dd6be4c5e0c460c2e395a6ee580fdc842f34652a492685e2c9a568acea0",
+        "time": 7.12
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "7bbf3d2ff73977df432f388dab7a4763dd57f9516d8e03b195c1fa8c8a1ac838",
+        "time": 7.184
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "19e5148dcc56938e6d0e3fd7ee505fbfe960f87fcbf0d13954a2e7ab82608d44",
+        "time": 7.248
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "d7027597b8f76a1d2eb5d35031279c389eabb4af8efffc1e92d46d28acd86f7b",
+        "time": 7.312
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "240fe52e08628bbf79a0eef784b1d3b9000c377f1fd2b5ee9170999711140fff",
+        "time": 7.376
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "2b5af9f73ce2e1b4f53eaeb0417e1f223749304d3e2f7e57c3aabc75e5e77378",
+        "time": 7.44
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "1048fb020a122f0d9b5e76f3dda6798f981c639666a1245fb0c6052ee5bc8580",
+        "time": 7.504
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "6eb8a9f44ae077855f0c4c09195998366dd5a5022e62ead00da5841e5e8430a1",
+        "time": 7.568
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "04efb29676b82e5e34fa924c4970919d568a81d47325cb407a64eaf0256d879b",
+        "time": 7.632
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "132252fb7e42e195d6b5d810eba60d065f4737a725b1eed2bc225beab9a312f7",
+        "time": 7.696
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "9d81622f8092abb95aee47acb84b86edde65d3ff3e07e397525f9e6ae20d995f",
+        "time": 7.76
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "12aee1144b625f3e2e4599bb6c50127acf0edb88f615930719462082abe8e8e3",
+        "time": 7.824
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 1024,
+        "sha256": "aaae27c132322a9d80be7407062c92a60485c52a34a41d094bdf0f2f64ac160a",
+        "time": 7.888
+      },
+      {
+        "format": "s16",
+        "layout": "1 channels",
+        "rate": 16000,
+        "samples": 768,
+        "sha256": "04826e6930fc92cb705d83847fe4de323357f6a748c490b590df68ac173fb679",
+        "time": 7.952
+      }
+    ],
+    "id": "offset",
+    "srt": "1\n00:00:02,000 --> 00:00:08,000\nAnd so my fellow American, ask not what you are coming.\n\n",
+    "txt": "And so my fellow American, ask not what you are coming.\n",
+    "windows": [
+      {
+        "cues": [
+          {
+            "end_seconds": 8.0,
+            "start_seconds": 2.0,
+            "text": "And so my fellow American, ask not what you are coming."
+          }
+        ],
+        "duration": 6.0,
+        "kept": true,
+        "logs": [
+          "Running noise reduction on 96000 samples at 16000 Hz",
+          "Running VAD speech detection"
+        ],
+        "rate": 16000,
+        "segments": [
+          {
+            "end": 6.0,
+            "start": 0.0,
+            "text": " And so my fellow American, ask not what you are coming."
+          }
+        ],
+        "stages": {
+          "decoded": {
+            "file": "offset-0-decoded.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          },
+          "gated": {
+            "file": "offset-0-gated.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "reduced": {
+            "file": "offset-0-reduced.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "resampled": {
+            "file": "offset-0-resampled.f32",
+            "peak": 0.5410133004188538,
+            "rms": 0.05829623191937254,
+            "samples": 96000,
+            "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+          },
+          "sanitized": {
+            "file": "offset-0-sanitized.f32",
+            "peak": 0.782684326171875,
+            "rms": 0.1594657760662514,
+            "samples": 96000,
+            "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+          }
+        },
+        "start": 2.0,
+        "stats": {
+          "hangover_frames": 10,
+          "last_max_run": 199,
+          "last_speech_frames": 199,
+          "last_total_frames": 200,
+          "last_was_hangover": false
+        },
+        "suppressed": false,
+        "text": "And so my fellow American, ask not what you are coming.",
+        "total": 9.0
+      }
+    ]
+  }
+]
