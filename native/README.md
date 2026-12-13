@@ -6,6 +6,51 @@ and timestamped segments as JSON. Media decoding, preprocessing, transcript
 suppression, model downloads and application CLI behavior belong to later
 targets. The existing v2 application remains unchanged.
 
+## Native preprocessing dependency
+
+`cmake/SpectralSpeechGate.cmake` downloads and verifies SSG v0.1.0 at
+`3980b27756b6eb705663a5919e55f76ac13598f7` and FFTW 3.3.10, then builds
+both from source with the application's C/C++ toolchain. FFTW uses double
+precision; its source archive SHA256 is
+`56c932549852cddcfafdab3820b0200c7742675be92179e59e6215b340e26467`.
+The SSG archive SHA256 is
+`76cc590f8b784ecedeca64bec287f53a65614a1ccced17b6985f29d3f703e631`.
+The `transcribe-preprocess` target links the upstream public
+`spectral_speech_gate::spectral_speech_gate` target. No sibling checkout,
+prebuilt musl archive, system FFTW, or Python interpreter is used. Initial
+configuration needs HTTPS access to the pinned source archives.
+
+The dependency consumer can be built independently of OpenVINO and FFmpeg:
+
+```sh
+cmake -S . -B build/native-preprocessing -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DTRANSCRIBE_PREPROCESS_ONLY=ON -DBUILD_TESTING=ON \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+cmake --build build/native-preprocessing --parallel 2 --verbose
+ctest --test-dir build/native-preprocessing --no-tests=error --verbose
+cmake --install build/native-preprocessing --prefix build/preprocessing-install
+```
+
+Omit the launcher options if ccache is unavailable. On Windows, use the Visual
+Studio generator with `-A x64`, and `--config Release` / `-C Release` for build,
+install and CTest. The full application build includes these same dependency
+targets. `native-ssg-consumer` exercises the public header and bypass contract.
+Upstream `python_audio_parity` is a C++ executable: it reads the committed
+16-case corpus, requires exact decisions, sample lengths and speech statistics,
+and checks maximum absolute sample error ≤1e-6 and per-window RMS error ≤1e-7.
+The corpus is checked to contain 16 cases at configuration time. Its historical
+name describes the fixture oracle, not a runtime dependency.
+
+`.github/workflows/native-preprocessing.yml` defines Linux x64 glibc and Windows
+x64 MSVC consumer builds and runs both native tests with an interpreter-free
+PATH. It uploads CTest logs, the installed libraries/consumer and upstream
+notices, and `preprocessing-versions.txt` containing both source identities.
+This workflow does not publish releases or tags. A workflow definition and
+local Linux results do not establish Windows execution; completion of this
+platform gate requires successful jobs for the actual candidate on both OSes.
+
+## Media decoding and timeline
+
 `transcribe-media` now provides a streaming first-audio-track reader and a
 frame normalization function. It owns FFmpeg resources through RAII, receives
 all frames from each packet and drains the decoder at EOF. It supports packed
