@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Configure source dependencies, consumer and no-model adapter tests
+      - name: Configure source dependencies, consumer, resolver and no-model adapter tests
         shell: pwsh
         run: |
           $options = @('-DTRANSCRIBE_PREPROCESS_ONLY=ON', '-DBUILD_TESTING=ON')
@@ -40,7 +40,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build with the platform C and C++ toolchain
         run: cmake --build build/native-preprocessing --config Release --parallel 2 --verbose
-      - name: Run SSG and file-adapter fixtures without an interpreter on PATH
+      - name: Run SSG, model resolver and file-adapter fixtures without an interpreter on PATH
         shell: pwsh
         run: |
           $ctest = (Get-Command ctest).Source

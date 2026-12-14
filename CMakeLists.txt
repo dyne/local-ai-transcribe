@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(local_ai_transcribe_native LANGUAGES C CXX)
 
 include(CTest)
+include(cmake/Models.cmake)
 include(cmake/SpectralSpeechGate.cmake)
 option(TRANSCRIBE_PREPROCESS_ONLY "Build the native preprocessing dependency consumer only" OFF)
 if(TRANSCRIBE_PREPROCESS_ONLY)
