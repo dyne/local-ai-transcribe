@@ -19,8 +19,8 @@ adding infrastructure or abstractions without a concrete need.
 - `native/transcript.*`, `native/transcript_output.*`: policy and atomic output.
 - `native/srt2txt*`: standalone UTF-8 streaming companion.
 - `cmake/`, `tools/native/`: native dependency acquisition/build/package flow.
-- `.py` entrypoints, `local_ai/`, and `.spec`: separate Python 3.11 v2 oracle;
-  never import, generate with, or package them in native delivery.
+- `old/python-prototype` branch: archived Python application and reference
+  capture tooling; keep Python code out of the native source and delivery.
 
 Desktop/browser UI, microphone streaming, Documents, and OCR are intentionally
 out of scope. Do not restore these dependencies for file transcription.
@@ -66,7 +66,8 @@ out of scope. Do not restore these dependencies for file transcription.
 ## Validation and packaging
 
 Use CMake/CTest for native behavior. Configure an out-of-source build with the
-pinned SDK/FFmpeg prefixes and `TRANSCRIBE_REFERENCE_MODEL` for real inference.
+pinned SDK/FFmpeg prefixes. Leave `TRANSCRIBE_REFERENCE_MODEL` empty for the
+model-independent release suite; set it only for optional strict CPU diagnostics.
 Enable ccache when available. Run `cmake --build <build> --parallel 2 --verbose`
 and `ctest --test-dir <build> --no-tests=error --output-on-failure`.
 
@@ -81,15 +82,22 @@ GitHub Actions must not acquire OpenVINO SDKs or real models, run inference,
 or build application archives. Keep its Windows/Linux checks on the
 `TRANSCRIBE_PREPROCESS_ONLY=ON` variant; cache/Hub cases use synthetic fixtures.
 Run `tools/native/BuildAndPackage.ps1` locally on both platforms with its Work
-directory outside the source tree. Keep the strict CPU/installed comparisons;
-hardware-dependent precision differences remain failures, not new expectations.
-Use `tools/native/SmokeNpu.ps1` for separate local NPU evidence. Automatic
+directory outside the source tree. Its default NPU release check uses the
+extracted executable, pinned cached NPU snapshot and exact confirmed UTF-8 TXT
+fixture for `speech-48000.wav`. Require offline and warm cache reuse, package-only
+application libraries and no Python. Keep strict CPU/installed comparisons as
+explicit `-Validation CPU` diagnostics; their mismatches remain diagnostic
+failures and do not gate release accuracy. `-Validation ModelIndependent` supports
+Linux hosts without an NPU; Linux installed validation remains a publication gate.
+Use `tools/native/SmokeNpu.ps1` for the NPU evidence. Automatic
 publication stays held until the locally validated archive pair is checked
 against its exact source SHA and hashes. Keep GNUmakefile and README aligned. Native fixtures are
 committed reference bytes; use `-text` Git attributes for serialized SRT/TXT,
 and construct explicit newline fixtures with binary copies, not host text writes.
-Reference-only checks use Python 3.11 in a separate environment (`make reference-test`);
-they do not substitute for native or extracted-artifact tests.
+Reference recapture belongs to the archived `old/python-prototype` branch in a
+separate Python 3.11 environment; it does not substitute for native or
+extracted-artifact tests. Preserve committed native fixture bytes and historical
+source identity manifests when updating the native branch.
 
 Untracked models, tools, and runtime data are user-owned. Do not remove them as
 part of implementation cleanup.

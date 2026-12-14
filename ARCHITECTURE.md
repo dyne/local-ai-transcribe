@@ -83,15 +83,16 @@ source build. Archive manifests identify every bundled file and source revision.
 Hosted PR checks build only the OpenVINO-independent preprocessing/contracts
 variant on both targets. Resolver and Hub cases use synthetic files and loopback
 servers; no OpenVINO SDK or real model enters GitHub Actions. Local
-`tools/native/BuildAndPackage.ps1` builds the full application, runs strict CPU
-CTest comparisons, packages and exercises each extracted archive outside the
+`tools/native/BuildAndPackage.ps1` builds the full application, runs the
+model-independent CTest suite, packages and exercises each extracted archive outside the
 source tree. Test-only process probes record module paths, child observations
 and resident memory without entering the package. `SmokeNpu.ps1` records local
 device enumeration, actual offline NPU selection, snapshot revision when known,
-and transcription, separately from CPU parity. Automatic publication is held
+and exact confirmed transcription for the NPU release accuracy gate. Strict CPU
+parity remains an opt-in diagnostic. Automatic publication is held
 pending source-SHA/archive-hash checks for the locally validated archive pair.
 
-The Python `.py` entrypoints, `local_ai/`, and legacy PyInstaller spec remain the
-separate v2 oracle. They can recapture fixtures under Python 3.11, but are never
-part of the native build or binary archives. Frozen fixtures carry SDK/model
+The Python application, PyInstaller spec and reference capture tools are archived
+on the `old/python-prototype` branch. Reference reproduction uses that branch in
+a separate Python 3.11 environment. Frozen fixtures remain here and carry SDK/model
 identities and exact CPU output bounds; native CTest reads them directly.

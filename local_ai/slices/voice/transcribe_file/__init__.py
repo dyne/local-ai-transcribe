@@ -1,1 +1,0 @@
-"""Voice file transcription slice."""

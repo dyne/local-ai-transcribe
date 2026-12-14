@@ -138,8 +138,9 @@ lines into one text line per cue. Numeric captions are preserved.
 ```
 
 On Linux use `./srt2txt` with the same arguments. These commands replace
-`python srt2txt.py`; the Python script remains the separate v2 compatibility
-oracle. Build the companion with `cmake --build <build-dir> --target srt2txt`
+`python srt2txt.py`; the Python workflow is archived on
+[`old/python-prototype`](https://github.com/dyne/local-ai-transcribe/tree/old/python-prototype).
+Build the companion with `cmake --build <build-dir> --target srt2txt`
 after configuring CMake. Its native tests run through CTest on both platforms.
 
 For a single file, text is printed to stdout unless `-o` specifies a UTF-8 output
@@ -252,20 +253,34 @@ x64 with its SDK and MSYS2 bash/make; no MinGW runtime is added to the applicati
 PowerShell 7 runs the same orchestration on both targets:
 
 ```powershell
-./tools/native/BuildAndPackage.ps1 -Work (Join-Path ([IO.Path]::GetTempPath()) 'transcribe-validation') -Revision (git rev-parse HEAD)
+./tools/native/BuildAndPackage.ps1 -Work (Join-Path ([IO.Path]::GetTempPath()) 'transcribe-validation') -Revision (git rev-parse HEAD) -HubCache C:/models/huggingface/hub
 ```
 
 The script downloads SHA-256-pinned native GenAI/runtime/tokenizer archives,
 builds the pinned FFmpeg source with the platform C compiler, builds SSG/FFTW,
-curl and JSON, acquires the frozen reference export, runs CTest, stages native
-dependencies and notices, and tests the extracted archive. Its build PATH exposes
+curl and JSON, runs the full model-independent CTest suite, stages native
+dependencies and notices, and tests the extracted archive. The default `NPU`
+validation then runs the extracted transcriber against the cached NPU snapshot
+`b568445dd5dc8c695bde596f8acbb4694fd6ba64` and `speech-48000.wav`. It requires the
+exact UTF-8 TXT bytes `And so, my fellow Americans, ask not what your` followed by
+LF, from the confirmed fixture `tests/fixtures/reference/oracle/speech-48000-npu.txt`.
+It checks NPU selection and two offline cache invocations with separate outputs,
+and samples loaded application libraries and child processes. Its build PATH exposes
 native tools and excludes Python. This is a local command; it refuses GitHub
 Actions. `-Work` must be outside the source tree, including for extracted-archive
 tests. `-Revision` labels the exact source being validated; release archives
 require a clean checkout of that SHA. Testing an uncommitted change is allowed,
-but its dirty diff must be retained with the evidence. A failed strict test stops
-packaging and remains a failure. Existing archives and exports can be reused with
-`-SdkArchive <absolute-path>` and `-ReferenceModel <absolute-path>`. Windows users
+but its dirty diff must be retained with the evidence. A CTest failure stops
+packaging. A failed check after extraction leaves the archive unvalidated. The
+NPU model must already be cached; the release
+check never downloads it. `-HubCache` selects the shared Hugging Face cache.
+Use `-Validation ModelIndependent` on a Linux host without NPU hardware to run
+the native suite and installed integrity/help/device-list/converter checks.
+Use `-Validation CPU` for optional strict legacy CPU corpus, download, cache and
+memory diagnostics; it acquires the frozen CPU export unless `-ReferenceModel`
+is supplied. `-ReferenceModel` requires `-Validation CPU`. CPU transcript matches
+are not the release accuracy gate. Existing
+SDK archives can be reused with `-SdkArchive <absolute-path>`. Windows users
 can select MSYS2 with `-MsysRoot <directory>`; run from an x64 MSVC developer shell.
 
 For builds without PowerShell, use `cmake/AcquireNativeSDK.cmake` with
@@ -282,10 +297,11 @@ Use the ccache compiler launcher when available. `make build`, `make test` and
 `make package` wrap these native CMake targets; pass `CMAKE_OPTIONS` and
 `BUILD_DIR` for your SDK paths. `make install` produces the archive for extraction.
 `make validate VALIDATION_WORK=/tmp/transcribe-validation` runs the complete local
-script, including strict CPU inference and extracted-package validation; supply
-`REVISION` and `VALIDATION_OPTIONS` when needed. The lower-level CMake/Make commands
-only run tests enabled by their configuration; keep `TRANSCRIBE_REFERENCE_MODEL`
-set for full validation.
+script with NPU accuracy and extracted-package validation; supply `REVISION`,
+`VALIDATION=ModelIndependent` or `VALIDATION=CPU`, and `VALIDATION_OPTIONS` when needed. The
+lower-level CMake/Make commands only run tests enabled by their configuration.
+Leave `TRANSCRIBE_REFERENCE_MODEL` empty for the release suite; setting it opts
+into the strict legacy CPU tests.
 
 FFmpeg 7.1.5 includes native PCM, MP3, AAC, FLAC, Opus, Vorbis, ALAC, AC3/EAC3,
 DTS, WMA and AMR decoding in the selected common containers. Its exact build
@@ -303,10 +319,13 @@ application archives. Automatic tagging and publication are held until the
 release workflow can verify the locally validated archive pair against its
 source SHA and hashes.
 
-Run `BuildAndPackage.ps1` on each local validation host for the full native suite
-and extracted commands: strict CPU output, real cold download, warm/offline reuse,
-corpus SRT/TXT, conversion, loaded modules, child observations and long-file
-memory. Both platform archives need passing local evidence. Process/module
+Run `BuildAndPackage.ps1` on each local validation host. The Windows release
+accuracy gate is the installed NPU check above. Both platform archives need
+passing model-independent installed evidence before publication; Linux validation
+requires an accessible Linux host, and a Linux NPU claim additionally requires
+an actual NPU transcript check. A reviewed draft PR may be staged before that
+Linux publication gate. Optional strict CPU diagnostics retain the frozen v2
+corpus and report their failures independently. Process/module
 observations sample every 10 ms and are not a kernel trace of transient processes.
 Record the archive hashes, source SHA, model revisions, devices and hardware gaps.
 
@@ -324,27 +343,59 @@ on Windows. The command runs `--device list`, then `--device NPU --offline`, on 
 Python-free PATH. Each new evidence subdirectory retains raw stdout/stderr,
 exit status, actual selected device/model, executable/input/output hashes and
 text. Shared-cache snapshot paths supply the observed immutable revision;
-unidentified local exports retain an unknown revision. The writable evidence
+unidentified local exports retain an unknown revision. Add `-ExpectedTranscriptFile`
+and `-ExpectedModelRevision` to enforce exact bytes and a pinned snapshot;
+`-ValidateCacheReuse` repeats offline cache reuse in a fresh output directory.
+`-Probe <installed-process-probe>` enforces sampled package-only application
+libraries and absence of child processes. `BuildAndPackage.ps1` supplies these
+options for the NPU release gate. The system NPU driver compiler loader under
+Windows DriverStore is permitted and recorded separately; hardware drivers
+remain system prerequisites. The writable evidence
 root also holds a reusable compilation cache. A smoke proves NPU execution on
-that executable and host; it does not replace strict CPU or package checks.
+that executable and host; installed integrity checks remain a separate gate.
 
 `--profile --profile-output path.svg` uses the optional native in-process sampler;
 no profiler process or Python package is required.
 
-## Separate v2 reference environment
+## Migration from Python
 
-The `.py` entrypoints, `local_ai/`, and the old `.spec` are retained as the v2
-oracle. They are excluded from native archives and native build/test commands.
-Use a separate Python 3.11 environment for `pytest` or fixture recapture, following
-`tools/reference/` documentation. `make reference-test PYTHON=<python3.11>` runs
-that suite explicitly. Frozen fixtures record the exact SDK, model revision and
-reference bounds; native tests consume their committed bytes directly. CPU
+Replace `python local-ai-transcribe.py` with the native executable and retain the
+same file paths and options. Replace `python srt2txt.py` with `srt2txt`. On Windows:
+
+```powershell
+.\local-ai-transcribe.exe movie.mp4
+.\local-ai-transcribe.exe -R "C:\Videos" --format txt --offline
+.\srt2txt.exe movie.srt -o movie.txt
+.\srt2txt.exe "C:\Videos"
+```
+
+On Linux:
+
+```sh
+./local-ai-transcribe movie.mp4
+./local-ai-transcribe -R "$HOME/Videos" --format txt --offline
+./srt2txt movie.srt -o movie.txt
+./srt2txt "$HOME/Videos"
+```
+
+The `--offline` examples require a previously cached or local model. The native
+commands retain recursive discovery, overwrite prompts, SRT/TXT formats, device
+selection, model selection and output-directory options. `--profile` uses the
+native in-process sampler.
+
+The Python application, PyInstaller files, Python tests and fixture capture tools
+are preserved on the
+[`old/python-prototype`](https://github.com/dyne/local-ai-transcribe/tree/old/python-prototype)
+branch. For Python 3.11 reference reproduction, follow that branch's
+[reference instructions](https://github.com/dyne/local-ai-transcribe/blob/old/python-prototype/tools/reference/README.md)
+in a separate checkout. Frozen fixtures remain in the native tree and record the
+exact SDK, model revision and reference bounds; native tests consume their committed bytes directly. CPU
 precision can affect exact text: local FP32/BF16 diagnosis changed the frozen
 48 kHz case, and requesting BF16 did not reproduce it on a tested FP32-only CPU.
 The strict frozen comparator and production device properties remain unchanged.
 Run `tools/native/DiagnoseWhisper.ps1 -Work <local-validation-work>` after the
 local native build/tests for separate experiments, including after a strict
-failure. See `tools/reference/README.md` for separate local Python 3.11
+failure. The archived reference instructions describe separate local Python 3.11
 observations; none of these diagnostics run in GitHub Actions.
 
 ## License
