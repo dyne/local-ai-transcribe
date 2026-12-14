@@ -3,7 +3,16 @@ name: Native distributions
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      whisper_diagnostics:
+        description: Separate native CPU experiments and same-host v2 observation after the strict native gate
+        type: boolean
+        default: false
   workflow_call:
+    inputs:
+      whisper_diagnostics:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,6 +77,50 @@ jobs:
                 -DWORK=/evidence -DSOURCE=/source -DMODEL=/model \
                 -DPROBE=/build/installed-process-probe -P /source/tests/native/InstalledPackage.cmake
             ' 2>&1 | tee "$work/clean-linux.log"
+      # Temporary investigation route for this unmerged workflow: dispatch is
+      # unavailable until the workflow exists on the default branch. Remove
+      # the SCOPED_PR route before accepting production packaging.
+      - name: Select scoped Whisper diagnostics
+        id: whisper_diagnostics
+        if: always()
+        shell: pwsh
+        env:
+          EXPLICIT_OPT_IN: ${{ inputs.whisper_diagnostics }}
+          SCOPED_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'port/native-transcribe-ci' && runner.os == 'Windows' }}
+        run: |
+          $enabled = $env:EXPLICIT_OPT_IN -eq 'true'
+          $tests = "$env:RUNNER_TEMP/native-distribution/native-tests.xml"
+          if ($env:SCOPED_PR -eq 'true' -and (Test-Path $tests)) {
+            [xml]$result = Get-Content $tests -Raw
+            $failed = @($result.SelectNodes('//testcase[failure]') | Where-Object name -EQ 'whisper_cpu_speech-48000_0')
+            if ($failed.Count -gt 0) { $enabled = $true }
+          }
+          "enabled=$($enabled.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - name: Opt-in native Whisper diagnostics (preserves strict parity failure)
+        if: ${{ always() && steps.whisper_diagnostics.outputs.enabled == 'true' }}
+        timeout-minutes: 12
+        shell: pwsh
+        run: ./tools/native/DiagnoseWhisper.ps1 -Work "$env:RUNNER_TEMP/native-distribution"
+      # Python is introduced only after the native build, gate and diagnostic
+      # phase, in a separate venv. No wheel/library enters the binary archives.
+      - uses: actions/setup-python@v5
+        if: ${{ always() && steps.whisper_diagnostics.outputs.enabled == 'true' }}
+        with:
+          python-version: '3.11'
+      - name: Opt-in same-host v2 Whisper observation
+        if: ${{ always() && steps.whisper_diagnostics.outputs.enabled == 'true' }}
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = "$env:RUNNER_TEMP/native-distribution"
+          python -m venv "$work/reference-venv"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $python = $IsWindows ? "$work/reference-venv/Scripts/python.exe" : "$work/reference-venv/bin/python"
+          & $python -m pip install openvino==2026.5.1 openvino-genai==2026.5.1.0 openvino-tokenizers==2026.5.1.0 numpy==2.2.6
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $python tools/reference/probe_whisper.py --model "$work/reference-model" --output "$work/whisper-diagnostics/reference" *>&1 | Tee-Object "$work/whisper-reference.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -89,6 +142,18 @@ jobs:
             ${{ runner.temp }}/native-distribution/native-tests.xml
             ${{ runner.temp }}/native-distribution/build/CMakeCache.txt
             ${{ runner.temp }}/native-distribution/build/Testing/Temporary/
+            ${{ runner.temp }}/native-distribution/build/test-results/*.json
+            ${{ runner.temp }}/native-distribution/build/test-results/*.json.stderr
+            ${{ runner.temp }}/native-distribution/build/cli-cpu/*/*.stderr
+            ${{ runner.temp }}/native-distribution/build/cli-cpu/*/srt/*.srt
+            ${{ runner.temp }}/native-distribution/build/cli-cpu/*/txt/*.txt
+            ${{ runner.temp }}/native-distribution/build/cli-cpu/executable-bundle/absolute/*.txt
+            ${{ runner.temp }}/native-distribution/build/cli-cpu/executable-bundle/path/*.txt
+            ${{ runner.temp }}/native-distribution/whisper-diagnostics/*.json
+            ${{ runner.temp }}/native-distribution/whisper-diagnostics/*.stdout
+            ${{ runner.temp }}/native-distribution/whisper-diagnostics/*.stderr
+            ${{ runner.temp }}/native-distribution/whisper-diagnostics/reference/*.json
+            ${{ runner.temp }}/native-distribution/whisper-reference.log
             ${{ runner.temp }}/native-distribution/ffmpeg/ffmpeg-7.1.5/ffbuild/config.log
             ${{ runner.temp }}/native-distribution/installed/*.json
             ${{ runner.temp }}/native-distribution/installed/*.stdout

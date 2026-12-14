@@ -64,9 +64,8 @@ std::vector<float> read_audio(const std::filesystem::path& path) {
 
 std::unique_ptr<ov::genai::WhisperPipeline> make_pipeline(
     const std::filesystem::path& model, const std::string& device,
-    const std::filesystem::path& cache, bool& fallback) {
-    auto result = transcribe::create_native_pipeline(model, device, cache,
-        [](const transcribe::PipelineEvent& event) {
+    const std::filesystem::path& cache, bool& fallback, const std::string& profile) {
+    const auto observer = [](const transcribe::PipelineEvent& event) {
             if (event.error) {
                 std::cerr << (event.attempt.static_pipeline ? "static_error=" : "fallback_error=") << *event.error << '\n';
             } else {
@@ -74,7 +73,25 @@ std::unique_ptr<ov::genai::WhisperPipeline> make_pipeline(
                 std::cerr << "attempt=" << (event.attempt.static_pipeline ? "static" : "fallback")
                           << " device=" << event.attempt.device << " cache=" << std::string(bytes.begin(), bytes.end()) << '\n';
             }
-        });
+        };
+    if (profile != "default") {
+        // Test-only, explicitly requested experiments. The public CLI and the
+        // default probe continue to use the unchanged production constructor.
+        std::unique_ptr<ov::genai::WhisperPipeline> pipe;
+        const auto attempt = transcribe::create_pipeline_with_retry(model, device, cache,
+            [&](const transcribe::PipelineAttempt& candidate) {
+                std::filesystem::create_directories(candidate.cache_dir);
+                const auto bytes = candidate.cache_dir.u8string();
+                ov::AnyMap properties{{"CACHE_DIR", std::string(bytes.begin(), bytes.end())}};
+                if (candidate.static_pipeline) properties.emplace("STATIC_PIPELINE", true);
+                if (profile == "f32") properties.emplace(ov::hint::inference_precision(ov::element::f32));
+                if (profile == "single-thread") properties.emplace(ov::inference_num_threads(1));
+                pipe = std::make_unique<ov::genai::WhisperPipeline>(candidate.model_dir, candidate.device, properties);
+            }, observer);
+        fallback = !attempt.static_pipeline;
+        return pipe;
+    }
+    auto result = transcribe::create_native_pipeline(model, device, cache, observer);
     fallback = !result.attempt.static_pipeline;
     return std::move(result.pipe);
 }
@@ -83,7 +100,8 @@ std::unique_ptr<ov::genai::WhisperPipeline> make_pipeline(
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--help") {
         std::cout << "native-whisper-probe --model DIR --audio WINDOW.f32 --cache DIR "
-                     "[--device CPU] [--language '<|en|>']\n";
+                     "[--device CPU] [--language '<|en|>'] "
+                     "[--diagnostic-profile default|f32|single-thread]\n";
         return 0;
     }
     try {
@@ -91,7 +109,7 @@ int main(int argc, char** argv) {
         for (int i = 1; i < argc; i += 2) {
             const std::string key = argv[i];
             if (key != "--model" && key != "--audio" && key != "--cache" &&
-                key != "--device" && key != "--language") {
+                key != "--device" && key != "--language" && key != "--diagnostic-profile") {
                 throw std::runtime_error("Unknown option: " + key);
             }
             if (i + 1 == argc || !options.emplace(key, argv[i + 1]).second) {
@@ -105,8 +123,15 @@ int main(int argc, char** argv) {
         }
         const auto audio = read_audio(options.at("--audio"));
         const auto device = options.contains("--device") ? options.at("--device") : "CPU";
+        const auto profile = options.contains("--diagnostic-profile") ? options.at("--diagnostic-profile") : "default";
+        if (profile != "default" && profile != "f32" && profile != "single-thread") {
+            throw std::runtime_error("Unknown diagnostic profile: " + profile);
+        }
+        if (profile != "default" && device != "CPU") {
+            throw std::runtime_error("Diagnostic profiles require CPU");
+        }
         bool fallback = false;
-        auto pipe = make_pipeline(options.at("--model"), device, options.at("--cache"), fallback);
+        auto pipe = make_pipeline(options.at("--model"), device, options.at("--cache"), fallback, profile);
         auto settings = pipe->get_generation_config();
         settings.task = "transcribe";
         settings.return_timestamps = true;
@@ -125,6 +150,10 @@ int main(int argc, char** argv) {
                   << ",\n\"sample_rate\":16000,\n\"task\":\"transcribe\",\n\"return_timestamps\":true"
                   << ",\n\"language\":" << (settings.language ? json_string(*settings.language) : "null")
                   << ",\n\"cpu_fallback\":" << (fallback ? "true" : "false")
+                  << ",\n\"diagnostic_profile\":" << json_string(profile)
+                  << ",\n\"generation_defaults\":{\"do_sample\":" << (settings.do_sample ? "true" : "false")
+                  << ",\"num_beams\":" << settings.num_beams << ",\"temperature\":" << settings.temperature
+                  << ",\"rng_seed\":" << settings.rng_seed << ",\"max_new_tokens\":" << settings.max_new_tokens << '}'
                   << ",\n\"text\":" << json_string(result.texts.empty() ? "" : result.texts.front())
                   << ",\n\"segments\":[";
         bool first = true;

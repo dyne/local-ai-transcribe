@@ -21,10 +21,14 @@ json describe() {
             for(const auto& [name,version]:core.get_versions(kind))
                 detail["versions"][name]={{"description",version.description},{"build",version.buildNumber}};
         }catch(const std::exception& error){detail["version_error"]=error.what();}
-        for(const auto* property:{"FULL_DEVICE_NAME","DEVICE_ARCHITECTURE","DRIVER_VERSION","NPU_DRIVER_VERSION"}) {
+        for(const auto* property:{"FULL_DEVICE_NAME","DEVICE_ARCHITECTURE","DRIVER_VERSION","NPU_DRIVER_VERSION",
+                "INFERENCE_PRECISION_HINT","EXECUTION_MODE_HINT","PERFORMANCE_HINT","NUM_STREAMS","INFERENCE_NUM_THREADS"}) {
             try {detail[property]=core.get_property(kind,property).as<std::string>();}
             catch(const std::exception& error){detail[std::string(property)+"_error"]=error.what();}
         }
+        try {detail["OPTIMIZATION_CAPABILITIES"]=core.get_property(kind,"OPTIMIZATION_CAPABILITIES").as<std::vector<std::string>>();}
+        catch(const std::exception& error){detail["OPTIMIZATION_CAPABILITIES_error"]=error.what();}
+        detail["property_scope"]="Core/plugin defaults; GenAI internal compiled-model properties are not exposed by this probe";
         result["plugins"][kind]=std::move(detail);
     }
     return result;
