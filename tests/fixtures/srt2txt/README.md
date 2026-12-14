@@ -6,6 +6,8 @@ committed files directly without invoking Python.
 `entities` covers all 2,231 HTML5 named references, numeric replacements and
 removed controls, missing semicolons, unknown references and invalid scalars.
 `unicode` covers whitespace, styling, Unicode decimal characters and captions.
+`crlf` preserves single CRLF input separators and LF output bytes. The subprocess
+test copies it as bytes and checks HEX values before invoking the converter.
 The same capture writes `native/srt2txt_data.hpp`, containing HTML5 mappings,
 numeric-reference exceptions and Unicode 14 decimal ranges. Existing Unicode
 casefold data provides stable recursive discovery ordering.
