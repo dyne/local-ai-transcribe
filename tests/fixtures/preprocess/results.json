@@ -1,0 +1,230 @@
+{
+  "cases": [
+    {
+      "id": "custom-all",
+      "silence_detect": true,
+      "vad": {
+        "hangover_ms": 90,
+        "min_speech_frames": 8,
+        "min_speech_ratio": 0.15,
+        "min_utterance_ms": 240,
+        "vad_mode": 3
+      },
+      "windows": [
+        {
+          "duration": 6.0,
+          "kept": true,
+          "rate": 16000,
+          "stages": {
+            "decoded": {
+              "file": "../reference/oracle/speech-0-decoded.f32",
+              "samples": 96000,
+              "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+            },
+            "resampled": {
+              "file": "custom-all-0.output.f32",
+              "samples": 96000,
+              "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+            }
+          },
+          "start": 0.0,
+          "stats": {
+            "hangover_frames": 3,
+            "last_max_run": 160,
+            "last_speech_frames": 192,
+            "last_total_frames": 200,
+            "last_was_hangover": false
+          },
+          "total": 6.0
+        }
+      ]
+    },
+    {
+      "id": "skip-then-44100",
+      "silence_detect": true,
+      "vad": {},
+      "windows": [
+        {
+          "duration": 1.0,
+          "kept": false,
+          "rate": 16000,
+          "stages": {
+            "decoded": {
+              "file": "../reference/oracle/silence-0-decoded.f32",
+              "samples": 16000,
+              "sha256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74"
+            },
+            "resampled": {
+              "file": "skip-then-44100-0.output.f32",
+              "samples": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          "start": 2.0,
+          "stats": {
+            "hangover_frames": 0,
+            "last_max_run": 0,
+            "last_speech_frames": 0,
+            "last_total_frames": 0,
+            "last_was_hangover": false
+          },
+          "total": 13.25
+        },
+        {
+          "duration": 6.0,
+          "kept": true,
+          "rate": 44100,
+          "stages": {
+            "decoded": {
+              "file": "../reference/oracle/stereo-44100-0-decoded.f32",
+              "samples": 264600,
+              "sha256": "6399d04cb2186acd706fde89782412f4e9aec8dc4e66d4407e9a526f02e6109f"
+            },
+            "resampled": {
+              "file": "skip-then-44100-1.output.f32",
+              "samples": 96000,
+              "sha256": "b68b2e5d236aadc7220cf7c510c025e7f566189fa796ffe33ef66b01dccd90ae"
+            }
+          },
+          "start": 7.25,
+          "stats": {
+            "hangover_frames": 10,
+            "last_max_run": 69,
+            "last_speech_frames": 139,
+            "last_total_frames": 200,
+            "last_was_hangover": false
+          },
+          "total": 13.25
+        }
+      ]
+    },
+    {
+      "id": "reset-first",
+      "silence_detect": true,
+      "vad": {
+        "min_utterance_ms": 210
+      },
+      "windows": [
+        {
+          "duration": 6.0,
+          "kept": true,
+          "rate": 16000,
+          "stages": {
+            "decoded": {
+              "file": "../reference/oracle/hangover-0-decoded.f32",
+              "samples": 96000,
+              "sha256": "1e5044d2c82eece9fd8c56e6fe340c23b9e0d1e48509e3aa962f0ce3ed292cda"
+            },
+            "resampled": {
+              "file": "reset-first-0.output.f32",
+              "samples": 96000,
+              "sha256": "3f4c7a2e8695af9fd71553216588cd959c8f529e43509fcd180be021c6ec251e"
+            }
+          },
+          "start": 0.0,
+          "stats": {
+            "hangover_frames": 10,
+            "last_max_run": 199,
+            "last_speech_frames": 199,
+            "last_total_frames": 200,
+            "last_was_hangover": false
+          },
+          "total": 6.0
+        }
+      ]
+    },
+    {
+      "id": "reset-second",
+      "silence_detect": true,
+      "vad": {
+        "min_utterance_ms": 210
+      },
+      "windows": [
+        {
+          "duration": 0.21,
+          "kept": false,
+          "rate": 16000,
+          "stages": {
+            "decoded": {
+              "file": "../reference/oracle/hangover-1-decoded.f32",
+              "samples": 3360,
+              "sha256": "114a57329cac280dd622728096f7e3004f34eab21105ae044dcacdc1af347284"
+            },
+            "resampled": {
+              "file": "reset-second-0.output.f32",
+              "samples": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          },
+          "start": 0.0,
+          "stats": {
+            "hangover_frames": 0,
+            "last_max_run": 6,
+            "last_speech_frames": 6,
+            "last_total_frames": 7,
+            "last_was_hangover": false
+          },
+          "total": 0.21
+        }
+      ]
+    },
+    {
+      "id": "tail-bypass-44100",
+      "silence_detect": false,
+      "vad": {},
+      "windows": [
+        {
+          "duration": 0.022698412698412697,
+          "kept": true,
+          "rate": 44100,
+          "stages": {
+            "decoded": {
+              "file": "tail-44100.input.f32",
+              "samples": 1001,
+              "sha256": "411ce3ddb1438ddef2b3e6448393c6747dd70dc5fb5984ed165683a4896b8eea"
+            },
+            "resampled": {
+              "file": "tail-bypass-44100-0.output.f32",
+              "samples": 363,
+              "sha256": "6013c9170030c639b5465ea1e72f12c4e045fdb481d07f964c37e5fe44ecb355"
+            }
+          },
+          "start": 9.5,
+          "stats": null,
+          "total": null
+        }
+      ]
+    },
+    {
+      "id": "nonfinite-bypass",
+      "silence_detect": false,
+      "vad": {},
+      "windows": [
+        {
+          "duration": 0.000625,
+          "kept": true,
+          "rate": 8000,
+          "stages": {
+            "decoded": {
+              "file": "nonfinite.input.f32",
+              "samples": 5,
+              "sha256": "e39a3ace5fe53757ff32ce2fa3c71bf3f0cf25a3000892302307431ea284bcd3"
+            },
+            "resampled": {
+              "file": "nonfinite-bypass-0.output.f32",
+              "samples": 10,
+              "sha256": "c435a50a4bc2ffc02be9ebbcdca8968d3f7ce1b248402c451342dd3f6e9d0eba"
+            }
+          },
+          "start": -0.5,
+          "stats": null,
+          "total": null
+        }
+      ]
+    }
+  ],
+  "generator": "tools/reference/capture_preprocess.py",
+  "oracle": "3e86d0db23a8f42580f4ea04369cd675ec6446da",
+  "reference_environment": "../reference/oracle/environment.json",
+  "source": "967957aac043ae812b54c809ffccebf4ca2837e8d2b4c4c50264ccd8223e23ef"
+}

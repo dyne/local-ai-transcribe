@@ -79,3 +79,12 @@ lengths, source timeline and serialized cues must match exactly. Inference
 comparison requires the same CPU/export and matched SDK/settings. Observed
 texts are compatibility fixtures, not a transcription accuracy benchmark.
 GPU, NPU and Windows inference remain unobserved by this reference job.
+
+`python tools/reference/capture_preprocess.py` captures six additional adapter
+cases without a model, using the same Python 3.11 reference environment. It
+first verifies that `local_ai` still matches the frozen v2.2.0 commit, then
+reuses L1 decoded samples and records outputs, source timing and VAD statistics
+in `tests/fixtures/preprocess`. These fixtures cover all five custom settings,
+skipped-window timing, two consecutive file calls, bypass rounding for a short
+44.1 kHz tail and non-finite sanitation. Native builds read the committed
+fixtures directly; they never execute this capture tool.

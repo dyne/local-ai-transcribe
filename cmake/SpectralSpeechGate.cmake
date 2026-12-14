@@ -49,14 +49,23 @@ function(transcribe_add_spectral_gate)
 endfunction()
 transcribe_add_spectral_gate()
 
-# This is the app's dependency boundary; L3's ordered-window adapter uses it.
-add_library(transcribe-preprocess INTERFACE)
-target_link_libraries(transcribe-preprocess INTERFACE spectral_speech_gate::spectral_speech_gate)
+# The adapter depends only on decoded window values, so no-model tests can run
+# without FFmpeg or OpenVINO. L5 supplies MediaReader::next as its source.
+add_library(transcribe-preprocess native/preprocess.cpp)
+target_include_directories(transcribe-preprocess PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/native")
+target_link_libraries(transcribe-preprocess PUBLIC spectral_speech_gate::spectral_speech_gate)
+set_target_properties(transcribe-preprocess PROPERTIES CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(transcribe-preprocess PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(transcribe-preprocess PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 add_executable(native-ssg-consumer native/ssg_consumer.cpp)
 target_link_libraries(native-ssg-consumer PRIVATE transcribe-preprocess)
 install(TARGETS native-ssg-consumer RUNTIME DESTINATION bin)
 if(BUILD_TESTING)
     add_test(NAME ssg_public_consumer COMMAND native-ssg-consumer)
+    include(tests/native/Preprocess.cmake)
 endif()
 
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/preprocessing-versions.txt"
