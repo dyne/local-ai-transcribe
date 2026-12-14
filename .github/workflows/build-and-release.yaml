@@ -1,6 +1,7 @@
-name: Windows release archive
+name: Windows release
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -8,9 +9,77 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    name: Version preview
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      release: ${{ steps.resolve.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: prepare
+        name: Select the reachable application tag
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: bash tools/native/ReleaseVersion.sh prepare "$SOURCE_SHA"
+      - id: semver
+        if: steps.prepare.outputs.retry == ''
+        uses: ietf-tools/semver-action@46feaa27e7375da0e3d602721e9fb9573598b880 # v1
+        with:
+          token: ${{ github.token }}
+          branch: ${{ github.sha }}
+          fromTag: ${{ steps.prepare.outputs.baseline }}
+          noNewCommitBehavior: current
+          noVersionBumpBehavior: current
+      - id: resolve
+        name: Require the native major cutover or a conventional bump
+        shell: bash
+        env:
+          BASELINE: ${{ steps.prepare.outputs.baseline }}
+          RETRY: ${{ steps.prepare.outputs.retry }}
+          CURRENT: ${{ steps.semver.outputs.current }}
+          NEXT: ${{ steps.semver.outputs.next }}
+          BUMP: ${{ steps.semver.outputs.bump }}
+        run: bash tools/native/ReleaseVersion.sh resolve "$BASELINE" "$RETRY" "$CURRENT" "$NEXT" "$BUMP"
+
   windows-package:
     name: Windows release archive
+    needs: version
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
     uses: ./.github/workflows/native-preprocessing.yml
     with:
       package: true
+
+  publish:
+    name: Publish Windows release
+    needs: [version, windows-package]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: local-ai-transcribe-windows-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-release-artifact
+      - name: Verify and publish the exact Windows archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ./tools/native/PublishWindowsRelease.ps1 -Repository $env:GITHUB_REPOSITORY -Version $env:RELEASE_VERSION -Revision $env:GITHUB_SHA -ArtifactDirectory "$env:RUNNER_TEMP/windows-release-artifact"

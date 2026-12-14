@@ -335,9 +335,22 @@ uses that exact checkout SHA. Manual dispatch of that workflow also builds the
 archive. PR checks remain compile-only. CI never downloads models or runs
 inference; package creation skips CTest, installed checks and NPU smoke.
 Linux source build support remains; Linux packaging and validation are deferred.
-Tagging and GitHub Release publication remain held. Future Windows publication
-requires the matching archive hash, extracted NPU and installed-check evidence,
-with verified expected text for release accuracy.
+The release workflow previews the version read-only on PRs with pinned
+`ietf-tools/semver-action`, using full tag history and the exact event SHA.
+The native cutover from `v2.2.0` requires a major bump to `v3.0.0`. Preserve
+the `feat(cli)!` commit subject and real `BREAKING CHANGE:` footer when merging,
+including a squash merge. Later releases use ordinary Conventional Commit bumps;
+a commit range with no version bump skips release creation.
+
+On main, the publisher verifies the downloaded ZIP checksum and both embedded
+source stamps before creating an exact lightweight tag and draft GitHub Release.
+It uploads the Windows ZIP and checksum, verifies both remote assets, then
+publishes. Only that main-only job has write permission. Existing tags and assets
+are never overwritten. Rerun a failed publisher job to reuse its retained
+SHA-named artifact: matching draft uploads resume; a published release is checked
+without modification. Conflicting tags or asset hashes fail safely.
+Test NPU transcription locally with your own audio before merging; CI does not
+establish transcript accuracy.
 
 `--profile --profile-output path.svg` uses the optional native in-process
 sampler; no profiler process or Python package is required.
