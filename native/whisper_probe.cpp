@@ -85,6 +85,7 @@ std::unique_ptr<ov::genai::WhisperPipeline> make_pipeline(
                 ov::AnyMap properties{{"CACHE_DIR", std::string(bytes.begin(), bytes.end())}};
                 if (candidate.static_pipeline) properties.emplace("STATIC_PIPELINE", true);
                 if (profile == "f32") properties.emplace(ov::hint::inference_precision(ov::element::f32));
+                if (profile == "bf16") properties.emplace(ov::hint::inference_precision(ov::element::bf16));
                 if (profile == "single-thread") properties.emplace(ov::inference_num_threads(1));
                 pipe = std::make_unique<ov::genai::WhisperPipeline>(candidate.model_dir, candidate.device, properties);
             }, observer);
@@ -101,7 +102,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--help") {
         std::cout << "native-whisper-probe --model DIR --audio WINDOW.f32 --cache DIR "
                      "[--device CPU] [--language '<|en|>'] "
-                     "[--diagnostic-profile default|f32|single-thread]\n";
+                     "[--diagnostic-profile default|f32|bf16|single-thread]\n";
         return 0;
     }
     try {
@@ -124,7 +125,7 @@ int main(int argc, char** argv) {
         const auto audio = read_audio(options.at("--audio"));
         const auto device = options.contains("--device") ? options.at("--device") : "CPU";
         const auto profile = options.contains("--diagnostic-profile") ? options.at("--diagnostic-profile") : "default";
-        if (profile != "default" && profile != "f32" && profile != "single-thread") {
+        if (profile != "default" && profile != "f32" && profile != "bf16" && profile != "single-thread") {
             throw std::runtime_error("Unknown diagnostic profile: " + profile);
         }
         if (profile != "default" && device != "CPU") {

@@ -63,6 +63,8 @@ try {
         @{name='default-warm-1'; profile='default'; cache='default-1'},
         @{name='default-cold-2'; profile='default'; cache='default-2'},
         @{name='f32-cold'; profile='f32'; cache='f32'},
+        @{name='bf16-cold'; profile='bf16'; cache='bf16'},
+        @{name='bf16-avx512-cap-cold'; profile='bf16'; cache='bf16-avx512'; isa='AVX512_CORE'},
         @{name='single-thread-cold'; profile='single-thread'; cache='single-thread'},
         @{name='avx2-cold'; profile='default'; cache='avx2'; isa='AVX2'},
         @{name='f32-avx2-cold'; profile='f32'; cache='f32-avx2'; isa='AVX2'}

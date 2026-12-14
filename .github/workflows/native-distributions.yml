@@ -86,7 +86,7 @@ jobs:
         shell: pwsh
         env:
           EXPLICIT_OPT_IN: ${{ inputs.whisper_diagnostics }}
-          SCOPED_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'port/native-transcribe-ci' && runner.os == 'Windows' }}
+          SCOPED_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'port/native-transcribe-ci' }}
         run: |
           $enabled = $env:EXPLICIT_OPT_IN -eq 'true'
           $tests = "$env:RUNNER_TEMP/native-distribution/native-tests.xml"
@@ -140,6 +140,8 @@ jobs:
             ${{ runner.temp }}/native-distribution/native-tests.xml
             ${{ runner.temp }}/native-distribution/build/CMakeCache.txt
             ${{ runner.temp }}/native-distribution/build/Testing/Temporary/
+            ${{ runner.temp }}/native-distribution/build/process-observation/*.json
+            ${{ runner.temp }}/native-distribution/build/process-observation/*.stderr
             ${{ runner.temp }}/native-distribution/build/test-results/*.json
             ${{ runner.temp }}/native-distribution/build/test-results/*.json.stderr
             ${{ runner.temp }}/native-distribution/build/cli-cpu/*/*.stderr

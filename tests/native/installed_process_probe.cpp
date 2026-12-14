@@ -1,4 +1,5 @@
 #include <nlohmann/json.hpp>
+#include "ProcessEpoch.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cctype>
@@ -55,12 +56,51 @@ std::wstring quote(const std::wstring& argument) {
     for(auto byte:argument){if(byte==L'\\'){++slashes;continue;}out.append(byte==L'"'?slashes*2+1:slashes,L'\\');out+=byte;slashes=0;}
     out.append(slashes*2,L'\\');return out+L'"';
 }
+std::uint64_t ticks(FILETIME value) {
+    return (static_cast<std::uint64_t>(value.dwHighDateTime) << 32) | value.dwLowDateTime;
+}
 #endif
 int run(const std::vector<std::string>& args) {
+    if(args.size()==2&&args[0]=="--test-idle") {
+        std::this_thread::sleep_for(std::chrono::milliseconds(std::stoul(args[1])));return 0;
+    }
+    if(args.size()==1&&args[0]=="--test-child-epochs") {
+        using process_observation::relation;using process_observation::Relation;
+        if(relation(100,{},50,300)!=Relation::stale_parent_pid ||
+           relation(100,200,250,300)!=Relation::stale_parent_pid ||
+           relation(100,{},150,300)!=Relation::child ||
+           relation(100,200,150,300)!=Relation::child ||
+           relation(100,{},350,300)!=Relation::unknown ||
+           relation(100,200,250,180)!=Relation::unknown ||
+           relation(100,{},150,50)!=Relation::unknown ||
+           relation(0,{},150,300)!=Relation::unknown ||
+           relation(100,{},0,300)!=Relation::unknown ||
+           relation(100,50,150,300)!=Relation::unknown)
+            throw std::runtime_error("Process creation epoch predicate failed");
+        return 0;
+    }
+    if(args.size()==2&&args[0]=="--test-spawn-child") {
+#ifdef _WIN32
+        STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION child{};
+        auto command=quote(path(args[1]).native())+L" --test-idle 500";
+        if(!CreateProcessW(path(args[1]).c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&startup,&child))
+            throw std::runtime_error("Cannot create regression child");
+        CloseHandle(child.hThread);WaitForSingleObject(child.hProcess,INFINITE);CloseHandle(child.hProcess);
+#else
+        const auto child=fork();if(child<0)throw std::runtime_error("Cannot fork regression child");
+        if(child==0){execl(args[1].c_str(),args[1].c_str(),"--test-idle","500",nullptr);_exit(127);}
+        int status=0;if(waitpid(child,&status,0)<0)throw std::runtime_error("Cannot wait for regression child");
+#endif
+        return 0;
+    }
     if(args.size()==3&&args[0]=="--silence"){silence(path(args[1]),static_cast<unsigned>(std::stoul(args[2])));return 0;}
     if(args.size()==4&&args[0]=="--repeat-speech"){repeat_speech(path(args[1]),path(args[2]),static_cast<unsigned>(std::stoul(args[3])));return 0;}
     if(args.size()<5||args[3]!="--")throw std::runtime_error("probe RECORD STDOUT STDERR -- EXECUTABLE [ARGS]");
     std::set<std::string> modules,children;
+    std::set<std::string> child_unknowns;
+    nlohmann::json child_candidates=nlohmann::json::array();
+    std::set<std::string> recorded_candidates;
+    std::uint64_t parent_created=0;
     std::uint64_t peak=0;unsigned samples=0;int code=2;
     const auto started=std::chrono::steady_clock::now();
 #ifdef _WIN32
@@ -77,6 +117,9 @@ int run(const std::vector<std::string>& args) {
     CloseHandle(out);CloseHandle(err);
     if(!launched)throw std::runtime_error("CreateProcess failed: "+std::to_string(GetLastError()));
     CloseHandle(process.hThread);
+    FILETIME creation{},exit_time{},kernel{},user{};
+    if(GetProcessTimes(process.hProcess,&creation,&exit_time,&kernel,&user))parent_created=ticks(creation);
+    else child_unknowns.insert("Cannot query monitored process creation time: "+std::to_string(GetLastError()));
     do {
         ++samples;
         PROCESS_MEMORY_COUNTERS memory{};memory.cb=sizeof(memory);
@@ -84,9 +127,40 @@ int run(const std::vector<std::string>& args) {
         HMODULE handles[2048];DWORD bytes=0;
         if(EnumProcessModulesEx(process.hProcess,handles,sizeof(handles),&bytes,LIST_MODULES_ALL))
             for(unsigned i=0;i<std::min<DWORD>(bytes/sizeof(HMODULE),2048);++i){wchar_t file[32768];if(GetModuleFileNameExW(process.hProcess,handles[i],file,32768))modules.insert(text(file));}
+        FILETIME snapshot_time{};GetSystemTimePreciseAsFileTime(&snapshot_time);
         HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+        std::optional<std::uint64_t> parent_exited;
+        if(WaitForSingleObject(process.hProcess,0)==WAIT_OBJECT_0) {
+            if(GetProcessTimes(process.hProcess,&creation,&exit_time,&kernel,&user))parent_exited=ticks(exit_time);
+            else child_unknowns.insert("Cannot query monitored process exit time: "+std::to_string(GetLastError()));
+        }
         if(snapshot!=INVALID_HANDLE_VALUE){PROCESSENTRY32W entry{};entry.dwSize=sizeof(entry);
-            if(Process32FirstW(snapshot,&entry))do{if(entry.th32ParentProcessID==process.dwProcessId)children.insert(text(entry.szExeFile));}while(Process32NextW(snapshot,&entry));CloseHandle(snapshot);}
+            if(Process32FirstW(snapshot,&entry))do{
+                if(entry.th32ParentProcessID!=process.dwProcessId)continue;
+                const auto label=std::to_string(entry.th32ProcessID)+":"+text(entry.szExeFile);
+                HANDLE candidate=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,entry.th32ProcessID);
+                FILETIME born{},ended{},candidate_kernel{},candidate_user{};
+                std::uint64_t candidate_created=0;
+                DWORD error=0;
+                if(!candidate)error=GetLastError();
+                else {if(GetProcessTimes(candidate,&born,&ended,&candidate_kernel,&candidate_user))candidate_created=ticks(born);
+                    else error=GetLastError();CloseHandle(candidate);}
+                const auto relation=process_observation::relation(parent_created,parent_exited,candidate_created,ticks(snapshot_time));
+                const auto classification=relation==process_observation::Relation::child?"child":
+                    relation==process_observation::Relation::stale_parent_pid?"stale_parent_pid":"unknown";
+                const auto identity=label+":"+std::to_string(candidate_created)+":"+classification;
+                if(recorded_candidates.insert(identity).second)child_candidates.push_back({
+                    {"pid",entry.th32ProcessID},{"snapshotName",text(entry.szExeFile)},
+                    {"createdFiletime",candidate_created},{"parentCreatedFiletime",parent_created},
+                    {"parentExitedFiletime",parent_exited?nlohmann::json(*parent_exited):nlohmann::json(nullptr)},
+                    {"snapshotStartedFiletime",ticks(snapshot_time)},{"classification",classification},{"queryError",error}});
+                if(relation==process_observation::Relation::child)children.insert(label);
+                if(relation==process_observation::Relation::unknown)child_unknowns.insert("Unresolved parent epoch: "+label+" error="+std::to_string(error));
+            }while(Process32NextW(snapshot,&entry));
+            else child_unknowns.insert("Cannot enumerate process snapshot: "+std::to_string(GetLastError()));
+            if(GetLastError()!=ERROR_NO_MORE_FILES)child_unknowns.insert("Incomplete process snapshot: "+std::to_string(GetLastError()));
+            CloseHandle(snapshot);
+        }else child_unknowns.insert("Cannot create process snapshot: "+std::to_string(GetLastError()));
     } while(WaitForSingleObject(process.hProcess,10)==WAIT_TIMEOUT);
     DWORD status=2;GetExitCodeProcess(process.hProcess,&status);code=static_cast<int>(status);CloseHandle(process.hProcess);
 #else
@@ -115,11 +189,14 @@ int run(const std::vector<std::string>& args) {
 #endif
     nlohmann::json result{{"exit",code},{"peakResidentBytes",peak},{"samples",samples},{"sampleIntervalMs",10},
         {"elapsedSeconds",std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()},
-        {"loadedModules",modules},{"observedChildren",children},{"coverage","10 ms sampled module/child observations; not a kernel process-creation trace"}};
+        {"loadedModules",modules},{"observedChildren",children},{"childObservationUnknowns",child_unknowns},
+        {"childCandidates",child_candidates},{"parentCreatedFiletime",parent_created},
+        {"coverage","10 ms sampled module/child observations; Windows parent PID relations require creation within the monitored parent epoch; unresolved queries fail observation. Not a kernel process-creation trace"}};
     std::ofstream record(path(args[0]),std::ios::binary);record<<result.dump(2)<<'\n';
     if(!record)throw std::runtime_error("Cannot write process evidence");
     for(const auto& module:modules){auto name=text(path(module).filename());std::transform(name.begin(),name.end(),name.begin(),[](unsigned char value){return static_cast<char>(std::tolower(value));});if(name.find("python")!=std::string::npos)throw std::runtime_error("Loaded Python module");}
     if(!children.empty())throw std::runtime_error("Unexpected child processes; inspect evidence");
+    if(!child_unknowns.empty())throw std::runtime_error("Child process observation incomplete; inspect evidence");
     return code;
 }
 } // namespace

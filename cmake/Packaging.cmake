@@ -46,3 +46,10 @@ if(WIN32)
     target_link_libraries(installed-process-probe PRIVATE psapi)
     target_compile_options(installed-process-probe PRIVATE /utf-8)
 endif()
+if(BUILD_TESTING)
+    add_test(NAME installed_process_observation COMMAND "${CMAKE_COMMAND}"
+        "-DPROBE=$<TARGET_FILE:installed-process-probe>"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/process-observation"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/ProcessObservation.cmake")
+    set_tests_properties(installed_process_observation PROPERTIES TIMEOUT 60)
+endif()
