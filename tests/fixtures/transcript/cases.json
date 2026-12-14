@@ -1,0 +1,2182 @@
+{
+  "oracle": "3e86d0db23a8f42580f4ea04369cd675ec6446da",
+  "python": "3.11",
+  "sources": {
+    "local_ai/slices/voice/shared/transcript_policy.py": "e844f5f0b8b3d4d7a30dc21873fcf3f8887298fe04e4af56c80239e4a457ad03",
+    "local_ai/slices/voice/transcribe_file/subtitles.py": "cd8548c4e24adbc6ddef6e74d213018568a3806e2aa5c44408f821849b7bc28a"
+  },
+  "cases": [
+    {
+      "id": "weak-0",
+      "windows": [
+        {
+          "text": ".",
+          "segments": [
+            [
+              0,
+              1,
+              "."
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-1",
+      "windows": [
+        {
+          "text": ",",
+          "segments": [
+            [
+              0,
+              1,
+              ","
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-2",
+      "windows": [
+        {
+          "text": "?",
+          "segments": [
+            [
+              0,
+              1,
+              "?"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-3",
+      "windows": [
+        {
+          "text": "!",
+          "segments": [
+            [
+              0,
+              1,
+              "!"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-4",
+      "windows": [
+        {
+          "text": "...",
+          "segments": [
+            [
+              0,
+              1,
+              "..."
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-5",
+      "windows": [
+        {
+          "text": "you",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-6",
+      "windows": [
+        {
+          "text": "uh",
+          "segments": [
+            [
+              0,
+              1,
+              "uh"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-7",
+      "windows": [
+        {
+          "text": "um",
+          "segments": [
+            [
+              0,
+              1,
+              "um"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-8",
+      "windows": [
+        {
+          "text": "hmm",
+          "segments": [
+            [
+              0,
+              1,
+              "hmm"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-9",
+      "windows": [
+        {
+          "text": "hm",
+          "segments": [
+            [
+              0,
+              1,
+              "hm"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-10",
+      "windows": [
+        {
+          "text": " ( [ ? ] ) ",
+          "segments": [
+            [
+              0,
+              1,
+              " ( [ ? ] ) "
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "weak-11",
+      "windows": [
+        {
+          "text": "　YoU ",
+          "segments": [
+            [
+              0,
+              1,
+              "　YoU "
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "not-common",
+      "windows": [
+        {
+          "text": "thank you",
+          "segments": [
+            [
+              0,
+              1,
+              "thank you"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nthank you\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "thank you\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "unicode-punctuation-not-common",
+      "windows": [
+        {
+          "text": "…",
+          "segments": [
+            [
+              0,
+              1,
+              "…"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": true
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\n…\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "…\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "hangover",
+      "windows": [
+        {
+          "text": "UH",
+          "segments": [
+            [
+              0,
+              1,
+              "UH"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 80,
+            "last_total_frames": 100,
+            "last_max_run": 70,
+            "last_was_hangover": true
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "strong",
+      "windows": [
+        {
+          "text": "you",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 80,
+            "last_total_frames": 100,
+            "last_max_run": 70,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nyou\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "you\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "bypass",
+      "windows": [
+        {
+          "text": "you",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": true
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": false,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nyou\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "you\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "zero-counter",
+      "windows": [
+        {
+          "text": "you",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 0,
+            "last_max_run": 2,
+            "last_was_hangover": true
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nyou\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "you\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ratio-boundary",
+      "windows": [
+        {
+          "text": "um",
+          "segments": [
+            [
+              0,
+              1,
+              "um"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 7,
+            "last_total_frames": 25,
+            "last_max_run": 7,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ratio-above",
+      "windows": [
+        {
+          "text": "um",
+          "segments": [
+            [
+              0,
+              1,
+              "um"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 7,
+            "last_total_frames": 24,
+            "last_max_run": 7,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\num\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "um\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "run-duration-boundary",
+      "windows": [
+        {
+          "text": "hm",
+          "segments": [
+            [
+              0,
+              1,
+              "hm"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 8,
+            "last_total_frames": 10,
+            "last_max_run": 4,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "run-above",
+      "windows": [
+        {
+          "text": "hm",
+          "segments": [
+            [
+              0,
+              1,
+              "hm"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 8,
+            "last_total_frames": 10,
+            "last_max_run": 5,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nhm\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "hm\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "duration-above",
+      "windows": [
+        {
+          "text": "hm",
+          "segments": [
+            [
+              0,
+              1,
+              "hm"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 9,
+            "last_total_frames": 10,
+            "last_max_run": 4,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nhm\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "hm\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "configured-thresholds",
+      "windows": [
+        {
+          "text": "uh",
+          "segments": [
+            [
+              0,
+              1,
+              "uh"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 1,
+            "min_speech_ratio": 0,
+            "min_utterance_ms": 0
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ceil-utterance",
+      "windows": [
+        {
+          "text": "uh",
+          "segments": [
+            [
+              0,
+              1,
+              "uh"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 3,
+            "last_total_frames": 10,
+            "last_max_run": 3,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 0,
+            "min_speech_ratio": 0.7,
+            "min_utterance_ms": 31
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "whole-window-policy",
+      "windows": [
+        {
+          "text": "real speech",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ],
+            [
+              1,
+              2,
+              "real speech"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": true
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nyou\n\n2\n00:00:01,000 --> 00:00:02,000\nreal speech\n\n",
+          "count": 2,
+          "error": null
+        },
+        "txt": {
+          "bytes": "you\nreal speech\n",
+          "count": 2,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "policy-before-mapping",
+      "windows": [
+        {
+          "text": "you",
+          "segments": [],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "unicode-whitespace",
+      "windows": [
+        {
+          "text": "speech",
+          "segments": [
+            [
+              0,
+              1,
+              "\t\n\u000b\f\r\u001c\u001d\u001e\u001f                  　héllo\t\n\u000b\f\r\u001c\u001d\u001e\u001f                  　世界🙂\t\n\u000b\f\r\u001c\u001d\u001e\u001f                  　"
+            ],
+            [
+              1,
+              2,
+              "​zero﻿width"
+            ],
+            [
+              2,
+              3,
+              "\t\n\u000b\f\r\u001c\u001d\u001e\u001f                  　"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nhéllo 世界🙂\n\n2\n00:00:01,000 --> 00:00:02,000\n​zero﻿width\n\n",
+          "count": 2,
+          "error": null
+        },
+        "txt": {
+          "bytes": "héllo 世界🙂\n​zero﻿width\n",
+          "count": 2,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "clamp-open",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              -2,
+              1,
+              "start"
+            ],
+            [
+              1,
+              -1,
+              "open"
+            ],
+            [
+              4,
+              5,
+              "past"
+            ],
+            [
+              0,
+              1,
+              " "
+            ]
+          ],
+          "start": 0,
+          "duration": 2,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nstart\n\n2\n00:00:01,000 --> 00:00:02,000\nopen\n\n",
+          "count": 2,
+          "error": null
+        },
+        "txt": {
+          "bytes": "start\nopen\n",
+          "count": 2,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "any-negative-end-open",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0.5,
+              -0.01,
+              "open"
+            ]
+          ],
+          "start": 3600,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n01:00:00,500 --> 01:00:03,000\nopen\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "open\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "negative-offset",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              0.25,
+              "gone"
+            ],
+            [
+              0,
+              1,
+              "clip"
+            ]
+          ],
+          "start": -0.5,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:00,500\nclip\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "clip\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "reversed-zero-intervals",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              1,
+              1,
+              "zero"
+            ],
+            [
+              2,
+              1,
+              "reversed"
+            ],
+            [
+              0,
+              1,
+              "kept"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nkept\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "kept\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "missing-timestamps",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned text without segment timestamps; check model timestamp support."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned text without segment timestamps; check model timestamp support."
+        }
+      }
+    },
+    {
+      "id": "empty-result",
+      "windows": [
+        {
+          "text": "",
+          "segments": [],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "whitespace-result",
+      "windows": [
+        {
+          "text": "\t\n\u000b\f\r\u001c\u001d\u001e\u001f                  　",
+          "segments": [],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "nonfinite-35",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              1,
+              "valid before bad"
+            ],
+            [
+              "nan",
+              1,
+              "bad"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        }
+      }
+    },
+    {
+      "id": "nonfinite-36",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              1,
+              "valid before bad"
+            ],
+            [
+              0,
+              "nan",
+              "bad"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        }
+      }
+    },
+    {
+      "id": "nonfinite-37",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              1,
+              "valid before bad"
+            ],
+            [
+              "inf",
+              1,
+              "bad"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        }
+      }
+    },
+    {
+      "id": "nonfinite-38",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              1,
+              "valid before bad"
+            ],
+            [
+              0,
+              "inf",
+              "bad"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        }
+      }
+    },
+    {
+      "id": "nonfinite-39",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              1,
+              "valid before bad"
+            ],
+            [
+              "-inf",
+              1,
+              "bad"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        }
+      }
+    },
+    {
+      "id": "nonfinite-40",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0,
+              1,
+              "valid before bad"
+            ],
+            [
+              0,
+              "-inf",
+              "bad"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": "Whisper returned non-finite segment timestamps."
+        }
+      }
+    },
+    {
+      "id": "empty-nonfinite-ignored",
+      "windows": [
+        {
+          "text": "",
+          "segments": [
+            [
+              "nan",
+              "inf",
+              "\t\n\u000b\f\r\u001c\u001d\u001e\u001f                  　"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        },
+        "txt": {
+          "bytes": "",
+          "count": 0,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "skipped-source-clock",
+      "windows": [
+        {
+          "text": "",
+          "segments": [],
+          "start": 0,
+          "duration": 30,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": false
+        },
+        {
+          "text": "later",
+          "segments": [
+            [
+              0,
+              1,
+              "later"
+            ]
+          ],
+          "start": 3600,
+          "duration": 2,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n01:00:00,000 --> 01:00:01,000\nlater\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "later\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "same-window-counters",
+      "windows": [
+        {
+          "text": "you",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 90,
+            "last_total_frames": 100,
+            "last_max_run": 90,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        },
+        {
+          "text": "you",
+          "segments": [
+            [
+              0,
+              1,
+              "you"
+            ]
+          ],
+          "start": 3,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": true
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": true
+        },
+        {
+          "text": "real speech",
+          "segments": [
+            [
+              0,
+              1,
+              "real speech"
+            ]
+          ],
+          "start": 6,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:01,000\nyou\n\n2\n00:00:06,000 --> 00:00:07,000\nreal speech\n\n",
+          "count": 2,
+          "error": null
+        },
+        "txt": {
+          "bytes": "you\nreal speech\n",
+          "count": 2,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "long-duration",
+      "windows": [
+        {
+          "text": "long",
+          "segments": [
+            [
+              1.2345,
+              -1,
+              "100 hours"
+            ]
+          ],
+          "start": 360000,
+          "duration": 3600,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n100:00:01,234 --> 101:00:00,000\n100 hours\n\n",
+          "count": 1,
+          "error": null
+        },
+        "txt": {
+          "bytes": "100 hours\n",
+          "count": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "rounding-overlap",
+      "windows": [
+        {
+          "text": "hello",
+          "segments": [
+            [
+              0.0005,
+              0.0015,
+              "ties"
+            ],
+            [
+              0.0015,
+              0.0025,
+              "sub-ms"
+            ],
+            [
+              0.0025,
+              0.0035,
+              "ties again"
+            ],
+            [
+              0,
+              0.002,
+              "already ended"
+            ],
+            [
+              0.9996,
+              2.1,
+              "one second"
+            ],
+            [
+              2,
+              3,
+              "overlap"
+            ]
+          ],
+          "start": 0,
+          "duration": 3,
+          "stats": {
+            "last_speech_frames": 2,
+            "last_total_frames": 10,
+            "last_max_run": 2,
+            "last_was_hangover": false
+          },
+          "vad": {
+            "min_speech_frames": 3,
+            "min_speech_ratio": 0.2,
+            "min_utterance_ms": 180
+          },
+          "silence_detect": true,
+          "kept": true,
+          "suppressed": false
+        }
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:00,002\nties\n\n2\n00:00:00,002 --> 00:00:00,004\nties again\n\n3\n00:00:01,000 --> 00:00:02,100\none second\n\n4\n00:00:02,100 --> 00:00:03,000\noverlap\n\n",
+          "count": 4,
+          "error": null
+        },
+        "txt": {
+          "bytes": "ties\nsub-ms\nties again\nalready ended\none second\noverlap\n",
+          "count": 6,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "raw-writer",
+      "raw_cues": [
+        [
+          -1,
+          -0.1,
+          "negative"
+        ],
+        [
+          -1,
+          0.0015,
+          " clip "
+        ],
+        [
+          0.0025,
+          0.0035,
+          "hello\nworld"
+        ],
+        [
+          0.0045,
+          0.0055,
+          " "
+        ],
+        [
+          1,
+          2,
+          " repeated "
+        ],
+        [
+          2,
+          3,
+          " repeated "
+        ]
+      ],
+      "expected": {
+        "srt": {
+          "bytes": "1\n00:00:00,000 --> 00:00:00,002\n clip \n\n2\n00:00:00,002 --> 00:00:00,004\nhello\nworld\n\n3\n00:00:01,000 --> 00:00:02,000\n repeated \n\n4\n00:00:02,000 --> 00:00:03,000\n repeated \n\n",
+          "count": 4,
+          "error": null
+        },
+        "txt": {
+          "bytes": "negative\nclip\nhello world\nrepeated\nrepeated\n",
+          "count": 5,
+          "error": null
+        }
+      }
+    }
+  ]
+}

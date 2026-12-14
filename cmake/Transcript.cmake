@@ -1,0 +1,12 @@
+# Transcript policy and streaming writers are exercised without an SDK/model.
+add_library(transcribe-transcript native/transcript.cpp)
+target_link_libraries(transcribe-transcript PUBLIC transcribe-preprocess)
+set_target_properties(transcribe-transcript PROPERTIES CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(transcribe-transcript PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(transcribe-transcript PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(BUILD_TESTING)
+    include(tests/native/Transcript.cmake)
+endif()
