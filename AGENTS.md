@@ -81,9 +81,12 @@ Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packag
 
 GitHub Actions may acquire the pinned OpenVINO SDK and FFmpeg/source build
 dependencies to compile the full Windows x64 CLI and companion. Use
-`tools/native/BuildAndPackage.ps1 -BuildOnly` with `BUILD_TESTING=OFF`.
-Do not download models, run inference, build application archives or upload
-build artifacts in hosted CI.
+`tools/native/BuildAndPackage.ps1 -BuildOnly` with `BUILD_TESTING=OFF` for PRs.
+On pushes to main and manual release-workflow dispatch, reuse the Windows build
+with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
+checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow
+artifact. Package-only mode skips CTest, installed checks and smoke.
+Do not download models or run inference in hosted CI. Keep PR checks compile-only.
 
 The first public release is Windows-only. Run `BuildAndPackage.ps1` locally
 with its Work directory outside the source tree. Its default NPU smoke requires

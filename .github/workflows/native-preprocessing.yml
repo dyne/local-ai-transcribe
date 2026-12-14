@@ -5,6 +5,11 @@ on:
   push:
     branches: [port/native-transcribe]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      package:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,6 +18,8 @@ jobs:
   windows-cli:
     name: Windows x64 CLI
     runs-on: windows-2025
+    env:
+      PACKAGE_ONLY: ${{ inputs.package && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,5 +40,14 @@ jobs:
           Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
           $work = Join-Path $env:RUNNER_TEMP 'native-cli-build'
-          ./tools/native/BuildAndPackage.ps1 -Work $work -Revision (git rev-parse HEAD) -BuildOnly -MsysRoot C:/msys64
+          $mode = if ($env:PACKAGE_ONLY -eq 'true') { @{ PackageOnly = $true } } else { @{ BuildOnly = $true } }
+          ./tools/native/BuildAndPackage.ps1 -Work $work -Revision (git rev-parse HEAD) -MsysRoot C:/msys64 @mode
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.package }}
+        with:
+          name: local-ai-transcribe-windows-x64-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/native-cli-build/build/local-ai-transcribe-windows-x64.zip
+            ${{ runner.temp }}/native-cli-build/build/local-ai-transcribe-windows-x64.zip.sha256

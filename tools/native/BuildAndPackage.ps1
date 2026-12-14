@@ -7,14 +7,16 @@ param(
     [string]$ExpectedTranscriptFile,
     [string]$SdkArchive,
     [switch]$BuildOnly,
+    [switch]$PackageOnly,
     [ValidateSet('NPU', 'ModelIndependent')][string]$Validation = 'NPU',
     [string]$HubCache,
     [string]$NpuModelRevision = 'b568445dd5dc8c695bde596f8acbb4694fd6ba64',
     [string]$MsysRoot = $env:MSYS2_ROOT
 )
 $ErrorActionPreference = 'Stop'
-if ($env:GITHUB_ACTIONS -eq 'true' -and -not $BuildOnly) { throw 'GitHub Actions permits -BuildOnly compilation; package and model validation must run locally.' }
-if (-not $BuildOnly -and $Validation -eq 'NPU' -and -not $InputFile) { throw '-Validation NPU requires -InputFile with your local audio file.' }
+if ($BuildOnly -and $PackageOnly) { throw '-BuildOnly and -PackageOnly are mutually exclusive.' }
+if ($env:GITHUB_ACTIONS -eq 'true' -and -not ($BuildOnly -or $PackageOnly)) { throw 'GitHub Actions requires -BuildOnly or -PackageOnly; model validation must run locally.' }
+if (-not ($BuildOnly -or $PackageOnly) -and $Validation -eq 'NPU' -and -not $InputFile) { throw '-Validation NPU requires -InputFile with your local audio file.' }
 if ($ExpectedTranscriptFile -and $Validation -ne 'NPU') { throw '-ExpectedTranscriptFile requires -Validation NPU.' }
 if ($InputFile) {
     $InputFile = (Resolve-Path -LiteralPath $InputFile).Path
@@ -104,11 +106,19 @@ if (@($sdk).Count -ne 1) { throw 'Expected exactly one pinned GenAI SDK' }
 $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
 if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
 Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
-$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', "-DBUILD_TESTING=$($BuildOnly ? 'OFF' : 'ON')",
+$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', "-DBUILD_TESTING=$(($BuildOnly -or $PackageOnly) ? 'OFF' : 'ON')",
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
     "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 Invoke-Native $cmake $options
+if ($PackageOnly) {
+    Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package', '--parallel', '2', '--verbose')
+    foreach ($file in @($assetName, "$assetName.sha256")) {
+        if (-not [IO.File]::Exists((Join-Path "$Work/build" $file))) { throw "Package output is absent: $file" }
+    }
+    Write-Output "Native package: $Work/build/$assetName"
+    return
+}
 if ($BuildOnly) {
     Invoke-Native $cmake @('--build', "$Work/build", '--target', 'local-ai-transcribe', 'srt2txt', '--parallel', '2', '--verbose')
     foreach ($name in @('local-ai-transcribe', 'srt2txt')) {
