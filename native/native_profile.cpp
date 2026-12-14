@@ -45,12 +45,9 @@ struct NativeProfile::Impl {
     std::map<std::string, std::pair<std::size_t, double>> samples;
     std::thread worker;
     std::function<bool(const std::filesystem::path&)> output_allowed;
-    std::unique_ptr<TranscriptOutput> destination;
     Impl(std::filesystem::path output, std::ostream& stream, std::atomic<const char*>& current,
          const std::function<bool(const std::filesystem::path&)>& allowed)
-        : path(std::move(output)), errors(stream), stage(current), output_allowed(allowed),
-          destination(TranscriptOutput::open(path, true, false, [] { return true; },
-              [&](const std::string& message) { errors << "Warning: cannot remove incomplete profile: " << message << '\n'; })) {
+        : path(std::move(output)), errors(stream), stage(current), output_allowed(allowed) {
         worker = std::thread([this] {
             auto previous = cpu_seconds();
             std::unique_lock lock(mutex);
@@ -69,6 +66,11 @@ struct NativeProfile::Impl {
         changed.notify_one(); worker.join();
         try {
             if (!output_allowed(path)) return;
+            // Recheck identity after the batch before opening the destination;
+            // no empty profile is exposed during recording. Existing SVGs use
+            // the same exclusive temporary file/rename path as transcripts.
+            auto destination = TranscriptOutput::open(path, true, false, [] { return true; },
+                [&](const std::string& message) { errors << "Warning: cannot remove incomplete profile: " << message << '\n'; });
             auto& out = destination->stream();
             out.imbue(std::locale::classic());
             out << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1000\" height=\"" << 80 + 45 * samples.size() << "\">\n"
