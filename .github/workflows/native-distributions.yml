@@ -90,8 +90,19 @@ jobs:
             ${{ runner.temp }}/native-distribution/build/CMakeCache.txt
             ${{ runner.temp }}/native-distribution/build/Testing/Temporary/
             ${{ runner.temp }}/native-distribution/ffmpeg/ffmpeg-7.1.5/ffbuild/config.log
-            ${{ runner.temp }}/native-distribution/installed/
-            !${{ runner.temp }}/native-distribution/installed/extracted/**
-            !${{ runner.temp }}/native-distribution/installed/cold-hub/**
-            !${{ runner.temp }}/native-distribution/installed/runtime-cache/**
-            !${{ runner.temp }}/native-distribution/installed/media/**
+            ${{ runner.temp }}/native-distribution/installed/*.json
+            ${{ runner.temp }}/native-distribution/installed/*.stdout
+            ${{ runner.temp }}/native-distribution/installed/*.stderr
+            ${{ runner.temp }}/native-distribution/installed/*.sha256
+            ${{ runner.temp }}/native-distribution/installed/installed-summary.txt
+            ${{ runner.temp }}/native-distribution/installed/corpus/*/srt.stderr
+            ${{ runner.temp }}/native-distribution/installed/corpus/*/txt.stderr
+            ${{ runner.temp }}/native-distribution/installed/corpus/*/srt/*.srt
+            ${{ runner.temp }}/native-distribution/installed/corpus/*/txt/*.txt
+            ${{ runner.temp }}/native-distribution/installed/local/*.srt
+            ${{ runner.temp }}/native-distribution/installed/cold-output/*.srt
+            ${{ runner.temp }}/native-distribution/installed/warm-output/*.srt
+            ${{ runner.temp }}/native-distribution/installed/offline-output/*.srt
+            ${{ runner.temp }}/native-distribution/installed/long-output/*.srt
+            ${{ runner.temp }}/native-distribution/installed/outside-source/*.srt
+            ${{ runner.temp }}/native-distribution/installed/outside-source/*.txt
