@@ -1,6 +1,6 @@
-# v2.2.0 reference job
+# Local v2.2.0 reference environment
 
-This separate Python job captures the unchanged application at
+This separate local Python environment captures the unchanged application at
 `3e86d0db23a8f42580f4ea04369cd675ec6446da` (v2.2.0). It is development
 instrumentation, outside the native build and distribution. The capture refuses
 changes to the oracle's application sources. `oracle/environment.json` records
@@ -82,9 +82,15 @@ GPU, NPU and Windows inference remain unobserved by this reference job.
 
 ## Scoped inference diagnosis
 
-The native-distributions workflow has a `whisper_diagnostics` opt-in for a
-failed inference investigation. Native build, strict CTest and installed tests
-run first with Python absent from PATH. `tools/native/DiagnoseWhisper.ps1` then
+OpenVINO SDKs, model acquisition and model execution stay off GitHub Actions.
+After local native build/testing has finished, including a failed strict check,
+run the diagnostic separately:
+
+```powershell
+./tools/native/DiagnoseWhisper.ps1 -Work <outside-source-validation-work>
+```
+
+`tools/native/DiagnoseWhisper.ps1`
 hashes the frozen audio and all model files, records CPU identity, SDK/plugin
 versions, Core default properties, generation defaults, actual sampled loaded
 libraries and their hashes. Separate cold/warm/default, f32, bf16, one-thread and
@@ -93,18 +99,26 @@ Core defaults and requested ISA caps alone do not prove the precision/dispatch
 of GenAI's internal compiled models. These test-only switches do not alter the
 public transcription command or the strict frozen parity verdict.
 
-Only afterward, a separate Python 3.11 venv installs the matched reference
+Only afterward, a separate local Python 3.11 venv installs the matched reference
 wheels and runs `probe_whisper.py` on that same frozen audio with the unchanged
 v2 `_create_pipeline`. It records independent cold/warm/cold observations and
-refuses changed v2 sources, models or package versions. It writes under the
-runner's diagnostic directory, never into the oracle or binary archive.
+refuses changed v2 sources, models or package versions. It writes into a new
+local output directory, never into the oracle or binary archive:
 
-During the unmerged L6 investigation, the same-repository draft PR branch
-`port/native-transcribe-ci` also selects diagnostics on both OSes when native
-JUnit is present, including passing runs. This temporary route works before
-GitHub permits workflow dispatch from the default branch; remove it before
-accepting production packaging. Uploads explicitly allow public logs/JSON and
-failed subtitle outputs, excluding all private runtime/model caches.
+```sh
+python3.11 -m venv /path/to/reference-venv
+/path/to/reference-venv/bin/python -m pip install openvino==2026.5.1 openvino-genai==2026.5.1.0 openvino-tokenizers==2026.5.1.0 numpy==2.2.6
+/path/to/reference-venv/bin/python tools/reference/probe_whisper.py --model MODEL_DIR --output NEW_LOCAL_OUTPUT
+```
+
+On Windows use the venv's `Scripts/python.exe`. These diagnostics never replace
+the strict frozen CTest result. Local diagnosis reproduced the frozen
+`speech-48000` text with BF16 on an Intel Core Ultra 7 258V, while FP32 produced
+different text. An AMD EPYC 7763 returned that different text with default FP32
+and requested BF16; native and same-host v2 observations agreed in three default
+trials. Requested properties do not establish internal dispatch. Retain the
+identity, model/audio hashes and raw results when reproducing this observation;
+do not change production properties or frozen fixtures to mask it.
 
 `python tools/reference/capture_preprocess.py` captures six additional adapter
 cases without a model, using the same Python 3.11 reference environment. It
