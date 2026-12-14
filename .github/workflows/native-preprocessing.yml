@@ -40,7 +40,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build with the platform C and C++ toolchain
         run: cmake --build build/native-preprocessing --config Release --parallel 2 --verbose
-      - name: Run SSG, model resolver and file-adapter fixtures without an interpreter on PATH
+      - name: Run SSG, model resolver, downloader and file-adapter fixtures without an interpreter on PATH
         shell: pwsh
         run: |
           $ctest = (Get-Command ctest).Source
@@ -61,3 +61,4 @@ jobs:
             build/preprocessing-install/
             build/native-preprocessing/Testing/Temporary/
             build/native-preprocessing/preprocessing-versions.txt
+            build/native-preprocessing/hub-download-versions.txt
