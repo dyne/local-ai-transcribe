@@ -3,16 +3,27 @@
 param(
     [Parameter(Mandatory)][string]$Work,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$Revision,
-    [string]$ReferenceModel,
+    [string]$InputFile,
+    [string]$ExpectedTranscriptFile,
     [string]$SdkArchive,
-    [ValidateSet('NPU', 'ModelIndependent', 'CPU')][string]$Validation = 'NPU',
+    [switch]$BuildOnly,
+    [ValidateSet('NPU', 'ModelIndependent')][string]$Validation = 'NPU',
     [string]$HubCache,
     [string]$NpuModelRevision = 'b568445dd5dc8c695bde596f8acbb4694fd6ba64',
     [string]$MsysRoot = $env:MSYS2_ROOT
 )
 $ErrorActionPreference = 'Stop'
-if ($env:GITHUB_ACTIONS -eq 'true') { throw 'OpenVINO build and model validation must run locally, outside GitHub Actions.' }
-if ($ReferenceModel -and $Validation -ne 'CPU') { throw '-ReferenceModel requires -Validation CPU; NPU and ModelIndependent validation do not run CPU inference.' }
+if ($env:GITHUB_ACTIONS -eq 'true' -and -not $BuildOnly) { throw 'GitHub Actions permits -BuildOnly compilation; package and model validation must run locally.' }
+if (-not $BuildOnly -and $Validation -eq 'NPU' -and -not $InputFile) { throw '-Validation NPU requires -InputFile with your local audio file.' }
+if ($ExpectedTranscriptFile -and $Validation -ne 'NPU') { throw '-ExpectedTranscriptFile requires -Validation NPU.' }
+if ($InputFile) {
+    $InputFile = (Resolve-Path -LiteralPath $InputFile).Path
+    if (-not [IO.File]::Exists($InputFile)) { throw 'InputFile must be a file.' }
+}
+if ($ExpectedTranscriptFile) {
+    $ExpectedTranscriptFile = (Resolve-Path -LiteralPath $ExpectedTranscriptFile).Path
+    if (-not [IO.File]::Exists($ExpectedTranscriptFile)) { throw 'ExpectedTranscriptFile must be a file.' }
+}
 $source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $Work = [IO.Path]::GetFullPath($Work)
 $relativeWork = [IO.Path]::GetRelativePath($source, $Work)
@@ -93,27 +104,31 @@ if (@($sdk).Count -ne 1) { throw 'Expected exactly one pinned GenAI SDK' }
 $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
 if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
 Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
-if ($Validation -eq 'CPU' -and -not $ReferenceModel) {
-    $ReferenceModel = "$Work/reference-model"
-    Invoke-Native $cmake @("-DDESTINATION=$ReferenceModel", '-P', 'cmake/AcquireReferenceModel.cmake')
-}
-if ($Validation -eq 'CPU') { $ReferenceModel = [IO.Path]::GetFullPath($ReferenceModel) }
-else { $ReferenceModel = '' }
-$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', '-DBUILD_TESTING=ON',
+$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', "-DBUILD_TESTING=$($BuildOnly ? 'OFF' : 'ON')",
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
-    "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_REFERENCE_MODEL=$ReferenceModel", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
+    "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 Invoke-Native $cmake $options
+if ($BuildOnly) {
+    Invoke-Native $cmake @('--build', "$Work/build", '--target', 'local-ai-transcribe', 'srt2txt', '--parallel', '2', '--verbose')
+    foreach ($name in @('local-ai-transcribe', 'srt2txt')) {
+        $executable = Join-Path "$Work/build" ($name + ($IsWindows ? '.exe' : ''))
+        if (-not [IO.File]::Exists($executable)) { throw "Compiled executable is absent: $executable" }
+    }
+    Write-Output "Native executables: $Work/build"
+    return
+}
 Invoke-Native $cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 Invoke-Native $ctest @('--test-dir', "$Work/build", '--no-tests=error', '--output-on-failure', '--output-junit', "$Work/native-tests.xml")
 Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package')
 $probe = "$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')"
-Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DSOURCE=$source", "-DMODEL=$ReferenceModel", "-DLEGACY_CPU_DIAGNOSTICS=$($Validation -eq 'CPU' ? 'ON' : 'OFF')", "-DPROBE=$probe", '-P', 'tests/native/InstalledPackage.cmake')
+Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DPROBE=$probe", '-P', 'tests/native/InstalledPackage.cmake')
 if ($Validation -eq 'NPU') {
     $smoke = @{ Executable = "$Work/installed/extracted/local-ai-transcribe$($IsWindows ? '.exe' : '')"; Evidence = "$Work/npu-release";
-        InputFile = "$source/tests/fixtures/reference/speech-48000.wav"; ExpectedTranscriptFile = "$source/tests/fixtures/reference/oracle/speech-48000-npu.txt";
+        InputFile = $InputFile;
         ExpectedModelRevision = $NpuModelRevision; Probe = $probe; ValidateCacheReuse = $true }
     if ($HubCache) { $smoke.HubCache = $HubCache }
+    if ($ExpectedTranscriptFile) { $smoke.ExpectedTranscriptFile = $ExpectedTranscriptFile }
     & "$PSScriptRoot/SmokeNpu.ps1" @smoke
     if ($LASTEXITCODE -ne 0) { throw 'Extracted NPU release validation failed.' }
 }

@@ -65,11 +65,12 @@ out of scope. Do not restore these dependencies for file transcription.
 
 ## Validation and packaging
 
-Use CMake/CTest for native behavior. Configure an out-of-source build with the
-pinned SDK/FFmpeg prefixes. Leave `TRANSCRIBE_REFERENCE_MODEL` empty for the
-model-independent release suite; set it only for optional strict CPU diagnostics.
-Enable ccache when available. Run `cmake --build <build> --parallel 2 --verbose`
-and `ctest --test-dir <build> --no-tests=error --output-on-failure`.
+Use CMake for native builds, out of source with the pinned SDK/FFmpeg prefixes.
+Enable ccache when available. Run `cmake --build <build> --parallel 2 --verbose`.
+Optional independent contract checks use `BUILD_TESTING=ON` and
+`ctest --test-dir <build> --no-tests=error --output-on-failure`.
+Do not add or regenerate committed media, binary or frozen-transcript fixtures.
+Functional transcription is tested locally with user-supplied audio.
 
 Packaging changes require `native-package` and `tests/native/InstalledPackage.cmake`
 against the extracted archive outside the source tree, with Python absent from
@@ -78,28 +79,27 @@ GenAI/runtime/tokenizer libraries, device plugins, native codecs, TLS libraries,
 notices and source identities. Hardware drivers are system prerequisites.
 Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packages.
 
-GitHub Actions must not acquire OpenVINO SDKs or real models, run inference,
-or build application archives. Keep its Windows/Linux checks on the
-`TRANSCRIBE_PREPROCESS_ONLY=ON` variant; cache/Hub cases use synthetic fixtures.
-The first public release is Windows-only. Run `tools/native/BuildAndPackage.ps1`
-locally on Windows with its Work directory outside the source tree. Its default NPU release check uses the
-extracted executable, pinned cached NPU snapshot and exact confirmed UTF-8 TXT
-fixture for `speech-48000.wav`. Require offline and warm cache reuse, package-only
-application libraries and no Python. Keep strict CPU/installed comparisons as
-explicit `-Validation CPU` diagnostics; their mismatches remain diagnostic
-failures and do not gate release accuracy. `-Validation ModelIndependent` supports
-Linux source builds without an NPU. Keep Linux build support and hosted checks;
-defer Linux packaging and validation until a future Linux release.
-Use `tools/native/SmokeNpu.ps1` for the NPU evidence. Automatic tagging and
-publication stay held. Future Windows publication requires verification of the
-exact source SHA, Windows archive hash, extracted NPU and installed-check evidence.
-Keep GNUmakefile and README aligned. Native fixtures are
-committed reference bytes; use `-text` Git attributes for serialized SRT/TXT,
-and construct explicit newline fixtures with binary copies, not host text writes.
-Reference recapture belongs to the archived `old/python-prototype` branch in a
-separate Python 3.11 environment; it does not substitute for native or
-extracted-artifact tests. Preserve committed native fixture bytes and historical
-source identity manifests when updating the native branch.
+GitHub Actions may acquire the pinned OpenVINO SDK and FFmpeg/source build
+dependencies to compile the full Windows x64 CLI and companion. Use
+`tools/native/BuildAndPackage.ps1 -BuildOnly` with `BUILD_TESTING=OFF`.
+Do not download models, run inference, build application archives or upload
+build artifacts in hosted CI.
+
+The first public release is Windows-only. Run `BuildAndPackage.ps1` locally
+with its Work directory outside the source tree. Its default NPU smoke requires
+explicit `-InputFile`, the extracted executable and a cached NPU snapshot.
+`-ExpectedTranscriptFile` is optional for manual smoke runs; when supplied,
+enforce exact UTF-8 bytes. Record offline and warm cache reuse, package-only
+application libraries and no Python. `-Validation ModelIndependent` skips NPU
+inference. Use `tools/native/SmokeNpu.ps1` for standalone NPU evidence.
+
+Automatic tagging and publication stay held. Future Windows publication requires
+verification of the exact source SHA, Windows archive hash, extracted NPU and
+installed-check evidence, including verified expected text for release accuracy.
+Keep GNUmakefile and README aligned. Keep Linux source build support; defer Linux
+packaging and validation until a future Linux release. Historical reference
+recapture belongs to the archived `old/python-prototype` branch in a separate
+Python 3.11 environment. Preserve historical source identity manifests.
 
 Untracked models, tools, and runtime data are user-owned. Do not remove them as
 part of implementation cleanup.

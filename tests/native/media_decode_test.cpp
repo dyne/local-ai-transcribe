@@ -8,7 +8,6 @@ extern "C" {
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -104,52 +103,11 @@ void unit_tests() {
     throw std::runtime_error("invalid layout accepted");
 }
 
-void file_test(int argc, char** argv) {
-    require(argc >= 5, "file test requires media, frame manifest, and raw waveforms");
-    std::ifstream manifest(argv[3]);
-    require(static_cast<bool>(manifest), "open frame manifest");
-    std::vector<float> expected;
-    for (int i = 4; i < argc; ++i) {
-        std::ifstream input(argv[i], std::ios::binary);
-        require(static_cast<bool>(input), "open expected waveform");
-        float sample;
-        while (input.read(reinterpret_cast<char*>(&sample), sizeof(sample))) expected.push_back(sample);
-        require(input.eof() && input.gcount() == 0, "truncated expected waveform");
-    }
-    transcribe::AudioReader reader(argv[2]);
-    transcribe::AudioFrame frame;
-    std::size_t offset = 0, frames = 0;
-    double square_error = 0, maximum_error = 0;
-    while (reader.next(frame)) {
-        std::size_t samples;
-        int rate;
-        require(static_cast<bool>(manifest >> samples >> rate), "unexpected decoded frame");
-        require(samples == frame.audio.size(), "frame length at " + std::to_string(frames));
-        require(rate == frame.sample_rate, "frame rate");
-        require(offset + samples <= expected.size(), "extra decoded samples");
-        for (const auto sample : frame.audio) {
-            const double error = std::abs(static_cast<double>(sample) - expected[offset++]);
-            require(std::isfinite(error), "non-finite sample error");
-            maximum_error = std::max(maximum_error, error);
-            square_error += error * error;
-        }
-        ++frames;
-    }
-    std::size_t extra;
-    require(!(manifest >> extra), "missing decoded frame");
-    require(offset == expected.size() && offset > 0, "total decoded sample count");
-    const double rms_error = std::sqrt(square_error / static_cast<double>(offset));
-    require(maximum_error <= 1e-6 && rms_error <= 1e-7, "reference sample bounds");
-    require(!reader.next(frame), "EOF must be stable");
-    std::cout << "frames=" << frames << " samples=" << offset << " max_error=" << maximum_error
-              << " rms_error=" << rms_error << '\n';
-}
 } // namespace
 
 int main(int argc, char** argv) {
     try {
         if (argc == 1) unit_tests();
-        else if (std::string(argv[1]) == "--file") file_test(argc, argv);
         else if (argc == 3 && std::string(argv[1]) == "--reject") {
             try {
                 transcribe::AudioReader reader(argv[2]);

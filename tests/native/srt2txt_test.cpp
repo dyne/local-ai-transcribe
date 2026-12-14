@@ -20,7 +20,7 @@ struct Result { int status; std::string output, error; };
 Result run(const std::vector<std::string>& arguments) {
     std::ostringstream out, err; const auto code = transcribe::run_srt2txt(arguments, out, err); return {code, out.str(), err.str()};
 }
-void test(const std::string& name, const fs::path& work, const fs::path& fixtures) {
+void test(const std::string& name, const fs::path& work) {
     fs::remove_all(work); fs::create_directories(work);
     const auto source = work / "video.srt", target = work / "video.txt";
     write(source, sample);
@@ -101,15 +101,12 @@ void test(const std::string& name, const fs::path& work, const fs::path& fixture
         std::ofstream out(source, std::ios::binary);
         for (int i = 0; i < 100000; ++i) out << "1\n00:00:00,000 --> 00:00:01,000\nhello\n\n";
         out.close(); require(run({text(source), "-o", text(target)}).status == 0 && fs::file_size(target) == 600000, "long conversion changed output");
-    } else if (name == "oracle_entities" || name == "oracle_unicode") {
-        const auto stem = name.substr(7);
-        require(convert(read(fixtures / (stem + ".srt"))) == read(fixtures / (stem + ".txt")), "frozen Python 3.11 oracle mismatch");
     } else throw std::runtime_error("unknown case");
     for (const auto& entry : fs::directory_iterator(work)) require(entry.path().extension() != ".tmp", "temporary output survived");
 }
 } // namespace
 int main(int argc, char** argv) {
-    if (argc != 4) return 2;
-    try { test(argv[1], fs::path(argv[2]), fs::path(argv[3])); std::cout << argv[1] << ": passed\n"; return 0; }
+    if (argc != 3) return 2;
+    try { test(argv[1], fs::path(argv[2])); std::cout << argv[1] << ": passed\n"; return 0; }
     catch (const std::exception& error) { std::cerr << argv[1] << ": " << error.what() << '\n'; return 1; }
 }

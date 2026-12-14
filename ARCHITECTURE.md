@@ -80,22 +80,23 @@ using an install RPATH; Windows DLLs sit beside the executables. The optional
 device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
-Hosted PR checks build only the OpenVINO-independent preprocessing/contracts
-variant on both targets. Resolver and Hub cases use synthetic files and loopback
-servers; no OpenVINO SDK or real model enters GitHub Actions. Local
-`tools/native/BuildAndPackage.ps1` builds the full application, runs the
-model-independent CTest suite, packages and exercises each extracted archive outside the
-source tree. Test-only process probes record module paths, child observations
-and resident memory without entering the package. `SmokeNpu.ps1` records local
-device enumeration, actual offline NPU selection, snapshot revision when known,
-and exact confirmed transcription for the NPU release accuracy gate. Strict CPU
-parity remains an opt-in diagnostic. The first public release is Windows-only.
-Automatic tagging and publication remain held; future Windows publication requires
-the exact source SHA, Windows archive hash, extracted NPU and installed-check
-evidence. Linux build support and hosted checks remain available; Linux packaging
-and validation are deferred until a future Linux release.
+Hosted PR checks compile the full Windows CLI and companion using pinned SDK
+and native source dependencies. They do not download models, run inference or
+package the application. Linux source builds remain supported.
+Local `tools/native/BuildAndPackage.ps1 -BuildOnly` uses the same compile path.
+Without `-BuildOnly`, the script runs independent checks, packages and verifies
+the extracted archive outside the source tree. Test-only process probes record
+module paths and child observations without entering the package.
+`SmokeNpu.ps1` requires user-supplied audio and records offline NPU selection,
+cache reuse and the actual transcript. Expected text is optional for a manual
+smoke; when supplied, exact bytes are enforced.
 
-The Python application, PyInstaller spec and reference capture tools are archived
-on the `old/python-prototype` branch. Reference reproduction uses that branch in
-a separate Python 3.11 environment. Frozen fixtures remain here and carry SDK/model
-identities and exact CPU output bounds; native CTest reads them directly.
+The first public release is Windows-only. Automatic tagging and publication
+remain held; future publication requires the exact source SHA, Windows archive
+hash, extracted NPU and installed-check evidence, including verified expected
+text for release accuracy. Linux packaging and validation are deferred.
+
+The Python application, PyInstaller spec and reference capture tools are
+archived on the `old/python-prototype` branch. Historical reference reproduction
+uses that branch in a separate Python 3.11 environment. The native source tree
+contains no media or frozen transcript corpus.

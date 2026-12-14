@@ -244,119 +244,96 @@ translation is not exposed. Segment timestamps are always enabled for SRT output
 Use a multilingual model for non-English transcription; the NPU default uses large-v3-turbo.
 Run `--help` for all options.
 
-## Validate and package
+## Build and local validation
 
 Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
-Linux additionally needs OpenSSL development files and the native OpenCL ICD
-loader (`libssl-dev ocl-icd-libopencl1` on Ubuntu). The loader supplies GenAI's
-link dependency and is bundled through the runtime closure; it does not require
-GPU hardware or a vendor driver for CPU operation. Windows builds use MSVC
-x64 with its SDK and MSYS2 bash/make; no MinGW runtime is added to the application.
-PowerShell 7 runs the same orchestration on both targets:
+Windows builds use MSVC x64 with its SDK and MSYS2 bash/make; no MinGW runtime
+is added to the application. Linux source builds also need OpenSSL development
+files and the native OpenCL ICD loader (`libssl-dev ocl-icd-libopencl1` on Ubuntu).
+Use an x64 MSVC developer shell on Windows.
+
+To compile the full CLI and companion without tests or packaging:
 
 ```powershell
-./tools/native/BuildAndPackage.ps1 -Work (Join-Path ([IO.Path]::GetTempPath()) 'transcribe-validation') -Revision (git rev-parse HEAD) -HubCache C:/models/huggingface/hub
+./tools/native/BuildAndPackage.ps1 -Work (Join-Path ([IO.Path]::GetTempPath()) 'transcribe-build') -Revision (git rev-parse HEAD) -BuildOnly
 ```
 
-The script downloads SHA-256-pinned native GenAI/runtime/tokenizer archives,
-builds the pinned FFmpeg source with the platform C compiler, builds SSG/FFTW,
-curl and JSON, runs the full model-independent CTest suite, stages native
-dependencies and notices, and tests the extracted archive. The default `NPU`
-validation then runs the extracted transcriber against the cached NPU snapshot
-`b568445dd5dc8c695bde596f8acbb4694fd6ba64` and `speech-48000.wav`. It requires the
-exact UTF-8 TXT bytes `And so, my fellow Americans, ask not what your` followed by
-LF, from the confirmed fixture `tests/fixtures/reference/oracle/speech-48000-npu.txt`.
-It checks NPU selection and two offline cache invocations with separate outputs,
-and samples loaded application libraries and child processes. Its build PATH exposes
-native tools and excludes Python. This is a local command; it refuses GitHub
-Actions. `-Work` must be outside the source tree, including for extracted-archive
-tests. `-Revision` labels the exact source being validated; release archives
-require a clean checkout of that SHA. Testing an uncommitted change is allowed,
-but its dirty diff must be retained with the evidence. A CTest failure stops
-packaging. A failed check after extraction leaves the archive unvalidated. The
-NPU model must already be cached; the release
-check never downloads it. `-HubCache` selects the shared Hugging Face cache.
-Use `-Validation ModelIndependent` on a Linux host without NPU hardware to run
-the native suite and installed integrity/help/device-list/converter checks.
-Use `-Validation CPU` for optional strict legacy CPU corpus, download, cache and
-memory diagnostics; it acquires the frozen CPU export unless `-ReferenceModel`
-is supplied. `-ReferenceModel` requires `-Validation CPU`. CPU transcript matches
-are not the release accuracy gate. Existing
-SDK archives can be reused with `-SdkArchive <absolute-path>`. Windows users
-can select MSYS2 with `-MsysRoot <directory>`; run from an x64 MSVC developer shell.
+The script acquires SHA-256-pinned native GenAI/runtime/tokenizer archives and
+builds pinned FFmpeg, SSG/FFTW, curl and JSON sources. Its build PATH excludes
+Python. `-BuildOnly` produces `local-ai-transcribe` and `srt2txt`, then returns
+before tests, inference or packaging. Reuse an SDK archive with
+`-SdkArchive <absolute-path>`; select MSYS2 with `-MsysRoot <directory>`.
+`-Work` must be outside the source tree.
 
-For builds without PowerShell, use `cmake/AcquireNativeSDK.cmake` with
+For CMake builds, acquire the SDK with `cmake/AcquireNativeSDK.cmake`,
 `NATIVE_SDK_PLATFORM=linux_x64|windows_x64` and an absolute
-`NATIVE_SDK_DESTINATION`; run `cmake -DDESTINATION=<absolute-prefix>
--P cmake/BuildFFmpeg.cmake`; configure the application with
+`NATIVE_SDK_DESTINATION`. Run `cmake -DDESTINATION=<absolute-prefix>
+-P cmake/BuildFFmpeg.cmake`, then configure with
 `CMAKE_PREFIX_PATH=<sdk>/runtime/cmake;<ffmpeg>/install`,
 `TRANSCRIBE_NATIVE_SDK_ROOT=<sdk>` and
-`TRANSCRIBE_FFMPEG_ROOT=<ffmpeg>/install`. Then run `cmake --build <build>`,
-`ctest --test-dir <build> --no-tests=error`, and
-`cmake --build <build> --target native-package`. Set
-`TRANSCRIBE_REFERENCE_MODEL=<export>` to include real CPU inference tests.
-Use the ccache compiler launcher when available. `make build`, `make test` and
-`make package` wrap these native CMake targets; pass `CMAKE_OPTIONS` and
-`BUILD_DIR` for your SDK paths. `make install` produces the archive for extraction.
-`make validate VALIDATION_WORK=/tmp/transcribe-validation` runs the complete local
-script with NPU accuracy and extracted-package validation; supply `REVISION`,
-`VALIDATION=ModelIndependent` or `VALIDATION=CPU`, and `VALIDATION_OPTIONS` when needed. The
-lower-level CMake/Make commands only run tests enabled by their configuration.
-Leave `TRANSCRIBE_REFERENCE_MODEL` empty for the release suite; setting it opts
-into the strict legacy CPU tests.
+`TRANSCRIBE_FFMPEG_ROOT=<ffmpeg>/install`. Use `-DBUILD_TESTING=OFF` for a
+compile-only build. Build with `cmake --build <build> --parallel 2 --verbose`.
+Enable the ccache compiler launcher when available. `make build`, `make test`
+and `make package` wrap the native CMake targets; pass `CMAKE_OPTIONS` and
+`BUILD_DIR` for your SDK paths.
 
-FFmpeg 7.1.5 includes native PCM, MP3, AAC, FLAC, Opus, Vorbis, ALAC, AC3/EAC3,
-DTS, WMA and AMR decoding in the selected common containers. Its exact build
-options, source hash, and LGPL notice are packaged. No external proprietary
-codecs or network protocols are enabled. SSG, FFTW, curl, JSON and native runtime
-versions, archive hashes, source locations and notices are under
-`share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the adjacent archive
-`.sha256` file. No model or interpreter is included in either binary archive.
+The repository contains source only. Test transcription with your own local
+audio/video files. Existing independent contract checks remain optional through
+`BUILD_TESTING=ON` and `ctest --test-dir <build> --no-tests=error
+--output-on-failure`; the former media and frozen-transcript corpus checks have
+been retired.
 
-GitHub Actions runs `.github/workflows/native-preprocessing.yml` on Linux and
-Windows with `TRANSCRIBE_PREPROCESS_ONLY=ON`: preprocessing, synthetic cache/Hub
-fixtures, device policy, transcript, CLI and converter contracts. It never
-acquires the OpenVINO SDK, downloads real models, runs inference or builds
-application archives. Automatic tagging and publication remain held. Before
-future Windows publication, the release workflow must verify the exact source
-SHA, Windows archive hash, extracted NPU and installed-check evidence.
-
-Run `BuildAndPackage.ps1` locally on Windows for the first public release. Its
-accuracy gate is the installed NPU check above, alongside the model-independent
-installed checks. Linux build support and hosted CI remain available; Linux
-packaging and validation are deferred until a future Linux release. Any future
-Linux NPU claim requires an actual NPU transcript check. Optional strict CPU diagnostics retain the frozen v2
-corpus and report their failures independently. Process/module
-observations sample every 10 ms and are not a kernel trace of transient processes.
-Record the archive hashes, source SHA, model revisions, devices and hardware gaps.
-
-For a repeatable local NPU smoke, use an extracted executable and a cached NPU
-export (the appropriate Intel driver must already be installed):
+Local packaging and manual NPU validation use your audio:
 
 ```powershell
-./tools/native/SmokeNpu.ps1 -Executable C:/apps/transcribe/local-ai-transcribe.exe -Evidence "$PWD/npu-evidence" -HubCache C:/models/huggingface/hub
+./tools/native/BuildAndPackage.ps1 -Work C:/temp/transcribe-validation -Revision (git rev-parse HEAD) -InputFile C:/audio/speech.wav -HubCache C:/models/huggingface/hub
 ```
 
-On Linux pass the Linux executable path. `-Model <export-or-repo>` and
-`-InputFile <speech-file>` are optional; defaults use the NPU model and committed
-speech fixture. A build-tree executable can use `-RuntimeDirectories <native-DLL-directories>`
-on Windows. The command runs `--device list`, then `--device NPU --offline`, on a
-Python-free PATH. Each new evidence subdirectory retains raw stdout/stderr,
-exit status, actual selected device/model, executable/input/output hashes and
-text. Shared-cache snapshot paths supply the observed immutable revision;
-unidentified local exports retain an unknown revision. Add `-ExpectedTranscriptFile`
-and `-ExpectedModelRevision` to enforce exact bytes and a pinned snapshot;
-`-ValidateCacheReuse` repeats offline cache reuse in a fresh output directory.
-`-Probe <installed-process-probe>` enforces sampled package-only application
-libraries and absence of child processes. `BuildAndPackage.ps1` supplies these
-options for the NPU release gate. The system NPU driver compiler loader under
-Windows DriverStore is permitted and recorded separately; hardware drivers
-remain system prerequisites. The writable evidence
-root also holds a reusable compilation cache. A smoke proves NPU execution on
-that executable and host; installed integrity checks remain a separate gate.
+This runs the independent checks, creates the archive, verifies extracted
+integrity/help/device enumeration, and runs the extracted CLI on NPU with
+`--offline` twice to check cache reuse. The default NPU snapshot revision is
+`b568445dd5dc8c695bde596f8acbb4694fd6ba64`; the model must already be cached.
+`-ExpectedTranscriptFile C:/audio/verified.txt` optionally enforces exact UTF-8
+output bytes. Without expected text, a successful smoke records execution and
+output for your review; it does not establish transcript accuracy.
+`-Validation ModelIndependent` skips NPU inference. Local packaging refuses
+GitHub Actions. A release archive requires a clean checkout of its declared
+`-Revision`; retain the diff when validating an uncommitted change.
 
-`--profile --profile-output path.svg` uses the optional native in-process sampler;
-no profiler process or Python package is required.
+For a standalone NPU smoke with an extracted executable:
+
+```powershell
+./tools/native/SmokeNpu.ps1 -Executable C:/apps/transcribe/local-ai-transcribe.exe -InputFile C:/audio/speech.wav -Evidence C:/temp/npu-evidence -HubCache C:/models/huggingface/hub -ValidateCacheReuse
+```
+
+The Intel NPU driver and a complete cached/local export are prerequisites.
+`-Model <export-or-repo>` overrides the NPU default.
+`-ExpectedTranscriptFile` and `-ExpectedModelRevision` enforce exact text and a
+snapshot revision when supplied. The command explicitly selects NPU and offline
+mode on a Python-free PATH. Each run retains raw diagnostics, selected
+device/model, hashes and output. A build-tree executable can use
+`-RuntimeDirectories <native-DLL-directories>` on Windows.
+`-Probe <installed-process-probe>` checks sampled package library paths and
+child processes. The system NPU driver compiler loader is recorded separately.
+Sampling is not a kernel trace.
+
+FFmpeg 7.1.5 provides native audio decoding in common containers. Build options,
+source hashes, licenses and source identities are packaged under
+`share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the archive's adjacent
+`.sha256` file. Neither archive includes models or an interpreter. Archive names
+remain `local-ai-transcribe-windows-x64.zip` and
+`local-ai-transcribe-linux-x64.tar.gz`.
+
+GitHub Actions compiles the full Windows x64 CLI and companion with pinned
+native dependencies. It does not download models, run inference, package the
+application or upload build artifacts. Linux source build support remains.
+The first public release is Windows-only; Linux packaging and validation are
+deferred. Automatic tagging and publication remain held. Future Windows
+publication requires the exact source SHA, matching archive hash, extracted NPU
+and installed-check evidence, with verified expected text for release accuracy.
+
+`--profile --profile-output path.svg` uses the optional native in-process
+sampler; no profiler process or Python package is required.
 
 ## Migration from Python
 
@@ -384,20 +361,11 @@ commands retain recursive discovery, overwrite prompts, SRT/TXT formats, device
 selection, model selection and output-directory options. `--profile` uses the
 native in-process sampler.
 
-The Python application, PyInstaller files, Python tests and fixture capture tools
-are preserved on the
+The Python application, PyInstaller files, Python tests and reference capture
+tools are preserved on the
 [`old/python-prototype`](https://github.com/dyne/local-ai-transcribe/tree/old/python-prototype)
-branch. For Python 3.11 reference reproduction, follow that branch's
-[reference instructions](https://github.com/dyne/local-ai-transcribe/blob/old/python-prototype/tools/reference/README.md)
-in a separate checkout. Frozen fixtures remain in the native tree and record the
-exact SDK, model revision and reference bounds; native tests consume their committed bytes directly. CPU
-precision can affect exact text: local FP32/BF16 diagnosis changed the frozen
-48 kHz case, and requesting BF16 did not reproduce it on a tested FP32-only CPU.
-The strict frozen comparator and production device properties remain unchanged.
-Run `tools/native/DiagnoseWhisper.ps1 -Work <local-validation-work>` after the
-local native build/tests for separate experiments, including after a strict
-failure. The archived reference instructions describe separate local Python 3.11
-observations; none of these diagnostics run in GitHub Actions.
+branch. Historical reference reproduction belongs in a separate checkout of
+that branch and its Python 3.11 environment.
 
 ## License
 
