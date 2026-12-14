@@ -67,8 +67,49 @@ then `~/.cache/huggingface/hub`. Empty overrides are ignored. `--offline`,
 Hub truth values are `1`, `ON`, `YES`, `TRUE` without case sensitivity; the first
 nonempty offline environment variable wins. Online cache hits also make no
 transfer requests. The injected download boundary receives `HF_TOKEN` before
-`HUGGINGFACE_HUB_TOKEN` and runs only on an online cache miss. The native HTTPS
-implementation and application CLI integration are separate pending work.
+`HUGGINGFACE_HUB_TOKEN` and runs only on an online cache miss. Application CLI
+integration remains separate work.
+
+`download_hub_export` uses pinned libcurl 8.24.0 and nlohmann JSON 3.12.0.
+`cmake/HubDownload.cmake` verifies both source archive hashes, builds static
+libcurl with Schannel on Windows or OpenSSL on Linux, and retains dependency
+notices and `hub-download-versions.txt`. Linux builds need OpenSSL development
+headers/libraries; Windows uses native BCrypt for file digests. The upstream
+[curl CMake guide](https://curl.se/docs/install.html) and
+[Hub API](https://huggingface.co/docs/hub/api) describe the source interfaces.
+
+The downloader resolves `main` once to an immutable commit and requests every
+file listed in that revision, including auxiliary files with UTF-8 names and
+interior spaces. Repo IDs retain their stricter syntax. It checks lengths,
+available LFS SHA256 and Git blob SHA1 digests, and rejects unsafe components,
+Windows forbidden/reserved names and ASCII case collisions. It also checks the
+actual staged namespace for aliases before writing, so Unicode case aliases on
+a Windows volume cannot overwrite an already verified file. Files stream into
+private staging directories.
+Transient HTTP/partial-transfer failures have bounded retries. Redirects use
+fresh handles and attach the bearer only at the exact Hub origin; URL userinfo,
+non-HTTPS production requests and token control characters are rejected.
+The explicit test transport allows HTTP only on loopback addresses.
+
+An OS file lock coordinates native processes per repository. Only fully verified
+snapshots are renamed into place, followed by atomic replacement of `refs/main`.
+Existing valid snapshots survive failures. Existing partial snapshots are
+preserved under a backup name when replaced. POSIX snapshots use relative links
+to content-addressed blobs; Windows publishes ordinary files. Crash leftovers
+remain unreferenced staging data, rather than published partial exports.
+The development probe exercises this resolver without Python or OpenVINO:
+
+```sh
+build/native-preprocessing/native-model-fetch --repo OpenVINO/whisper-tiny-fp16-ov --cache /absolute/owned/hub --trace
+```
+
+`--trace` prints only response origins, status and byte counts, never bearer
+tokens or signed URL queries. `--offline` reuses that cache. The existing native
+workflow runs controlled C++ HTTP fixtures for authentication, redirects,
+retry, integrity failures, concurrent processes and publication without an
+interpreter. Filter them with `ctest --test-dir build/native-preprocessing -R '^hub_'`.
+Linux additionally builds the uninstalled `deny-network-run` development helper,
+which applies a child-only kernel filter for network-denied smoke checks.
 
 These tests build in the preprocessing-only configuration without OpenVINO,
 FFmpeg, a model or an interpreter. The existing Linux/Windows workflow includes

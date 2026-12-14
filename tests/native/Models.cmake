@@ -19,3 +19,24 @@ foreach(case IN LISTS model_cases)
         "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/model-tests/${case}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
 endforeach()
+
+find_package(Threads REQUIRED)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(deny-network-run tests/native/deny_network.c)
+endif()
+add_executable(hub-download-test tests/native/hub_download_test.cpp)
+target_link_libraries(hub-download-test PRIVATE transcribe-models nlohmann_json::nlohmann_json Threads::Threads)
+set_target_properties(hub-download-test PROPERTIES CXX_EXTENSIONS OFF)
+if(WIN32)
+    target_link_libraries(hub-download-test PRIVATE ws2_32)
+endif()
+foreach(case cold retry_partial retry_status partial_failure bad_digest bad_length
+    unsafe_path windows_path reserved_path duplicate mutable_revision missing_required
+    no_digests concurrent ref_replacement partial_snapshot corrupt_blob unicode_cache aux_spaces aux_utf8 aux_combined
+    case_collision unicode_case_collision invalid_auxiliary strict_repo_ids unauthorized https_required token_injection)
+    add_test(NAME hub_${case} COMMAND "${CMAKE_COMMAND}"
+        "-DTEST=$<TARGET_FILE:hub-download-test>" "-DCASE=${case}"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/hub-tests/${case}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
+    set_tests_properties(hub_${case} PROPERTIES TIMEOUT 60)
+endforeach()
