@@ -1,6 +1,13 @@
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/caffè_日本語")
-file(WRITE "${WORK}/caffè_日本語/caption.SRT" "1\r\n00:00:00,000 --> 00:00:01,000\r\n<i>caffè 日本語</i> &amp; tea\r\n")
+# COPY_FILE preserves the frozen UTF-8/CRLF bytes. Avoid explicit CRLF in
+# file(WRITE), whose Windows text stream can translate LF to a second CRLF.
+set(fixtures "${CMAKE_CURRENT_LIST_DIR}/../fixtures/srt2txt")
+file(COPY_FILE "${fixtures}/crlf.srt" "${WORK}/caffè_日本語/caption.SRT")
+file(READ "${WORK}/caffè_日本語/caption.SRT" source_hex HEX)
+if(NOT source_hex STREQUAL "310d0a30303a30303a30302c303030202d2d3e2030303a30303a30312c3030300d0a3c693e63616666c3a820e697a5e69cace8aa9e3c2f693e2026616d703b207465610d0a")
+    message(FATAL_ERROR "UTF-8 CRLF input bytes changed: ${source_hex}")
+endif()
 execute_process(COMMAND "${CONVERTER}" --help RESULT_VARIABLE status OUTPUT_VARIABLE help ERROR_VARIABLE error)
 if(NOT status EQUAL 0 OR NOT help MATCHES "UTF-8 SRT file" OR NOT error STREQUAL "")
     message(FATAL_ERROR "help failed: ${status}: ${error}")
@@ -10,8 +17,10 @@ execute_process(COMMAND "${CONVERTER}" "${WORK}/caffè_日本語/caption.SRT"
 if(NOT status EQUAL 0 OR NOT output STREQUAL "caffè 日本語 & tea\n" OR NOT error STREQUAL "")
     message(FATAL_ERROR "UTF-8 stdout failed: ${status}: ${output}: ${error}")
 endif()
-file(WRITE "${WORK}/expected.txt" "caffè 日本語 & tea\n")
-file(READ "${WORK}/expected.txt" expected_hex HEX)
+file(READ "${fixtures}/crlf.txt" expected_hex HEX)
+if(NOT expected_hex STREQUAL "63616666c3a820e697a5e69cace8aa9e2026207465610a")
+    message(FATAL_ERROR "UTF-8 LF expected output bytes changed: ${expected_hex}")
+endif()
 # argparse accepts unambiguous long-option prefixes and one '=' after either
 # option form. Use absolute Unicode paths to detect a retained '=' in the path.
 set(index 0)

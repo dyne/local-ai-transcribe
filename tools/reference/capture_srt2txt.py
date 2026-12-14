@@ -63,4 +63,7 @@ for name, captions in cases.items():
     source = "\n\n".join(f"{i}\n00:00:00,000 --> 00:00:01,000\n{text}" for i, text in enumerate(captions, 1))
     (fixtures / f"{name}.srt").write_bytes(source.encode("utf-8"))
     (fixtures / f"{name}.txt").write_bytes(srt_to_text(source).encode("utf-8"))
+crlf = "1\r\n00:00:00,000 --> 00:00:01,000\r\n<i>caffè 日本語</i> &amp; tea\r\n"
+(fixtures / "crlf.srt").write_bytes(crlf.encode("utf-8"))
+(fixtures / "crlf.txt").write_bytes(srt_to_text(crlf).encode("utf-8"))
 print(f"Captured {len(rows)} HTML entities, {len(ranges)} decimal ranges and {len(invalid)} numeric exceptions")
