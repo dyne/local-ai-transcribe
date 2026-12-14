@@ -217,16 +217,18 @@ bool paths_alias(const fs::path& left, const fs::path& right) {
     std::error_code error;
     return fs::equivalent(left, right, error) && !error;
 }
-std::vector<fs::path> discover(const std::vector<fs::path>& roots) {
+std::vector<fs::path> discover(const std::vector<fs::path>& roots,
+                             const std::function<void()>& check, const BatchObserver& observer) {
     const std::set<std::string> extensions{".3g2", ".3gp", ".aac", ".ac3", ".aif", ".aiff", ".amr", ".ape", ".asf", ".au", ".avi", ".caf", ".flac", ".flv", ".m2ts", ".m4a", ".m4b", ".m4v", ".mka", ".mkv", ".mov", ".mp2", ".mp3", ".mp4", ".mpeg", ".mpg", ".mts", ".mxf", ".oga", ".ogg", ".ogv", ".opus", ".ts", ".vob", ".wav", ".wave", ".weba", ".webm", ".wma", ".wmv"};
     for (const auto& root : roots) if (!fs::is_directory(root)) throw std::invalid_argument("Recursive input is not a directory: " + path_text(root));
     std::vector<fs::path> files;
     std::set<fs::path> visited;
     const auto visit = [&](auto&& self, const fs::path& directory) -> void {
-        check_interrupted();
+        check();
         if (!visited.insert(fs::weakly_canonical(directory)).second) return;
         std::vector<fs::path> directories, media;
         for (const auto& entry : fs::directory_iterator(directory)) {
+            check();
             if (entry.is_symlink()) continue;
             if (entry.is_directory()) directories.push_back(entry.path());
             else if (extensions.contains(lower(path_text(entry.path().extension()))) && entry.is_regular_file()) media.push_back(entry.path());
@@ -234,6 +236,7 @@ std::vector<fs::path> discover(const std::vector<fs::path>& roots) {
         const auto order = [](const auto& a, const auto& b) { return path_casefold(path_text(a.filename())) < path_casefold(path_text(b.filename())); };
         std::stable_sort(media.begin(), media.end(), order); std::stable_sort(directories.begin(), directories.end(), order);
         files.insert(files.end(), media.begin(), media.end());
+        if (observer.files_found) observer.files_found(files.size());
         for (const auto& child : directories) self(self, child);
     };
     for (const auto& root : roots) visit(visit, root);
@@ -302,29 +305,61 @@ int run_cli(const std::vector<std::string>& arguments, const fs::path& base_dir,
             const CliRuntimeFactory& factory, std::istream& input, std::ostream& output,
             std::ostream& errors, bool terminal, bool sampling_available) {
     SignalScope signals;
+    CliOptions options; options.runtime.base_dir = base_dir;
     try {
-        CliOptions options; options.runtime.base_dir = base_dir;
+        if (parse(arguments, options)) { help(output); return 0; }
+    } catch (const std::invalid_argument& error) {
+        errors << usage << "local-ai-transcribe: error: " << error.what() << '\n';
+        return 2;
+    } catch (const std::exception& error) { return fail(errors, error.what(), {}, 2); }
+    return run_batch(std::move(options), factory, input, errors, terminal, sampling_available);
+}
+
+int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream& input,
+              std::ostream& errors, bool terminal, bool sampling_available,
+              const BatchObserver& observer, std::stop_token stop, bool keep_existing) {
+    const auto check = [&] {
+        check_interrupted();
+        if (stop.stop_requested()) throw Interrupted();
+    };
+    const auto report = [&](const std::string& reason, const std::vector<std::string>& details, int code) {
+        if (observer.error) observer.error(details.empty() ? reason : reason + "\n" + details.front());
+        return fail(errors, reason, details, code);
+    };
+    const auto finished = [&](BatchFileResult result, const fs::path& path) {
+        if (observer.file_finished) observer.file_finished(result, path);
+    };
+    try {
         std::vector<fs::path> protected_inputs;
         try {
-            if (parse(arguments, options)) { help(output); return 0; }
+            check();
             protected_inputs = options.inputs;
             if (options.recursive && !options.inputs.empty()) {
-                options.inputs = discover(options.inputs);
+                options.inputs = discover(options.inputs, check, observer);
                 if (options.inputs.empty()) throw std::invalid_argument("no eligible audio or video files found in the input directories");
                 protected_inputs = options.inputs;
-                if (!listing(options)) {
-                    std::vector<fs::path> pending;
-                    for (const auto& path : options.inputs) {
-                        const auto target = output_path(path, options);
-                        if (fs::is_regular_file(target) && fs::file_size(target) > 0) errors << "Skipped: " << path_text(path) << " (existing output: " << path_text(target) << ")\n";
-                        else pending.push_back(path);
-                    }
-                    options.inputs = std::move(pending);
-                    if (options.inputs.empty()) return 0;
+            } else if (observer.files_found) observer.files_found(options.inputs.size());
+            if ((options.recursive || keep_existing) && !listing(options)) {
+                std::vector<fs::path> pending;
+                for (const auto& path : options.inputs) {
+                    check();
+                    const auto target = output_path(path, options);
+                    if (fs::is_regular_file(target) && fs::file_size(target) > 0 &&
+                        (!keep_existing || !paths_alias(path, target))) {
+                        errors << "Skipped: " << path_text(path) << " (existing output: " << path_text(target) << ")\n";
+                        finished(BatchFileResult::skipped, target);
+                    } else pending.push_back(path);
                 }
+                options.inputs = std::move(pending);
+                if (options.inputs.empty()) return 0;
             }
-        } catch (const std::invalid_argument& error) { errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2; }
-        catch (const fs::filesystem_error& error) { errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2; }
+        } catch (const std::invalid_argument& error) {
+            if (observer.error) observer.error(error.what());
+            errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2;
+        } catch (const fs::filesystem_error& error) {
+            if (observer.error) observer.error(error.what());
+            errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2;
+        }
         const auto safe_profile_output = [&](const fs::path& profile_path) {
             for (const auto& path : protected_inputs) {
                 if (paths_alias(profile_path, path) || paths_alias(profile_path, output_path(path, options))) {
@@ -335,7 +370,7 @@ int run_cli(const std::vector<std::string>& arguments, const fs::path& base_dir,
             return true;
         };
         NativeProfile profile(options.profile, sampling_available, options.profile_output.value_or(fs::path{}), errors, safe_profile_output);
-        const StageObserver stage = [&](const char* name) { profile.stage(name); };
+        const StageObserver stage = [&](const char* name) { profile.stage(name); if (observer.stage) observer.stage(name); };
         const auto start = std::chrono::steady_clock::now();
         const auto logger = [&](const std::string& message) {
             if (options.verbose) {
@@ -346,42 +381,55 @@ int run_cli(const std::vector<std::string>& arguments, const fs::path& base_dir,
         CliRuntime runtime;
         try {
             Preparation preparing(errors, terminal);
-            runtime = factory(options, logger, [&](const auto& device) { preparing.start(device); });
-            check_interrupted(); preparing.finish(true);
+            if (observer.stage) observer.stage("model");
+            runtime = factory(options, logger, [&](const auto& device) {
+                preparing.start(device);
+                if (observer.device) observer.device(device);
+                if (observer.stage) observer.stage("compile");
+            });
+            check(); preparing.finish(true);
         } catch (const DeviceListRequested& listed) {
-            if (listed.devices.empty()) return fail(errors, "No OpenVINO devices detected.");
+            if (listed.devices.empty()) return report("No OpenVINO devices detected.", {}, 1);
             for (const auto& device : listed.devices) errors << device << '\n';
             return 0;
         } catch (const ModelSetupError& error) {
             const std::string reason = error.what();
-            return fail(errors, reason, {}, reason.starts_with("Model directory not found:") ? 2 : reason.starts_with("Failed to create WhisperPipeline on ") ? 4 : 3);
-        } catch (const std::invalid_argument& error) { return fail(errors, error.what(), {}, 2); }
+            return report(reason, {}, reason.starts_with("Model directory not found:") ? 2 : reason.starts_with("Failed to create WhisperPipeline on ") ? 4 : 3);
+        } catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
+        if (observer.device) observer.device(runtime.device);
         errors << "Using device: " << runtime.device << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
         if (options.output_dir) {
             try { fs::create_directories(*options.output_dir); }
-            catch (const fs::filesystem_error& error) { return fail(errors, "Cannot create output directory.", {error.what()}, 2); }
+            catch (const fs::filesystem_error& error) { return report("Cannot create output directory.", {error.what()}, 2); }
         }
         int status = 0;
         for (std::size_t index = 0; index < options.inputs.size(); ++index) {
-            check_interrupted(); const auto& path = options.inputs[index];
+            check(); const auto& path = options.inputs[index];
+            if (observer.file_started) observer.file_started(path);
+            const auto file_failed = [&](const std::string& reason, const std::vector<std::string>& details, int code) {
+                report(reason, details, code);
+                finished(BatchFileResult::failed, path);
+                if (!status) status = code;
+            };
             std::error_code file_error;
-            if (!fs::is_regular_file(path, file_error)) { fail(errors, "Input file not found or not a regular file: " + path_text(path), {}, 2); if (!status) status = 2; continue; }
+            if (!fs::is_regular_file(path, file_error)) { file_failed("Input file not found or not a regular file: " + path_text(path), {}, 2); continue; }
             const auto target = output_path(path, options);
             try {
-                if (fs::weakly_canonical(target) == fs::weakly_canonical(path)) { fail(errors, "Output would replace input: " + path_text(path), {}, 2); if (!status) status = 2; continue; }
-            } catch (const fs::filesystem_error& error) { fail(errors, "Cannot write output: " + path_text(target), {error.what()}, 2); if (!status) status = 2; continue; }
+                if (fs::weakly_canonical(target) == fs::weakly_canonical(path) || (keep_existing && paths_alias(target, path))) { file_failed("Output would replace input: " + path_text(path), {}, 2); continue; }
+            } catch (const fs::filesystem_error& error) { file_failed("Cannot write output: " + path_text(target), {error.what()}, 2); continue; }
             std::unique_ptr<FilePreprocessor> preprocessor;
             try { preprocessor = std::make_unique<FilePreprocessor>(options.preprocessing); }
-            catch (const std::exception& error) { return fail(errors, "Audio preprocessing failed.", {error.what()}, 6); }
+            catch (const std::exception& error) { file_failed("Audio preprocessing failed.", {error.what()}, 6); return 6; }
             try {
-                auto destination = TranscriptOutput::open(target, options.yes, options.recursive, [&] { return confirm(target, input, errors); },
-                    [&](const std::string& message) { fail(errors, "Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
-                if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; continue; }
+                auto destination = TranscriptOutput::open(target, options.yes, options.recursive || keep_existing, [&] { return confirm(target, input, errors); },
+                    [&](const std::string& message) { report("Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
+                if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; finished(BatchFileResult::skipped, target); continue; }
                 TranscriptWriter writer(destination->stream(), options.format);
                 errors << "Transcribing: " << path_text(path) << '\n' << std::flush;
                 bool rendered = false;
                 const auto progress = [&](double seconds, std::optional<double> total) {
-                    check_interrupted();
+                    check();
+                    if (observer.progress) observer.progress(seconds, total);
                     if (!terminal) return;
                     std::ostringstream line; line.imbue(std::locale::classic());
                     line << '\r' << index + 1 << '/' << options.inputs.size() << ' ' << path_text(path.filename()) << ' ' << std::fixed << std::setprecision(2) << seconds;
@@ -389,18 +437,24 @@ int run_cli(const std::vector<std::string>& arguments, const fs::path& base_dir,
                     line << "s"; errors << line.str() << std::flush; rendered = true;
                 };
                 FileResponse response;
-                try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) { check_interrupted(); stage("output"); writer.write(cue); }, progress, stage); }
+                try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) {
+                    check(); stage("output");
+                    const auto previous = writer.count();
+                    writer.write(cue);
+                    if (observer.cue_written && writer.count() != previous) observer.cue_written();
+                }, progress, stage); }
                 catch (...) { if (rendered) errors << '\n'; throw; }
                 if (rendered) errors << '\n';
-                check_interrupted();
-                if (response.exit_code) { fail(errors, path_text(path) + ": " + response.reason, response.details, response.exit_code); if (!status) status = response.exit_code; continue; }
+                check();
+                if (response.exit_code) { file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code); continue; }
                 stage("output"); destination->commit();
                 errors << (options.format == TranscriptFormat::srt ? "Saved subtitles: " : "Saved text: ") << path_text(target) << " (" << writer.count() << (options.format == TranscriptFormat::srt ? " cues)\n" : " segments)\n");
+                finished(BatchFileResult::saved, target);
             } catch (const Interrupted&) { throw; }
-            catch (const std::exception& error) { fail(errors, "Cannot write output: " + path_text(target), {error.what()}, 2); if (!status) status = 2; }
+            catch (const std::exception& error) { file_failed("Cannot write output: " + path_text(target), {error.what()}, 2); }
         }
         logger("Done"); return status;
     } catch (const Interrupted&) { return received_signal == SIGTERM ? 143 : 130; }
-    catch (const std::exception& error) { return fail(errors, error.what(), {}, 2); }
+    catch (const std::exception& error) { return report(error.what(), {}, 2); }
 }
 } // namespace transcribe

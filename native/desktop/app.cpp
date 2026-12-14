@@ -1,0 +1,212 @@
+#include "app.hpp"
+#include "workspace.hpp"
+#include "cli.hpp"
+
+#include <SDL3/SDL.h>
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL_main.h>
+#include <backends/imgui_impl_sdl3.h>
+#include <backends/imgui_impl_sdlrenderer3.h>
+
+#include <algorithm>
+#include <fstream>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+namespace transcribe::desktop {
+namespace {
+namespace fs = std::filesystem;
+
+struct DialogResult {
+    std::string path, error;
+    bool folder = false;
+};
+
+class NativePicker {
+public:
+    bool pending() const { return pending_; }
+
+    void show(SDL_Window* window, bool folder, const fs::path& selection, bool selection_is_folder) {
+        location_ = selection.empty() ? "" : path_text(selection_is_folder ? selection : selection.parent_path());
+        folder_ = folder;
+        pending_ = true;
+        const auto* location = location_.empty() ? nullptr : location_.c_str();
+        if (folder) SDL_ShowOpenFolderDialog(&receive, this, window, location, false);
+        else SDL_ShowOpenFileDialog(&receive, this, window, nullptr, 0, location, false);
+    }
+
+    std::optional<DialogResult> poll() {
+        std::lock_guard lock(mutex_);
+        if (!received_) return std::nullopt;
+        received_ = false;
+        pending_ = false;
+        if (callback_failed_) {
+            callback_failed_ = false;
+            return DialogResult{{}, "The file picker could not return a path.", folder_};
+        }
+        return DialogResult{std::move(path_), std::move(error_), folder_};
+    }
+
+private:
+    static void SDLCALL receive(void* userdata, const char* const* paths, int) noexcept {
+        auto& self = *static_cast<NativePicker*>(userdata);
+        std::lock_guard lock(self.mutex_);
+        try {
+            self.path_ = paths && paths[0] ? paths[0] : "";
+            self.error_ = paths ? "" : SDL_GetError();
+            if (!paths && self.error_.empty()) self.error_ = "The file picker could not open.";
+        } catch (...) {
+            self.callback_failed_ = true;
+        }
+        self.received_ = true;
+    }
+
+    std::mutex mutex_;
+    bool pending_ = false, folder_ = false, received_ = false, callback_failed_ = false;
+    std::string location_, path_, error_;
+};
+
+fs::path preferences_path() {
+    const std::unique_ptr<char, decltype(&SDL_free)> path(SDL_GetPrefPath("local-ai", "transcribe"), SDL_free);
+    return path ? path_from_utf8(path.get()) / "format" : fs::path{};
+}
+
+int run(SDL_Window* window, SDL_Renderer* renderer) {
+    const auto* path = SDL_GetBasePath();
+    if (!path) throw std::runtime_error(SDL_GetError());
+    const auto base_dir = path_from_utf8(path);
+    const auto preferences = preferences_path();
+    int format = 0;
+    if (!preferences.empty()) {
+        std::ifstream saved(preferences);
+        std::string value;
+        if (saved >> value && value == "txt") format = 1;
+    }
+
+    Workspace workspace(base_dir);
+    Job job;
+    NativePicker picker;
+    fs::path selection;
+    std::string dialog_error;
+    bool folder = false, closing = false, stopping = false;
+    const bool vsync = SDL_SetRenderVSync(renderer, 1);
+    float last_scale = 0;
+    while (true) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                closing = true;
+                stopping = true;
+                job.stop();
+            }
+        }
+        if (auto result = picker.poll()) {
+            dialog_error = std::move(result->error);
+            if (!result->path.empty()) {
+                selection = path_from_utf8(result->path);
+                folder = result->folder;
+            }
+        }
+        const auto snapshot = job.snapshot();
+        if (closing && !picker.pending() && snapshot.state != RunState::running) break;
+        if (snapshot.state != RunState::running) stopping = false;
+
+        const float scale = std::clamp(SDL_GetWindowDisplayScale(window), .75f, 3.f) /
+            std::max(1.f, SDL_GetWindowPixelDensity(window));
+        if (last_scale != scale) {
+            SDL_SetWindowMinimumSize(window, static_cast<int>(460 * scale), static_cast<int>(510 * scale));
+            last_scale = scale;
+        }
+        ImGui_ImplSDLRenderer3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        ImGui::NewFrame();
+        const int previous_format = format;
+        const auto command = workspace.draw(snapshot, selection, folder, format, picker.pending(), stopping, dialog_error, scale);
+        if (format != previous_format && !preferences.empty()) {
+            std::ofstream saved(preferences, std::ios::trunc);
+            saved << (format == 0 ? "srt\n" : "txt\n");
+        }
+        if (!closing) {
+            switch (command) {
+                case Command::file:
+                case Command::folder:
+                    dialog_error.clear();
+                    picker.show(window, command == Command::folder, selection, folder);
+                    break;
+                case Command::start:
+                    job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt);
+                    break;
+                case Command::stop: stopping = true; job.stop(); break;
+                case Command::none: break;
+            }
+        }
+
+        ImGui::Render();
+        const auto& io = ImGui::GetIO();
+        SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+        SDL_SetRenderDrawColor(renderer, 9, 15, 25, 255);
+        SDL_RenderClear(renderer);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+        SDL_RenderPresent(renderer);
+        if (!vsync || (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)) SDL_Delay(16);
+    }
+    return 0;
+}
+} // namespace
+
+int run_desktop() {
+#ifdef _WIN32
+    // Explorer may allocate a console for the CLI subsystem. Leave a console
+    // shared with a caller like PowerShell attached.
+    DWORD processes[2]{};
+    if (GetConsoleProcessList(processes, 2) == 1) FreeConsole();
+#endif
+    SDL_SetMainReady();
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", SDL_GetError(), nullptr);
+        return 1;
+    }
+    const auto display = SDL_GetPrimaryDisplay();
+    const auto* mode = SDL_GetDesktopDisplayMode(display);
+    const float scale = mode ? std::max(.75f, SDL_GetDisplayContentScale(display) / mode->pixel_density) : 1.f;
+    SDL_Rect bounds{};
+    SDL_GetDisplayUsableBounds(display, &bounds);
+    const int width = bounds.w > 0 ? std::min(static_cast<int>(1120 * scale), bounds.w - 24) : 1120;
+    const int height = bounds.h > 0 ? std::min(static_cast<int>(740 * scale), bounds.h - 32) : 740;
+    SDL_Window* window = SDL_CreateWindow("Local AI Transcribe", std::max(width, 460), std::max(height, 510),
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
+    if (!renderer) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", SDL_GetError(), window);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    const bool platform_ready = ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    const bool renderer_ready = platform_ready && ImGui_ImplSDLRenderer3_Init(renderer);
+    int result = 1;
+    try {
+        if (!renderer_ready) throw std::runtime_error("Could not initialize the SDL3 ImGui backends.");
+        result = run(window, renderer);
+    } catch (const std::exception& error) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", error.what(), window);
+    }
+    if (renderer_ready) ImGui_ImplSDLRenderer3_Shutdown();
+    if (platform_ready) ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return result;
+}
+} // namespace transcribe::desktop

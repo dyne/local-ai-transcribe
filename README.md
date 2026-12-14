@@ -5,8 +5,8 @@ GenAI Whisper on NPU, GPU, or CPU. Audio is decoded and processed on the machine
 Network access is needed only to download a missing model; `--offline` prohibits
 downloads.
 
-This is a file-only application. No desktop/browser UI, microphone recording,
-Documents RAG, or OCR services are required.
+Open the app without arguments for the desktop workspace. Pass arguments to the
+same executable to run it from a terminal or script.
 
 ## Install
 
@@ -30,10 +30,27 @@ CA trust store for HTTPS. Windows requires x64 Windows 10/11 or Windows Server.
 GPU/NPU use also requires the appropriate Intel device drivers; the NPU stack
 requires the native Level Zero loader. Device plugins are bundled; hardware
 drivers remain system prerequisites. CPU operation does not require GPU/NPU
-drivers. Inference and package validation run locally; hosted checks use no
-OpenVINO SDK or models. Models are downloaded separately, or reused from an existing cache.
+drivers. Hosted checks compile against the pinned OpenVINO SDK. Models are
+downloaded separately or reused from an existing cache.
 
 ## Create subtitles or text
+
+### Desktop
+
+Double-click `local-ai-transcribe.exe` on Windows or run `./local-ai-transcribe`
+without arguments. **Choose file** opens the system file picker. **Choose folder**
+opens the system folder picker and includes media in subfolders.
+
+Choose **SRT subtitles** (the default) or **TXT text**, then select **Start
+transcription**. The app remembers the format and writes each transcript beside
+its input. It keeps existing non-empty transcripts. The spectrum shows denoised
+speech windows as they reach Whisper. The batch view shows media time and
+counts for completed, skipped, and failed files as the work progresses.
+**Stop transcription** preserves completed outputs and discards the active
+partial transcript. If OpenVINO is compiling a model, stopping takes effect
+when that operation returns.
+
+### Command line
 
 ```powershell
 .\local-ai-transcribe.exe movie.mp4
@@ -326,7 +343,12 @@ source hashes, licenses and source identities are packaged under
 remain `local-ai-transcribe-windows-x64.zip` and
 `local-ai-transcribe-linux-x64.tar.gz`.
 
-GitHub Actions compiles the full Windows x64 CLI and companion with pinned
+The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
+On Debian/Ubuntu, install the SDL3 X11 or Wayland development dependencies
+for your desktop. The Linux native picker uses an available desktop portal or
+Zenity. Set `-DTRANSCRIBE_BUILD_GUI=OFF` for a CLI-only source build.
+
+GitHub Actions compiles the Windows x64 app and companion with pinned
 native dependencies for PR checks. On pushes to `main`, including merges,
 `.github/workflows/build-and-release.yaml` reuses that build with `-PackageOnly`
 and retains `local-ai-transcribe-windows-x64.zip` and its `.sha256` in one artifact

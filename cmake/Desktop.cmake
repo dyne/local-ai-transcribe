@@ -1,0 +1,77 @@
+include(FetchContent)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
+# Pin the ImGui docking snapshot required by ImKit 4.1.
+FetchContent_Declare(desktop_imgui
+    URL https://codeload.github.com/ocornut/imgui/tar.gz/367b2c24f399988ddafc0bb4628da0106bcc09be
+    URL_HASH SHA256=cdba129fe413cea6212a17980494cdd0e6a660b86a34fb00efb53567edf494b2)
+FetchContent_Declare(desktop_imkit
+    URL https://codeload.github.com/AokiMotohide/imgui-modern-kit/tar.gz/986d8d286a74fb7b2f724b9ef5d008af139aa887
+    URL_HASH SHA256=ca875b23461d90b9401ce77b1aea923c2530e6f19efe68ec4d9d89c9dc0b0230
+    SOURCE_SUBDIR _populated_only)
+FetchContent_Declare(desktop_clay
+    URL https://codeload.github.com/nicbarker/clay/tar.gz/b25a31c1a152915cd7dd6796e6592273e5a10aac
+    URL_HASH SHA256=1cba69296adf4efb57dbabc46076f0d50912319ed703d372c655e6a45c47129d
+    SOURCE_SUBDIR _populated_only)
+FetchContent_Declare(desktop_sdl
+    URL https://codeload.github.com/libsdl-org/SDL/tar.gz/4efb4a0d95e8187a77f2574d197e6843e483c5bf
+    URL_HASH SHA256=712c9ca459f1becf42fd141c5544f0ddb88050187430716049ea0c5d2cfb375e)
+set(SDL_SHARED OFF)
+set(SDL_STATIC ON)
+set(SDL_TEST_LIBRARY OFF)
+set(SDL_INSTALL OFF)
+set(SDL_AUDIO OFF)
+set(SDL_CAMERA OFF)
+set(SDL_GPU OFF)
+set(SDL_HAPTIC OFF)
+set(SDL_SENSOR OFF)
+set(SDL_X11_XTEST OFF) # The application does not inject desktop input.
+FetchContent_MakeAvailable(desktop_sdl desktop_imgui desktop_imkit desktop_clay)
+
+add_library(transcribe-imgui STATIC
+    "${desktop_imgui_SOURCE_DIR}/imgui.cpp"
+    "${desktop_imgui_SOURCE_DIR}/imgui_draw.cpp"
+    "${desktop_imgui_SOURCE_DIR}/imgui_tables.cpp"
+    "${desktop_imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    "${desktop_imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+    "${desktop_imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
+target_include_directories(transcribe-imgui SYSTEM PUBLIC "${desktop_imgui_SOURCE_DIR}")
+target_link_libraries(transcribe-imgui PUBLIC SDL3::SDL3-static)
+set(IMKIT_IMGUI_TARGET transcribe-imgui)
+add_subdirectory("${desktop_imkit_SOURCE_DIR}" "${desktop_imkit_BINARY_DIR}" EXCLUDE_FROM_ALL)
+
+target_sources(local-ai-transcribe PRIVATE native/desktop/app.cpp native/desktop/workspace.cpp native/desktop/job.cpp)
+target_include_directories(local-ai-transcribe SYSTEM PRIVATE "${desktop_clay_SOURCE_DIR}")
+target_compile_definitions(local-ai-transcribe PRIVATE TRANSCRIBE_BUILD_GUI)
+target_link_libraries(local-ai-transcribe PRIVATE imkit::imkit)
+set(desktop_fonts
+    "${desktop_imkit_SOURCE_DIR}/assets/fonts/Inter-Regular.ttf"
+    "${desktop_imkit_SOURCE_DIR}/assets/fonts/Inter-SemiBold.ttf"
+    "${desktop_imkit_SOURCE_DIR}/assets/fonts/Inter-OFL.txt")
+add_custom_command(TARGET local-ai-transcribe POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:local-ai-transcribe>/fonts"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${desktop_fonts} "$<TARGET_FILE_DIR:local-ai-transcribe>/fonts"
+    VERBATIM)
+install(FILES ${desktop_fonts} DESTINATION fonts COMPONENT native-app)
+set(desktop_doc share/doc/local-ai-transcribe)
+install(FILES "${desktop_sdl_SOURCE_DIR}/LICENSE.txt" DESTINATION ${desktop_doc} RENAME LICENSE.sdl COMPONENT native-app)
+install(FILES "${desktop_clay_SOURCE_DIR}/LICENSE.md" DESTINATION ${desktop_doc} RENAME LICENSE.clay COMPONENT native-app)
+install(FILES "${desktop_imgui_SOURCE_DIR}/LICENSE.txt" DESTINATION ${desktop_doc} RENAME LICENSE.imgui COMPONENT native-app)
+install(FILES "${desktop_imkit_SOURCE_DIR}/LICENSE" DESTINATION ${desktop_doc} RENAME LICENSE.imkit COMPONENT native-app)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/desktop-sources.txt" [=[
+SDL3 3.4.22 https://github.com/libsdl-org/SDL/tree/4efb4a0d95e8187a77f2574d197e6843e483c5bf
+Clay 0.14 https://github.com/nicbarker/clay/tree/b25a31c1a152915cd7dd6796e6592273e5a10aac
+Dear ImGui https://github.com/ocornut/imgui/tree/367b2c24f399988ddafc0bb4628da0106bcc09be
+ImKit 4.1.0 and its Inter font assets https://github.com/AokiMotohide/imgui-modern-kit/tree/986d8d286a74fb7b2f724b9ef5d008af139aa887
+]=])
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/desktop-sources.txt" DESTINATION ${desktop_doc} COMPONENT native-app)
+
+if(BUILD_TESTING)
+    add_executable(transcribe-desktop-test tests/native/desktop_test.cpp native/desktop/job.cpp)
+    target_link_libraries(transcribe-desktop-test PRIVATE transcribe-native-job)
+    add_test(NAME desktop_pcm_spectrum COMMAND transcribe-desktop-test)
+    add_test(NAME desktop_batch_notifications COMMAND transcribe-desktop-test
+        "${CMAKE_CURRENT_BINARY_DIR}/desktop-test-files")
+endif()

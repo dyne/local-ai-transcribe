@@ -3,6 +3,7 @@
 #include "transcript.hpp"
 #include <atomic>
 #include <istream>
+#include <stop_token>
 
 namespace transcribe {
 struct CliOptions {
@@ -35,6 +36,22 @@ struct CliRuntime {
 };
 using PreparationStarted = std::function<void(const std::string&)>;
 using CliRuntimeFactory = std::function<CliRuntime(const CliOptions&, const RuntimeLogger&, const PreparationStarted&)>;
+enum class BatchFileResult { saved, skipped, failed };
+// All notifications are synchronous on the calling thread. Arguments are borrowed.
+struct BatchObserver {
+    std::function<void(std::size_t)> files_found;
+    std::function<void(const std::filesystem::path&)> file_started;
+    std::function<void(BatchFileResult, const std::filesystem::path&)> file_finished;
+    std::function<void(std::string_view)> stage;
+    std::function<void(std::string_view)> device;
+    std::function<void(std::string_view)> error;
+    WindowProgress progress;
+    std::function<void()> cue_written;
+};
+int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream& input,
+              std::ostream& errors, bool terminal, bool sampling_available,
+              const BatchObserver& observer = {}, std::stop_token stop = {},
+              bool keep_existing = false);
 int run_cli(const std::vector<std::string>& arguments, const std::filesystem::path& base_dir,
             const CliRuntimeFactory& factory, std::istream& input, std::ostream& output,
             std::ostream& errors, bool terminal, bool sampling_available = true);

@@ -2,8 +2,8 @@
 
 ## Scope and approach
 
-This repository builds **local-ai-transcribe**, a C++20 CLI and native `srt2txt`
-companion for local audio/video files. Prefer existing algorithms and simple
+This repository builds **local-ai-transcribe**, a C++20 desktop and command-line
+application, and its native `srt2txt` companion. Prefer existing algorithms and simple
 feature boundaries. Do not add dependencies unless requested.
 
 Use pragmatic VSA + REPR + ports/adapters: keep batch orchestration, runtime
@@ -12,7 +12,8 @@ adding infrastructure or abstractions without a concrete need.
 
 ## Entrypoints and boundaries
 
-- `native/main.cpp`, `native/cli.*`: public native entrypoint and batch execution.
+- `native/main.cpp`, `native/cli.*`, `native/native_job.*`: native entrypoint, shared batch execution and inference.
+- `native/desktop/`: SDL3 and Dear ImGui desktop workspace over the shared batch.
 - `native/runtime_policy.*`, `native/openvino_runtime.*`: device/setup boundaries.
 - `native/models.*`, `native/hub_download.*`: native cache and HTTPS download.
 - `native/media_decode.*`, `native/preprocess.*`: FFmpeg and SSG adapters.
@@ -22,8 +23,8 @@ adding infrastructure or abstractions without a concrete need.
 - `old/python-prototype` branch: archived Python application and reference
   capture tooling; keep Python code out of the native source and delivery.
 
-Desktop/browser UI, microphone streaming, Documents, and OCR are intentionally
-out of scope. Do not restore these dependencies for file transcription.
+Keep the desktop workspace focused on local files. Browser UI, microphone
+streaming, Documents, and OCR are out of scope.
 
 ## Invariants
 
@@ -80,7 +81,7 @@ notices and source identities. Hardware drivers are system prerequisites.
 Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packages.
 
 GitHub Actions may acquire the pinned OpenVINO SDK and FFmpeg/source build
-dependencies to compile the full Windows x64 CLI and companion. Use
+dependencies to compile the Windows x64 app and companion. Use
 `tools/native/BuildAndPackage.ps1 -BuildOnly` with `BUILD_TESTING=OFF` for PRs.
 On pushes to main and manual release-workflow dispatch, reuse the Windows build
 with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact

@@ -1,0 +1,82 @@
+#include "native_job.hpp"
+#include "openvino_runtime.hpp"
+
+#include <algorithm>
+#include <memory>
+
+namespace transcribe {
+namespace {
+FileResponse transcribe_file(const std::filesystem::path& path,
+    const CliOptions& options, FilePreprocessor& preprocessor,
+    ov::genai::WhisperPipeline& pipe, const CueConsumer& emit,
+    const WindowProgress& progress, const StageObserver& stage,
+    const WindowInference& observe_window, std::stop_token stop) {
+    const auto cancelled = [&] { return interruption_requested() || stop.stop_requested(); };
+    const auto check = [&] { if (cancelled()) throw Interrupted(); };
+    bool emitted = false;
+    int code = 2;
+    std::string reason = "Audio decode failed.";
+    try {
+        stage("decode"); MediaReader reader(path, options.chunk_seconds);
+        MediaChunk chunk;
+        while (true) {
+            check(); stage("decode");
+            if (!reader.next(chunk)) break;
+            progress(std::max(0.0, chunk.start_seconds), chunk.total_seconds);
+            code = 6; reason = "Audio preprocessing failed."; stage("preprocess");
+            const auto window = preprocessor.process(chunk);
+            check();
+            if (observe_window) observe_window(window);
+            if (!window.processed.audio.empty()) {
+                check(); code = 5; reason = "Transcription failed."; stage("inference");
+                auto settings = pipe.get_generation_config();
+                settings.task = "transcribe"; settings.return_timestamps = true;
+                if (options.language && !options.language->empty()) settings.language = *options.language;
+                const auto decoded = pipe.generate(window.processed.audio, settings,
+                    std::function<ov::genai::StreamingStatus(std::string)>([&](const std::string&) {
+                        return cancelled() ? ov::genai::StreamingStatus::CANCEL : ov::genai::StreamingStatus::RUNNING;
+                    }));
+                check();
+                TranscriptResult result;
+                if (!decoded.texts.empty()) result.text = decoded.texts.front();
+                if (decoded.chunks) for (const auto& segment : *decoded.chunks)
+                    result.segments.push_back({segment.start_ts, segment.end_ts, segment.text});
+                if (!should_suppress_transcript(result.text, window)) {
+                    const auto cues = result_to_cues(result, window.start_seconds, window.source_duration_seconds);
+                    code = 2; reason = "Output write failed.";
+                    for (const auto& cue : cues) { emit(cue); emitted = true; }
+                }
+            }
+            progress(std::max(0.0, chunk.start_seconds + chunk.audio.size() / static_cast<double>(chunk.sample_rate)), chunk.total_seconds);
+            code = 2; reason = "Audio decode failed.";
+        }
+    } catch (const Interrupted&) { throw; }
+    catch (const std::exception& error) {
+        if (code == 5) return {code, reason, {std::string("Runtime error: ") + error.what(), "Ensure OpenVINO runtime, drivers, and model export are compatible."}};
+        return {code, reason, {error.what()}};
+    }
+    return emitted ? FileResponse{} : FileResponse{2, "No speech detected.", {}};
+}
+} // namespace
+
+CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::stop_token stop) {
+    return [observe_window = std::move(observe_window), stop](const CliOptions& options,
+                  const RuntimeLogger& logger, const PreparationStarted& preparing) {
+        const auto check = [&] {
+            check_interrupted();
+            if (stop.stop_requested()) throw Interrupted();
+        };
+        check();
+        auto runtime = std::make_shared<NativeWhisperRuntime>(create_native_whisper_runtime(
+            options.runtime, model_process_environment, logger,
+            [&](const PipelineEvent& event) { check(); if (!event.error) preparing(event.attempt.device); }));
+        check();
+        return CliRuntime{runtime->setup.device.selected, runtime->setup.model.path,
+            [runtime, observe_window, stop](const auto& path, const auto& opts, auto& pp,
+                         const auto& emit, const auto& progress, const auto& stage) {
+                return transcribe_file(path, opts, pp, *runtime->pipe, emit, progress,
+                                       stage, observe_window, stop);
+            }};
+    };
+}
+} // namespace transcribe
