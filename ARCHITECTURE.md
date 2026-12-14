@@ -94,10 +94,15 @@ module paths and child observations without entering the package.
 cache reuse and the actual transcript. Expected text is optional for a manual
 smoke; when supplied, exact bytes are enforced.
 
-The first public release is Windows-only. Automatic tagging and publication
-remain held; future publication requires the exact source SHA, Windows archive
-hash, extracted NPU and installed-check evidence, including verified expected
-text for release accuracy. Linux packaging and validation are deferred.
+The first public release is Windows-only. A read-only version job uses pinned
+ietf-tools/semver-action against the exact event SHA and highest reachable stable
+tag. The native cutover requires v2.2.0 -> v3.0.0 with BREAKING CHANGE; subsequent
+no-bump ranges skip publication. On main, a separate write-enabled publisher
+verifies the artifact checksum and source stamps, creates an exact lightweight
+tag and draft, uploads and verifies both assets, then publishes. Retries resume
+matching drafts or verify an existing public release without changing it.
+Local NPU accuracy testing remains the user's pre-merge check. Linux packaging
+and publication are deferred.
 
 The Python application, PyInstaller spec and reference capture tools are
 archived on the `old/python-prototype` branch. Historical reference reproduction

@@ -96,9 +96,14 @@ enforce exact UTF-8 bytes. Record offline and warm cache reuse, package-only
 application libraries and no Python. `-Validation ModelIndependent` skips NPU
 inference. Use `tools/native/SmokeNpu.ps1` for standalone NPU evidence.
 
-Automatic tagging and publication stay held. Future Windows publication requires
-verification of the exact source SHA, Windows archive hash, extracted NPU and
-installed-check evidence, including verified expected text for release accuracy.
+The main release workflow uses pinned ietf-tools/semver-action with full tags and
+the exact event SHA. PR version previews are read-only. Require a major
+v2.2.0 -> v3.0.0 cutover with a real BREAKING CHANGE footer; later no-bump ranges
+skip releases. Only the main publisher has contents:write. Before any writes,
+verify the ZIP checksum and embedded source SHA. Create an exact lightweight
+tag, upload to a draft, verify both assets, then publish. Never overwrite tags
+or assets. Matching drafts may resume; an existing public release is read-only.
+User-supplied local NPU validation precedes the user's merge; CI does not run it.
 Keep GNUmakefile and README aligned. Keep Linux source build support; defer Linux
 packaging and validation until a future Linux release. Historical reference
 recapture belongs to the archived `old/python-prototype` branch in a separate

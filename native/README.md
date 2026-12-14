@@ -64,5 +64,6 @@ GitHub Actions compiles the full Windows x64 CLI and companion through
 to retain a Windows ZIP and checksum stamped with the checkout SHA. Hosted CI
 does not download models or run inference. Linux source builds remain supported.
 Local `SmokeNpu.ps1` requires `-InputFile` and optionally checks exact expected
-TXT bytes. Publication remains held pending exact Windows source/archive and
-local validation evidence.
+TXT bytes. The release workflow previews Conventional Commit versions on PRs;
+main publishes the Windows ZIP only after checksum/source verification, using
+an exact tag and verified draft assets. Model validation remains local.
