@@ -100,8 +100,8 @@ refuses changed v2 sources, models or package versions. It writes under the
 runner's diagnostic directory, never into the oracle or binary archive.
 
 During the unmerged L6 investigation, the same-repository draft PR branch
-`port/native-transcribe-ci` also selects diagnostics on Windows if JUnit records
-the exact `whisper_cpu_speech-48000_0` failure. This temporary route works before
+`port/native-transcribe-ci` also selects diagnostics on Windows when native
+JUnit is present, including passing runs. This temporary route works before
 GitHub permits workflow dispatch from the default branch; remove it before
 accepting production packaging. Uploads explicitly allow public logs/JSON and
 failed subtitle outputs, excluding all private runtime/model caches.

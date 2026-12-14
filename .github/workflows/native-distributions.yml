@@ -91,9 +91,7 @@ jobs:
           $enabled = $env:EXPLICIT_OPT_IN -eq 'true'
           $tests = "$env:RUNNER_TEMP/native-distribution/native-tests.xml"
           if ($env:SCOPED_PR -eq 'true' -and (Test-Path $tests)) {
-            [xml]$result = Get-Content $tests -Raw
-            $failed = @($result.SelectNodes('//testcase[failure]') | Where-Object name -EQ 'whisper_cpu_speech-48000_0')
-            if ($failed.Count -gt 0) { $enabled = $true }
+            $enabled = $true
           }
           "enabled=$($enabled.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - name: Opt-in native Whisper diagnostics (preserves strict parity failure)
