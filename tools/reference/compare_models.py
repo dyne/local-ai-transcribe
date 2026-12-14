@@ -49,7 +49,8 @@ def compare(probe: Path, work: Path):
              "refs-main", "stale-ref", "partial-ref", "newest-partial", "copies",
              "offline-default-miss", "offline-repo-miss", "online-default-miss", "online-npu-miss",
              "online-explicit-miss", "missing-local", "hf-cache", "legacy-cache", "hf-home", "home",
-             "primary-token", "legacy-token"]
+             "primary-token", "legacy-token", "parent-local-invalid", "parent-local-valid",
+             "unicode-local", "unicode-invalid", "unicode-cache"]
     if os.name != "nt":
         cases += ["blob-links", "broken-links"]
     results = []
@@ -73,6 +74,8 @@ def compare(probe: Path, work: Path):
                 env["HF_HOME"] = str(root / "hf-home")
         else:
             env["HF_HUB_CACHE"] = str(root / "hub")
+        if case == "unicode-cache":
+            env["HF_HUB_CACHE"] = str(root / "cache-\u00e8")
         if case == "primary-token":
             env.update(HF_TOKEN="synthetic-primary", HUGGINGFACE_HUB_TOKEN="synthetic-legacy")
         if case == "legacy-token":
@@ -105,7 +108,17 @@ def compare(probe: Path, work: Path):
                     (local / "openvino_encoder_model.bin").unlink()
                 model = "custom/model" if case == "repo-shaped-local" else str(local)
                 snapshot(repo, "1")
-            elif case in {"warm-online", "warm-offline", "npu-cache", "hf-cache", "legacy-cache", "hf-home", "home"}:
+            elif case in {"parent-local-invalid", "parent-local-valid"}:
+                (root / "org").mkdir()
+                model = "org/.."
+                if case == "parent-local-valid":
+                    export(root)
+            elif case in {"unicode-local", "unicode-invalid"}:
+                local = export(root / "mod\u00e8le \u65e5\u672c")
+                model = str(local)
+                if case == "unicode-invalid":
+                    (local / "config.json").unlink()
+            elif case in {"warm-online", "warm-offline", "npu-cache", "hf-cache", "legacy-cache", "hf-home", "home", "unicode-cache"}:
                 snapshot(repo, "1")
             elif case == "explicit-cache":
                 snapshot(repo, "1")
