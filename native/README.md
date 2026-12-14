@@ -49,6 +49,43 @@ This workflow does not publish releases or tags. A workflow definition and
 local Linux results do not establish Windows execution; completion of this
 platform gate requires successful jobs for the actual candidate on both OSes.
 
+## Model selection and shared cache
+
+`transcribe-models` validates the same ten files as the v2 resolver. Explicit
+local paths take precedence and fail with ordered missing-file diagnostics when
+incomplete. Explicit `org/repo` selections keep their identity. With no model,
+NPU selects `OpenVINO/whisper-large-v3-turbo-int8-ov` and GPU/CPU select
+`OpenVINO/whisper-tiny-fp16-ov`: the resolver tries the export beside the
+executable, then the shared Hub cache. Within a repository cache it prefers a
+valid `refs/main`, then valid snapshots by descending directory modification
+time, skipping stale refs, partial exports and broken blob links. Both Hub
+relative blob links and Windows plain-file snapshots work.
+
+The cache-root order is `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME/hub`,
+then `~/.cache/huggingface/hub`. Empty overrides are ignored. `--offline`,
+`HF_HUB_OFFLINE` and the Hub-compatible `TRANSFORMERS_OFFLINE` prevent transfers.
+Hub truth values are `1`, `ON`, `YES`, `TRUE` without case sensitivity; the first
+nonempty offline environment variable wins. Online cache hits also make no
+transfer requests. The injected download boundary receives `HF_TOKEN` before
+`HUGGINGFACE_HUB_TOKEN` and runs only on an online cache miss. The native HTTPS
+implementation and application CLI integration are separate pending work.
+
+These tests build in the preprocessing-only configuration without OpenVINO,
+FFmpeg, a model or an interpreter. The existing Linux/Windows workflow includes
+them in its interpreter-free CTest step. Run just resolver contracts with:
+
+```sh
+ctest --test-dir build/native-preprocessing -R '^models_' --no-tests=error --output-on-failure
+```
+
+For development, `tools/reference/compare_models.py NATIVE_TEST_EXECUTABLE NEW_WORK_DIR`
+checks that the Python model/error sources still match v2.2.0, seeds owned dummy
+exports and compares native results against the actual Hub local-only lookup
+and v2 resolver. It covers warm/offline reuse, refs, partial exports, blob links,
+file copies, cache overrides and controlled transfer requests. Its Python and
+Hub dependencies stay outside CMake and the native runtime. Synthetic exports
+prove selection and diagnostics; they do not prove inference or HTTP transfer.
+
 ## Ordered preprocessing adapter
 
 `FilePreprocessor` wraps one SSG instance per file. `preprocess_file` accepts a
