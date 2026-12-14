@@ -36,7 +36,7 @@ jobs:
           install: make diffutils
       - name: Native Linux build prerequisites
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev ninja-build ccache
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev ocl-icd-libopencl1 ninja-build ccache
       - name: Configure, build, test and package with Python absent from PATH
         shell: pwsh
         env:

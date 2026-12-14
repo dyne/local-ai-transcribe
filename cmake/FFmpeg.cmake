@@ -1,11 +1,41 @@
 # FFmpeg 5+ supplies the AVChannelLayout API used by the streaming decoder.
 # An SDK prefix can be supplied in CMAKE_PREFIX_PATH on Windows or Linux.
+set(TRANSCRIBE_FFMPEG_ROOT "" CACHE PATH "Prefix produced by BuildFFmpeg.cmake")
+set(ffmpeg_search)
+if(TRANSCRIBE_FFMPEG_ROOT)
+    set(ffmpeg_search PATHS "${TRANSCRIBE_FFMPEG_ROOT}" NO_DEFAULT_PATH)
+    file(REAL_PATH "${TRANSCRIBE_FFMPEG_ROOT}" ffmpeg_prefix)
+endif()
 find_path(TRANSCRIBE_FFMPEG_INCLUDE_DIR libavformat/avformat.h
-    PATH_SUFFIXES include include/x86_64-linux-gnu REQUIRED)
+    ${ffmpeg_search} PATH_SUFFIXES include include/x86_64-linux-gnu REQUIRED)
 foreach(component avformat avcodec avutil)
-    find_library(TRANSCRIBE_${component}_LIBRARY NAMES ${component} REQUIRED)
-    add_library(FFmpeg::${component} UNKNOWN IMPORTED)
-    set_target_properties(FFmpeg::${component} PROPERTIES
-        IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}"
-        INTERFACE_INCLUDE_DIRECTORIES "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
+    # FFmpeg's MSVC shared build installs its unversioned import .lib beside
+    # the versioned DLL in bin; Unix shared libraries remain under lib.
+    find_library(TRANSCRIBE_${component}_LIBRARY NAMES ${component}
+        ${ffmpeg_search} PATH_SUFFIXES lib bin REQUIRED)
+    if(TRANSCRIBE_FFMPEG_ROOT)
+        foreach(selected "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}" "${TRANSCRIBE_${component}_LIBRARY}")
+            file(REAL_PATH "${selected}" actual_path)
+            cmake_path(IS_PREFIX ffmpeg_prefix "${actual_path}" NORMALIZE in_prefix)
+            if(NOT in_prefix)
+                message(FATAL_ERROR "Selected dependency is outside requested FFmpeg prefix: ${selected}")
+            endif()
+        endforeach()
+    endif()
+    if(WIN32 AND TRANSCRIBE_FFMPEG_ROOT)
+        file(GLOB component_dlls "${TRANSCRIBE_FFMPEG_ROOT}/bin/${component}.dll"
+            "${TRANSCRIBE_FFMPEG_ROOT}/bin/${component}-*.dll")
+        list(LENGTH component_dlls count)
+        if(NOT count EQUAL 1)
+            message(FATAL_ERROR "Expected one ${component} runtime DLL in the pinned FFmpeg bin directory: ${component_dlls}")
+        endif()
+        list(GET component_dlls 0 runtime_dll)
+        add_library(FFmpeg::${component} SHARED IMPORTED)
+        set_target_properties(FFmpeg::${component} PROPERTIES
+            IMPORTED_IMPLIB "${TRANSCRIBE_${component}_LIBRARY}" IMPORTED_LOCATION "${runtime_dll}")
+    else()
+        add_library(FFmpeg::${component} UNKNOWN IMPORTED)
+        set_target_properties(FFmpeg::${component} PROPERTIES IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}")
+    endif()
+    set_target_properties(FFmpeg::${component} PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
 endforeach()
