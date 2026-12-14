@@ -6,6 +6,85 @@ and timestamped segments as JSON. Media decoding, preprocessing, transcript
 suppression, model downloads and application CLI behavior belong to later
 targets. The existing v2 application remains unchanged.
 
+## Native preprocessing dependency
+
+`cmake/SpectralSpeechGate.cmake` downloads and verifies SSG v0.1.0 at
+`3980b27756b6eb705663a5919e55f76ac13598f7` and FFTW 3.3.10, then builds
+both from source with the application's C/C++ toolchain. FFTW uses double
+precision; its source archive SHA256 is
+`56c932549852cddcfafdab3820b0200c7742675be92179e59e6215b340e26467`.
+The SSG archive SHA256 is
+`76cc590f8b784ecedeca64bec287f53a65614a1ccced17b6985f29d3f703e631`.
+The `transcribe-preprocess` target links the upstream public
+`spectral_speech_gate::spectral_speech_gate` target. No sibling checkout,
+prebuilt musl archive, system FFTW, or Python interpreter is used. Initial
+configuration needs HTTPS access to the pinned source archives.
+
+The dependency consumer can be built independently of OpenVINO and FFmpeg:
+
+```sh
+cmake -S . -B build/native-preprocessing -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DTRANSCRIBE_PREPROCESS_ONLY=ON -DBUILD_TESTING=ON \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+cmake --build build/native-preprocessing --parallel 2 --verbose
+ctest --test-dir build/native-preprocessing --no-tests=error --verbose
+cmake --install build/native-preprocessing --prefix build/preprocessing-install
+```
+
+Omit the launcher options if ccache is unavailable. On Windows, use the Visual
+Studio generator with `-A x64`, and `--config Release` / `-C Release` for build,
+install and CTest. The full application build includes these same dependency
+targets. `native-ssg-consumer` exercises the public header and bypass contract.
+Upstream `python_audio_parity` is a C++ executable: it reads the committed
+16-case corpus, requires exact decisions, sample lengths and speech statistics,
+and checks maximum absolute sample error ≤1e-6 and per-window RMS error ≤1e-7.
+The corpus is checked to contain 16 cases at configuration time. Its historical
+name describes the fixture oracle, not a runtime dependency.
+
+`.github/workflows/native-preprocessing.yml` defines Linux x64 glibc and Windows
+x64 MSVC consumer builds and runs the native tests with an interpreter-free
+PATH. It uploads CTest logs, the installed libraries/consumer and upstream
+notices, and `preprocessing-versions.txt` containing both source identities.
+This workflow does not publish releases or tags. A workflow definition and
+local Linux results do not establish Windows execution; completion of this
+platform gate requires successful jobs for the actual candidate on both OSes.
+
+## Ordered preprocessing adapter
+
+`FilePreprocessor` wraps one SSG instance per file. `preprocess_file` accepts a
+lazy decoded-window source (the application supplies `MediaReader::next`),
+calls preprocessing once per window and calls its inference callback once for
+each non-empty result. The callback receives SSG's final 16 kHz samples directly;
+the adapter performs no additional interpolation. It borrows each result only
+until the callback returns, retaining no file history.
+
+`PreparedWindow` carries the original start, duration computed from source
+sample count/rate, source rate, optional progress total, SSG speech statistics
+and noise-reduction status, and effective settings. `silence_detect` maps the
+silence switch; `vad.mode`, `vad.min_speech_frames`, `vad.min_speech_ratio`,
+`vad.min_utterance_ms` and `vad.hangover_ms` map the five VAD flags. These values
+are passed unchanged to SSG, including bypass's v2 behavior of ignoring unused
+VAD validation. Progress reports each window's original start and end, including
+skipped windows. SSG construction/processing failures become
+`PreprocessingError` with exit code 6; decoder, inference and progress errors
+retain their original exception types for the later CLI boundary.
+
+The dependency-only CI runs `preprocess-adapter-test`: ten frozen L1 cases
+(eleven windows), six supplemental v2 cases (seven windows), error/settings
+contracts and two consecutive files. It compares all kept/skipped decisions,
+lengths and statistics exactly, waveforms within the fixed bounds, and progress
+and inference-call counts on the original timeline. Supplemental cases cover
+all five custom VAD values, a skipped window before 44.1 kHz speech with a gap,
+fresh-file hangover reset, a partial bypass tail and non-finite sanitation.
+`python_audio_parity` and the public consumer remain in this same CI job.
+The full build additionally runs `preprocess-media-test` on all ten L1 files
+through the current FFmpeg reader. These tests use no model. Filter them with
+`ctest --test-dir build/native-probe -R '^preprocess_' --no-tests=error --verbose`.
+The dependency-only job replays committed decoder output; FFmpeg and Whisper
+integration run in the full native build.
+
+## Media decoding and timeline
+
 `transcribe-media` now provides a streaming first-audio-track reader and a
 frame normalization function. It owns FFmpeg resources through RAII, receives
 all frames from each packet and drains the decoder at EOF. It supports packed
