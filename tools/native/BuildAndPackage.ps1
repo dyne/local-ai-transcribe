@@ -48,11 +48,13 @@ if ($IsWindows) {
     if (-not $MsysRoot) { $MsysRoot = 'C:/msys64' }
     $msys = Join-Path $MsysRoot 'usr/bin'
     $posixBin = Join-Path $toolPath 'usr/bin'
-    New-Item -ItemType Directory -Force $posixBin | Out-Null
+    # The copied MSYS2 runtime resolves /tmp relative to its isolated root.
+    New-Item -ItemType Directory -Force -Path $posixBin, (Join-Path $toolPath 'tmp') | Out-Null
     if (-not (Test-Path "$msys/bash.exe")) { throw 'MSYS2 bash/make are required for the native MSVC FFmpeg build' }
+    if (-not (Test-Path "$msys/pkg-config.exe")) { throw 'Install the MSYS2 pkgconf package for the native FFmpeg build' }
     # Copy native POSIX orchestration tools with their DLLs, never interpreters.
     Get-ChildItem "$msys/*.dll" | Where-Object Name -NotMatch 'python' | Copy-Item -Destination $posixBin
-    foreach ($name in @('bash','sh','make','sed','awk','grep','cat','cut','basename','dirname','uname','mkdir','rmdir','rm','cp','mv','ln','ls','sort','head','tail','wc','expr','tr','printf','env','install','cmp','diff','find','touch','test','sleep','cygpath','readlink','od','xargs','tee','chmod','uniq','date','mktemp','paste','comm','join','stat','realpath')) {
+    foreach ($name in @('bash','sh','make','pkg-config','pkgconf','sed','awk','grep','cat','cut','basename','dirname','uname','mkdir','rmdir','rm','cp','mv','ln','ls','sort','head','tail','wc','expr','tr','printf','env','install','cmp','diff','find','touch','test','sleep','cygpath','readlink','od','xargs','tee','chmod','uniq','date','mktemp','paste','comm','join','stat','realpath')) {
         if (Test-Path "$msys/$name.exe") { Copy-Item "$msys/$name.exe" $posixBin }
     }
     $env:PATH = (($directories + @($posixBin, "$env:SystemRoot/System32")) | Select-Object -Unique) -join ';'
@@ -69,7 +71,7 @@ if ($IsWindows) {
             New-Item -ItemType SymbolicLink -Force -Path (Join-Path $toolPath (Split-Path $file -Leaf)) -Target $file | Out-Null
         }
     }
-    foreach ($name in @('cmake','ctest','ninja','cc','c++','gcc','g++','as','ar','ranlib','ld','nm','strip','objdump','readelf','pkg-config','dpkg-query','make','bash','sh','sed','awk','grep','cat','cut','basename','dirname','uname','mkdir','rmdir','rm','cp','mv','ln','pwd','ls','sort','head','tail','wc','expr','tr','printf','env','install','cmp','diff','find','touch','test','sleep','readlink','od','xargs','tee','true','false','whoami','id','dd','which')) {
+    foreach ($name in @('cmake','ctest','ninja','cc','c++','gcc','g++','as','ar','ranlib','ld','ldd','nm','strip','objdump','readelf','pkg-config','dpkg-query','make','bash','sh','sed','awk','grep','cat','cut','basename','dirname','uname','mkdir','rmdir','rm','cp','mv','ln','pwd','ls','sort','head','tail','wc','expr','tr','printf','env','install','cmp','diff','find','touch','test','sleep','readlink','od','xargs','tee','true','false','whoami','id','dd','which')) {
         $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($command) {
             New-Item -ItemType SymbolicLink -Force -Path (Join-Path $toolPath $name) -Target $command.Source | Out-Null
@@ -132,7 +134,7 @@ Invoke-Native $cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 Invoke-Native $ctest @('--test-dir', "$Work/build", '--no-tests=error', '--output-on-failure', '--output-junit', "$Work/native-tests.xml")
 Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package')
 $probe = "$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')"
-Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DPROBE=$probe", '-P', 'tests/native/InstalledPackage.cmake')
+Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DPROBE=$probe", '-DCONFIG=Release', '-P', 'tests/native/InstalledPackage.cmake')
 if ($Validation -eq 'NPU') {
     $smoke = @{ Executable = "$Work/installed/extracted/local-ai-transcribe$($IsWindows ? '.exe' : '')"; Evidence = "$Work/npu-release";
         InputFile = $InputFile;

@@ -247,7 +247,7 @@ Run `--help` for all options.
 ## Build and local validation
 
 Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
-Windows builds use MSVC x64 with its SDK and MSYS2 bash/make; no MinGW runtime
+Windows builds use MSVC x64 with its SDK and MSYS2 bash, make and pkgconf; no MinGW runtime
 is added to the application. Linux source builds also need OpenSSL development
 files and the native OpenCL ICD loader (`libssl-dev ocl-icd-libopencl1` on Ubuntu).
 Use an x64 MSVC developer shell on Windows.
@@ -319,7 +319,7 @@ device/model, hashes and output. A build-tree executable can use
 child processes. The system NPU driver compiler loader is recorded separately.
 Sampling is not a kernel trace.
 
-FFmpeg 7.1.5 provides native audio decoding in common containers. Build options,
+FFmpeg 7.1.6 provides native audio decoding in common containers. Build options,
 source hashes, licenses and source identities are packaged under
 `share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the archive's adjacent
 `.sha256` file. Neither archive includes models or an interpreter. Archive names

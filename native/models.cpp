@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <utility>
 #ifndef _WIN32
@@ -115,8 +116,10 @@ std::string missing_diagnostic(const fs::path& path) {
 std::string model_process_environment(std::string_view name) {
 #ifdef _WIN32
     const std::wstring key(name.begin(), name.end());
-    const auto* value = _wgetenv(key.c_str());
-    return value ? path_text(fs::path(value)) : "";
+    wchar_t* buffer = nullptr;
+    if (_wdupenv_s(&buffer, nullptr, key.c_str()) != 0) return {};
+    const std::unique_ptr<wchar_t, decltype(&std::free)> value(buffer, &std::free);
+    return value ? path_text(fs::path(value.get())) : "";
 #else
     const std::string key(name);
     const auto* value = std::getenv(key.c_str());
