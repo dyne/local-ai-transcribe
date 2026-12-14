@@ -1,0 +1,3 @@
+# Frozen serialized byte fixtures must survive checkouts without EOL conversion.
+tests/fixtures/reference/oracle/*.srt -text
+tests/fixtures/reference/oracle/*.txt -text
