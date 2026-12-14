@@ -42,12 +42,46 @@ The corpus is checked to contain 16 cases at configuration time. Its historical
 name describes the fixture oracle, not a runtime dependency.
 
 `.github/workflows/native-preprocessing.yml` defines Linux x64 glibc and Windows
-x64 MSVC consumer builds and runs both native tests with an interpreter-free
+x64 MSVC consumer builds and runs the native tests with an interpreter-free
 PATH. It uploads CTest logs, the installed libraries/consumer and upstream
 notices, and `preprocessing-versions.txt` containing both source identities.
 This workflow does not publish releases or tags. A workflow definition and
 local Linux results do not establish Windows execution; completion of this
 platform gate requires successful jobs for the actual candidate on both OSes.
+
+## Ordered preprocessing adapter
+
+`FilePreprocessor` wraps one SSG instance per file. `preprocess_file` accepts a
+lazy decoded-window source (the application supplies `MediaReader::next`),
+calls preprocessing once per window and calls its inference callback once for
+each non-empty result. The callback receives SSG's final 16 kHz samples directly;
+the adapter performs no additional interpolation. It borrows each result only
+until the callback returns, retaining no file history.
+
+`PreparedWindow` carries the original start, duration computed from source
+sample count/rate, source rate, optional progress total, SSG speech statistics
+and noise-reduction status, and effective settings. `silence_detect` maps the
+silence switch; `vad.mode`, `vad.min_speech_frames`, `vad.min_speech_ratio`,
+`vad.min_utterance_ms` and `vad.hangover_ms` map the five VAD flags. These values
+are passed unchanged to SSG, including bypass's v2 behavior of ignoring unused
+VAD validation. Progress reports each window's original start and end, including
+skipped windows. SSG construction/processing failures become
+`PreprocessingError` with exit code 6; decoder, inference and progress errors
+retain their original exception types for the later CLI boundary.
+
+The dependency-only CI runs `preprocess-adapter-test`: ten frozen L1 cases
+(eleven windows), six supplemental v2 cases (seven windows), error/settings
+contracts and two consecutive files. It compares all kept/skipped decisions,
+lengths and statistics exactly, waveforms within the fixed bounds, and progress
+and inference-call counts on the original timeline. Supplemental cases cover
+all five custom VAD values, a skipped window before 44.1 kHz speech with a gap,
+fresh-file hangover reset, a partial bypass tail and non-finite sanitation.
+`python_audio_parity` and the public consumer remain in this same CI job.
+The full build additionally runs `preprocess-media-test` on all ten L1 files
+through the current FFmpeg reader. These tests use no model. Filter them with
+`ctest --test-dir build/native-probe -R '^preprocess_' --no-tests=error --verbose`.
+The dependency-only job replays committed decoder output; FFmpeg and Whisper
+integration run in the full native build.
 
 ## Media decoding and timeline
 
