@@ -46,56 +46,9 @@ jobs:
           fi
 
   build:
-    name: Build ${{ matrix.platform }} CLI
+    name: Build and validate native archives
     needs: version
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows-x64
-            binary: local-ai-transcribe.exe
-          - os: ubuntu-latest
-            platform: linux-x64
-            binary: local-ai-transcribe
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install build and test dependencies
-        run: >-
-          python -m pip install pytest pyinstaller numpy noisereduce
-          webrtcvad-wheels av tqdm "huggingface_hub[hf_xet]" hf_xet
-          openvino openvino-genai openvino-tokenizers
-      - name: Test
-        run: python -m pytest
-      - name: Build executable
-        run: python -m PyInstaller --clean local-ai-transcribe.spec
-      - name: Check CLI
-        run: ./dist/${{ matrix.binary }} --help
-      - name: Package release asset
-        shell: pwsh
-        run: |
-          $stage = Join-Path $env:RUNNER_TEMP 'local-ai-transcribe-release'
-          New-Item -ItemType Directory -Path $stage | Out-Null
-          Copy-Item 'dist/${{ matrix.binary }}' $stage
-          Copy-Item README.md $stage
-          Copy-Item srt2txt.py $stage
-          Get-ChildItem -File -Filter 'LICENSE*' | Copy-Item -Destination $stage
-          $asset = 'local-ai-transcribe-${{ matrix.platform }}'
-          if ('${{ runner.os }}' -eq 'Windows') {
-            Compress-Archive -Path "$stage/*" -DestinationPath "$asset.zip"
-          } else {
-            tar -czf "$asset.tar.gz" -C $stage .
-          }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: local-ai-transcribe-${{ matrix.platform }}
-          path: |
-            local-ai-transcribe-*.zip
-            local-ai-transcribe-*.tar.gz
+    uses: ./.github/workflows/native-distributions.yml
 
   release:
     name: Publish release and assets
@@ -106,7 +59,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: local-ai-transcribe-*
+          pattern: native-distribution-*
           path: release-assets
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
