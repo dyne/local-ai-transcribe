@@ -4,31 +4,28 @@ local-ai-transcribe is a file-only OpenVINO Whisper CLI that creates SubRip
 subtitles or plain text beside each local media file. It avoids an application server, UI
 framework, or service container.
 
-- `local-ai-transcribe.py`: executable entry shell.
-- `local_ai/cli.py`: validation, one-runtime batch execution, exclusive output
-  creation, and cleanup of incomplete subtitles.
-- `local_ai/model_preparation.py`: a display-only preparation spinner process
-  that stays responsive while native compilation holds the interpreter lock.
-- `local_ai/shared/domain/`: device selection, model artifact validation,
-  Hugging Face cache/download policy, and setup errors.
-- `local_ai/infrastructure/openvino/`: runtime environment and Whisper creation.
-- `local_ai/slices/voice/transcribe_file/`: per-file request/service/response,
-  Whisper timestamp mapping, and incremental SRT serialization.
-- `local_ai/slices/voice/shared/`: PyAV audio decoding, mono float32 normalization,
-  noise reduction, VAD, 16 kHz resampling, and transcript suppression policy.
-- `pyspy_profile.py`: optional profiling adapter.
+- `native/main.cpp`: executable composition and real per-file transcription.
+- `native/cli.*`: validation, one-runtime batch execution and terminal display.
+- `native/runtime_policy.*`: model/device selection and CPU pipeline fallback.
+- `native/models.*`, `native/hub_download.*`: shared-cache resolution and native
+  HTTPS downloads with integrity checks, atomic snapshots and offline policy.
+- `native/openvino_runtime.*`: matched native GenAI pipeline construction.
+- `native/media_decode.*`: first-stream FFmpeg decoding and original clock.
+- `native/preprocess.*`: SSG denoising, VAD/hangover and 16 kHz resampling.
+- `native/transcript.*`, `native/transcript_output.*`: timestamp policy,
+  streaming SRT/TXT serialization and atomic output replacement.
+- `native/srt2txt*`: independent native streaming subtitle converter.
 
-The per-file use case accepts an `on_cue` output port. The CLI supplies an SRT
+The per-file use case accepts a cue output callback. The CLI supplies an SRT
 or TXT writer according to `--format` (SRT by default). The service never collects
-the full transcript or audio track. Existing
-internal `voice` module names remain to avoid unnecessary renaming of the core.
+the full transcript or audio track.
 
 A batch constructs one Whisper runtime and processes input paths in order.
 Model preparation finishes before the file loop; no file recreates the pipeline.
 Recursive input directories are scanned for eligible media extensions; overlapping
 roots are deduplicated before runtime creation. Whisper always transcribes.
 Each file gets a new preprocessor so VAD/hangover state cannot leak between files.
-PyAV decodes the first audio stream into bounded windows of at most 30 seconds.
+Native FFmpeg decodes the first audio stream into bounded windows of at most 30 seconds.
 It does not decode video. Frame presentation timestamps are normalized to the
 container timeline, preserving A/V offsets and timestamp discontinuities.
 
@@ -64,16 +61,30 @@ Preserved invariants:
 - `--format txt` writes one plain speech segment per line to a matching `.txt`.
 - UTF-8 transcription content goes to disk; diagnostics go to stderr.
 
-The standalone `srt2txt.py` utility converts existing SRT files using only the
-standard library. It removes indices, time codes, and basic styling, and joins
+The standalone native `srt2txt` utility converts existing SRT files using only
+the C++ standard library. It removes indices, time codes, and basic styling, and joins
 wrapped caption lines. Single-file input prints to stdout or writes with `-o`.
 Folder input recursively converts SRT files to adjacent TXT files, skipping
 non-empty outputs and replacing empty outputs atomically. Each file streams
 independently, and conversion continues after individual failures.
 
-The CLI uses `tqdm` for terminal progress; the transcription service reports
+The CLI uses native terminal progress; the transcription service reports
 timeline progress through a callback without depending on terminal presentation.
 Duration metadata is read during decoding, without an extra pass through media.
-The frozen CLI bundles dynamic inference,
-tokenizer, audio preprocessing, and Hugging Face Xet dependencies through
-`local-ai-transcribe.spec`.
+Preparation display and optional profiling run on native threads. Downloading,
+compilation and inference require no helper process or interpreter.
+
+`cmake/Packaging.cmake` installs the two public executables and stages the matched
+runtime dependency closure. Linux executables locate sibling `lib/` libraries
+using an install RPATH; Windows DLLs sit beside the executables. The optional
+device-driver stack (including Level Zero) is supplied by the operating system.
+SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
+source build. Archive manifests identify every bundled file and source revision.
+The reusable PR/release-candidate workflow builds and runs CTest on both targets,
+then extracts and exercises the actual archives. Test-only process probes record
+module paths, child observations and resident memory without entering the package.
+
+The Python `.py` entrypoints, `local_ai/`, and legacy PyInstaller spec remain the
+separate v2 oracle. They can recapture fixtures under Python 3.11, but are never
+part of the native build or binary archives. Frozen fixtures carry SDK/model
+identities and exact CPU output bounds; native CTest reads them directly.

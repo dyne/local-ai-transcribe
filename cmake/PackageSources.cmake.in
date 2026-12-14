@@ -1,0 +1,4 @@
+set(FFTW_SOURCE [==[@transcribe_fftw_SOURCE_DIR@]==])
+set(SSG_SOURCE [==[@transcribe_ssg_SOURCE_DIR@]==])
+set(CURL_SOURCE [==[@transcribe_curl_SOURCE_DIR@]==])
+set(JSON_SOURCE [==[@transcribe_json_SOURCE_DIR@]==])

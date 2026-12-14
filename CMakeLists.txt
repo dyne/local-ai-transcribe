@@ -39,6 +39,7 @@ endif()
 
 add_executable(local-ai-transcribe native/main.cpp)
 target_link_libraries(local-ai-transcribe PRIVATE transcribe-cli transcribe-openvino-runtime transcribe-media)
+include(cmake/Packaging.cmake)
 if(MSVC)
     target_compile_options(local-ai-transcribe PRIVATE /W4 /permissive- /utf-8)
 else()
