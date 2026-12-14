@@ -1,4 +1,5 @@
 #include "cli.hpp"
+#include "executable_path.hpp"
 #include "openvino_runtime.hpp"
 #include <algorithm>
 #include <exception>
@@ -56,8 +57,14 @@ transcribe::FileResponse transcribe_file(const std::filesystem::path& path,
     }
     return emitted ? transcribe::FileResponse{} : transcribe::FileResponse{2, "No speech detected.", {}};
 }
-int entry(const std::vector<std::string>& arguments, const std::filesystem::path& executable) {
-    return transcribe::run_cli(arguments, std::filesystem::absolute(executable).parent_path(),
+int entry(const std::vector<std::string>& arguments) {
+    std::filesystem::path base_dir;
+    try { base_dir = transcribe::executable_path().parent_path(); }
+    catch (const std::exception& error) {
+        std::cerr << "Error: " << error.what() << '\n';
+        return 2;
+    }
+    return transcribe::run_cli(arguments, base_dir,
         [](const transcribe::CliOptions& options, const transcribe::RuntimeLogger& logger, const transcribe::PreparationStarted& preparing) {
             auto runtime = std::make_shared<transcribe::NativeWhisperRuntime>(transcribe::create_native_whisper_runtime(
                 options.runtime, transcribe::model_process_environment, logger,
@@ -73,10 +80,10 @@ int entry(const std::vector<std::string>& arguments, const std::filesystem::path
 int wmain(int argc, wchar_t** argv) {
     std::vector<std::string> arguments;
     for (int i = 1; i < argc; ++i) arguments.push_back(transcribe::path_text(argv[i]));
-    return entry(arguments, argv[0]);
+    return entry(arguments);
 }
 #else
 int main(int argc, char** argv) {
-    return entry({argv + 1, argv + argc}, argv[0]);
+    return entry({argv + 1, argv + argc});
 }
 #endif
