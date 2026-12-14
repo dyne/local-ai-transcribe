@@ -46,16 +46,16 @@ T pairwise_sum(const auto& sample, std::size_t first, std::size_t count) {
     // Copyright NumPy Developers; see third-party/NUMPY-LICENSE.txt.
     if (count < 8) {
         T sum = -0.0;
-        for (std::size_t channel = 0; channel < count; ++channel) sum += sample(first + channel);
+        for (std::size_t channel = 0; channel < count; ++channel) sum += static_cast<T>(sample(first + channel));
         return sum;
     }
     if (count <= 128) {
         std::array<T, 8> lanes;
-        for (std::size_t lane = 0; lane < lanes.size(); ++lane) lanes[lane] = sample(first + lane);
+        for (std::size_t lane = 0; lane < lanes.size(); ++lane) lanes[lane] = static_cast<T>(sample(first + lane));
         std::size_t channel = 8;
         for (; channel < count - count % 8; channel += 8) {
             for (std::size_t lane = 0; lane < lanes.size(); ++lane) {
-                lanes[lane] += sample(first + channel + lane);
+                lanes[lane] += static_cast<T>(sample(first + channel + lane));
             }
         }
         T sum = ((lanes[0] + lanes[1]) + (lanes[2] + lanes[3])) +
@@ -98,7 +98,9 @@ std::vector<float> normalize(const AVFrame& frame, bool planar) {
             // channel planes sequentially while NumPy iterates across samples.
             if (!planar || count == 1) sum += pairwise_sum<Accumulator>(channel_sample, 0, channels);
             else {
-                for (std::size_t channel = 0; channel < channels; ++channel) sum += channel_sample(channel);
+                for (std::size_t channel = 0; channel < channels; ++channel) {
+                    sum += static_cast<Accumulator>(channel_sample(channel));
+                }
             }
             sample = static_cast<float>(sum / static_cast<Accumulator>(channels));
         }

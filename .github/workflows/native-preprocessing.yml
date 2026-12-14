@@ -5,6 +5,11 @@ on:
   push:
     branches: [port/native-transcribe]
   workflow_dispatch:
+    inputs:
+      package:
+        description: Build and retain a Windows ZIP for validation
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       package:
@@ -21,14 +26,15 @@ jobs:
     env:
       PACKAGE_ONLY: ${{ inputs.package && 'true' || 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
       - name: Ensure FFmpeg build tools are available
         shell: pwsh
         run: |
-          if (-not (Test-Path C:/msys64/usr/bin/make.exe) -or -not (Test-Path C:/msys64/usr/bin/cmp.exe)) {
-            & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils
+          $missing = @('make', 'cmp', 'pkg-config') | Where-Object { -not (Test-Path "C:/msys64/usr/bin/$_.exe") }
+          if ($missing) {
+            & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
       - name: Compile the native transcriber and converter
@@ -43,7 +49,7 @@ jobs:
           $mode = if ($env:PACKAGE_ONLY -eq 'true') { @{ PackageOnly = $true } } else { @{ BuildOnly = $true } }
           ./tools/native/BuildAndPackage.ps1 -Work $work -Revision (git rev-parse HEAD) -MsysRoot C:/msys64 @mode
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ inputs.package }}
         with:
           name: local-ai-transcribe-windows-x64-${{ github.sha }}

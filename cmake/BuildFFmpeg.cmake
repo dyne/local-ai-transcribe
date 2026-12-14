@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-set(version 7.1.5)
-set(hash de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f)
+include("${CMAKE_CURRENT_LIST_DIR}/FFmpegVersion.cmake")
+set(version "${TRANSCRIBE_FFMPEG_VERSION}")
+set(hash "${TRANSCRIBE_FFMPEG_SHA256}")
 if(NOT IS_ABSOLUTE "${DESTINATION}")
     message(FATAL_ERROR "Pass an absolute DESTINATION for the native FFmpeg SDK")
 endif()
@@ -14,7 +15,7 @@ if(EXISTS "${DESTINATION}/install/.ffmpeg-sha256")
 endif()
 set(archive "${DESTINATION}/ffmpeg-${version}.tar.xz")
 if(NOT EXISTS "${archive}")
-    file(DOWNLOAD "https://ffmpeg.org/releases/ffmpeg-${version}.tar.xz" "${archive}"
+    file(DOWNLOAD "${TRANSCRIBE_FFMPEG_URL}" "${archive}"
         EXPECTED_HASH "SHA256=${hash}" TLS_VERIFY ON STATUS result TIMEOUT 180)
     list(GET result 0 status)
     if(NOT status EQUAL 0)
@@ -33,7 +34,7 @@ set(prefix "${DESTINATION}/install")
 set(options --prefix=${prefix} --disable-programs --disable-doc --disable-debug
     --disable-autodetect --disable-network --disable-x86asm --disable-static --enable-shared
     --disable-gpl --disable-nonfree --disable-version3 --disable-everything
-    --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample
+    --disable-avdevice --disable-avfilter --disable-swscale --enable-swresample
     --enable-protocol=file
     --enable-demuxer=wav,matroska,mov,mp3,flac,ogg,aac,avi,aiff,asf,mpegps,mpegts,ac3,eac3
     --enable-parser=aac,aac_latm,ac3,dca,flac,mpegaudio,opus,vorbis
@@ -42,6 +43,9 @@ if(WIN32)
     # Native MSVC ABI; bash/make only orchestrate the C compiler. No interpreter
     # generation steps, external codecs, assembler or Python are required.
     list(APPEND options --toolchain=msvc --arch=x86_64 --target-os=win64)
+    # These diagnostics come from the pinned FFmpeg C sources. Keep MSVC's
+    # diagnostics enabled for the transcriber and for other FFmpeg warnings.
+    list(APPEND options "--extra-cflags=-wd4101 -wd4113 -wd4133 -wd4267 -wd4333 -wd4334")
     execute_process(COMMAND "${shell}" -c "cygpath -u \"$1\"" -- "${prefix}"
         OUTPUT_VARIABLE posix_prefix OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE result)
     if(NOT result EQUAL 0)
@@ -55,6 +59,10 @@ endif()
 execute_process(COMMAND "${shell}" ./configure ${options} WORKING_DIRECTORY "${source}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "FFmpeg configure failed: ${result}; see ${source}/ffbuild/config.log")
+endif()
+file(STRINGS "${source}/config_components.h" opus REGEX "^#define CONFIG_OPUS_DECODER 1$")
+if(NOT opus)
+    message(FATAL_ERROR "Pinned FFmpeg must provide the Opus decoder")
 endif()
 execute_process(COMMAND "${make}" -j2 WORKING_DIRECTORY "${source}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)

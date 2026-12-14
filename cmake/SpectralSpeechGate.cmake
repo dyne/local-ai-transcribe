@@ -10,7 +10,7 @@ function(transcribe_add_spectral_gate)
     # Keep upstream generic option names local to this dependency subtree.
     # CMP0077 lets the old FFTW CMake project honor these normal variables.
     set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-    set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
     if(POLICY CMP0135)
         cmake_policy(SET CMP0135 NEW)
     endif()

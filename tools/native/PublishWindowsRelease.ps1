@@ -71,14 +71,15 @@ function Get-Release {
     $matches = @($pages | ForEach-Object { $_ } | ForEach-Object { $_ } | Where-Object { $_.tag_name -ceq $Version })
     if ($matches.Count -gt 1) { throw 'Multiple releases use the requested tag.' }
     if ($matches.Count -eq 0) { return $null }
-    $release = $matches[0]
-    if ($release.prerelease -or ($release.target_commitish -match '^[0-9a-fA-F]{40}$' -and $release.target_commitish -cne $Revision)) {
+    return $matches[0]
+}
+function Assert-Release($Release) {
+    if ($Release.id -le 0 -or $Release.tag_name -cne $Version -or $Release.prerelease -or
+        ($Release.target_commitish -match '^[0-9a-fA-F]{40}$' -and $Release.target_commitish -cne $Revision)) {
         throw 'Existing release source identity differs.'
     }
-    return $release
 }
-function Test-Assets($Release, [string]$Directory, [switch]$RequireAll) {
-    New-Item -ItemType Directory -Path $Directory | Out-Null
+function Test-Assets($Release, [switch]$RequireAll) {
     foreach ($name in $expectedAssets.Keys) {
         $assets = @($Release.assets | Where-Object { $_.name -ceq $name })
         if ($assets.Count -gt 1) { throw "Duplicate release asset: $name" }
@@ -86,44 +87,54 @@ function Test-Assets($Release, [string]$Directory, [switch]$RequireAll) {
             if ($RequireAll) { throw "Release asset is absent: $name" }
             continue
         }
-        Invoke-Gh @('release', 'download', $Version, '--repo', $Repository, '--pattern', $name, '--dir', $Directory) | Out-Null
-        $hash = (Get-FileHash -LiteralPath (Join-Path $Directory $name) -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($hash -cne $expectedAssets[$name]) { throw "Existing release asset differs: $name" }
+        if ($assets[0].state -cne 'uploaded' -or $assets[0].digest -cne "sha256:$($expectedAssets[$name])") {
+            throw "Release asset is incomplete or has a different SHA-256 digest: $name"
+        }
     }
 }
 $tag = Get-Tag
 $release = Get-Release
+if ($release) { Assert-Release $release }
 if ($release -and -not $release.draft) {
     if (-not $tag) { throw 'Published release has no matching tag.' }
-    Test-Assets $release (Join-Path $scratch 'published') -RequireAll
+    Test-Assets $release -RequireAll
     Write-Output "Verified existing $Version for $Revision; Windows ZIP SHA256 $archiveHash"
     return
 }
-if ($release) { Test-Assets $release (Join-Path $scratch 'existing') }
+if ($release) { Test-Assets $release }
 if (-not $tag) {
     Invoke-Gh @('api', '--method', 'POST', "repos/$Repository/git/refs",
         '--raw-field', "ref=refs/tags/$Version", '--raw-field', "sha=$Revision") | Out-Null
     if (-not (Get-Tag)) { throw 'Created tag was not observed.' }
 }
 if (-not $release) {
-    $notes = Join-Path $scratch 'notes.md'
     $body = "# $Version`n`nSource: $Revision`nWindows archive SHA-256: $archiveHash`n`n" +
         [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ReleaseNotes.md'))
-    [IO.File]::WriteAllText($notes, $body, [Text.UTF8Encoding]::new($false))
-    Invoke-Gh @('release', 'create', $Version, '--repo', $Repository, '--verify-tag', '--target', $Revision,
-        '--draft', '--title', $Version, '--notes-file', $notes) | Out-Null
-    $release = Get-Release
-    if (-not $release) { throw 'Created draft release was not observed.' }
+    $request = Join-Path $scratch 'release.json'
+    @{ tag_name = $Version; target_commitish = $Revision; draft = $true; name = $Version; body = $body } |
+        ConvertTo-Json -Compress | Set-Content -LiteralPath $request -Encoding utf8NoBOM
+    # Keep the ID returned by creation. The release list can omit a new draft.
+    $release = Invoke-Gh @('api', '--method', 'POST', "repos/$Repository/releases", '--input', $request) |
+        ConvertFrom-Json
+    Assert-Release $release
+    if (-not $release.draft) { throw 'Created release is not a draft.' }
 }
+$releaseId = [long]$release.id
+$releaseEndpoint = "repos/$Repository/releases/$releaseId"
 foreach ($name in $expectedAssets.Keys) {
     if (-not @($release.assets | Where-Object { $_.name -ceq $name }).Count) {
-        # No --clobber: published or partially uploaded assets are never replaced.
-        Invoke-Gh @('release', 'upload', $Version, (Join-Path $ArtifactDirectory $name), '--repo', $Repository) | Out-Null
+        # GitHub rejects an upload with the same name as an existing asset.
+        Invoke-Gh @('api', '--method', 'POST', "https://uploads.github.com/${releaseEndpoint}/assets?name=$name",
+            '-H', 'Content-Type: application/octet-stream', '--input', (Join-Path $ArtifactDirectory $name)) | Out-Null
     }
 }
-$release = Get-Release
-if (-not $release) { throw 'Release disappeared during upload.' }
-Test-Assets $release (Join-Path $scratch 'verified') -RequireAll
+$release = Invoke-Gh @('api', $releaseEndpoint) | ConvertFrom-Json
+Assert-Release $release
+Test-Assets $release -RequireAll
 if (-not (Get-Tag)) { throw 'Release tag disappeared during upload.' }
-if ($release.draft) { Invoke-Gh @('release', 'edit', $Version, '--repo', $Repository, '--draft=false') | Out-Null }
+if ($release.draft) {
+    $release = Invoke-Gh @('api', '--method', 'PATCH', $releaseEndpoint, '--field', 'draft=false') | ConvertFrom-Json
+    Assert-Release $release
+    if ($release.draft) { throw 'Release remained a draft after publishing.' }
+}
 Write-Output "Published/verified $Version for $Revision; Windows ZIP SHA256 $archiveHash"
