@@ -52,7 +52,16 @@ def test_release_and_make_use_native_distribution_pipeline():
         for removed in ("uvicorn", "faiss", "pywebview", "sounddevice", "frontend", "npm"):
             assert removed not in text
         assert "PyInstaller" not in text
-    assert "setup-python" not in native
+    # Optional v2 diagnostics run after the Python-free native gate and cannot
+    # turn a failing parity test into a successful package build.
+    native_gate = native.index('name: Configure, build, test and package with Python absent from PATH')
+    native_diagnostics = native.index('name: Opt-in native Whisper diagnostics')
+    reference_setup = native.index('uses: actions/setup-python')
+    reference_observation = native.index('name: Opt-in same-host v2 Whisper observation')
+    assert native_gate < native_diagnostics < reference_setup < reference_observation
+    guarded = "if: ${{ always() && steps.whisper_diagnostics.outputs.enabled == 'true' }}"
+    assert native.count(guarded) == 3
+    assert 'continue-on-error' not in native
 
 
 def test_release_versions_main_and_publishes_only_after_both_builds():

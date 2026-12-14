@@ -80,6 +80,32 @@ comparison requires the same CPU/export and matched SDK/settings. Observed
 texts are compatibility fixtures, not a transcription accuracy benchmark.
 GPU, NPU and Windows inference remain unobserved by this reference job.
 
+## Scoped inference diagnosis
+
+The native-distributions workflow has a `whisper_diagnostics` opt-in for a
+failed inference investigation. Native build, strict CTest and installed tests
+run first with Python absent from PATH. `tools/native/DiagnoseWhisper.ps1` then
+hashes the frozen audio and all model files, records CPU identity, SDK/plugin
+versions, Core default properties, generation defaults, actual sampled loaded
+libraries and their hashes. Separate cold/warm/default, f32, one-thread and
+AVX2-capped experiments retain raw output and oneDNN primitive creation logs.
+Core defaults and requested ISA caps alone do not prove the precision/dispatch
+of GenAI's internal compiled models. These test-only switches do not alter the
+public transcription command or the strict frozen parity verdict.
+
+Only afterward, a separate Python 3.11 venv installs the matched reference
+wheels and runs `probe_whisper.py` on that same frozen audio with the unchanged
+v2 `_create_pipeline`. It records independent cold/warm/cold observations and
+refuses changed v2 sources, models or package versions. It writes under the
+runner's diagnostic directory, never into the oracle or binary archive.
+
+During the unmerged L6 investigation, the same-repository draft PR branch
+`port/native-transcribe-ci` also selects diagnostics on Windows if JUnit records
+the exact `whisper_cpu_speech-48000_0` failure. This temporary route works before
+GitHub permits workflow dispatch from the default branch; remove it before
+accepting production packaging. Uploads explicitly allow public logs/JSON and
+failed subtitle outputs, excluding all private runtime/model caches.
+
 `python tools/reference/capture_preprocess.py` captures six additional adapter
 cases without a model, using the same Python 3.11 reference environment. It
 first verifies that `local_ai` still matches the frozen v2.2.0 commit, then
