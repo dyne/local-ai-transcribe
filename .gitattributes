@@ -4,3 +4,29 @@ tests/fixtures/reference/oracle/*.txt -text
 tests/fixtures/srt2txt/*.srt -text
 tests/fixtures/srt2txt/*.txt -text
 tests/fixtures/decode/clock/*.txt -text
+
+# Exact v2 source hashes are authoritative in the separate reference job.
+local_ai/__init__.py -text
+local_ai/cli.py -text
+local_ai/infrastructure/__init__.py -text
+local_ai/infrastructure/openvino/__init__.py -text
+local_ai/infrastructure/openvino/runtime_env.py -text
+local_ai/infrastructure/openvino/whisper.py -text
+local_ai/model_preparation.py -text
+local_ai/shared/__init__.py -text
+local_ai/shared/domain/__init__.py -text
+local_ai/shared/domain/devices.py -text
+local_ai/shared/domain/errors.py -text
+local_ai/shared/domain/models.py -text
+local_ai/slices/__init__.py -text
+local_ai/slices/voice/__init__.py -text
+local_ai/slices/voice/shared/__init__.py -text
+local_ai/slices/voice/shared/audio_processing.py -text
+local_ai/slices/voice/shared/media_decode.py -text
+local_ai/slices/voice/shared/transcript_policy.py -text
+local_ai/slices/voice/transcribe_file/__init__.py -text
+local_ai/slices/voice/transcribe_file/discovery.py -text
+local_ai/slices/voice/transcribe_file/request.py -text
+local_ai/slices/voice/transcribe_file/response.py -text
+local_ai/slices/voice/transcribe_file/service.py -text
+local_ai/slices/voice/transcribe_file/subtitles.py -text

@@ -87,7 +87,7 @@ failed inference investigation. Native build, strict CTest and installed tests
 run first with Python absent from PATH. `tools/native/DiagnoseWhisper.ps1` then
 hashes the frozen audio and all model files, records CPU identity, SDK/plugin
 versions, Core default properties, generation defaults, actual sampled loaded
-libraries and their hashes. Separate cold/warm/default, f32, one-thread and
+libraries and their hashes. Separate cold/warm/default, f32, bf16, one-thread and
 AVX2-capped experiments retain raw output and oneDNN primitive creation logs.
 Core defaults and requested ISA caps alone do not prove the precision/dispatch
 of GenAI's internal compiled models. These test-only switches do not alter the
@@ -100,7 +100,7 @@ refuses changed v2 sources, models or package versions. It writes under the
 runner's diagnostic directory, never into the oracle or binary archive.
 
 During the unmerged L6 investigation, the same-repository draft PR branch
-`port/native-transcribe-ci` also selects diagnostics on Windows when native
+`port/native-transcribe-ci` also selects diagnostics on both OSes when native
 JUnit is present, including passing runs. This temporary route works before
 GitHub permits workflow dispatch from the default branch; remove it before
 accepting production packaging. Uploads explicitly allow public logs/JSON and
