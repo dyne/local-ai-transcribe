@@ -1,0 +1,406 @@
+#if defined(_WIN32) && !defined(NOMINMAX)
+#define NOMINMAX
+#endif
+#include "cli.hpp"
+#include "native_profile.hpp"
+#include "path_casefold.hpp"
+#include "transcript_output.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <csignal>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <set>
+#include <sstream>
+#include <thread>
+#ifdef _WIN32
+#include <io.h>
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
+namespace transcribe {
+namespace {
+namespace fs = std::filesystem;
+static_assert(std::atomic<std::sig_atomic_t>::is_always_lock_free);
+std::atomic<std::sig_atomic_t> received_signal{0};
+void signal_handler(int value) { received_signal.store(value, std::memory_order_relaxed); }
+struct SignalScope {
+#ifdef _WIN32
+    using Handler = void (*)(int);
+    Handler interrupt, terminate;
+    SignalScope() : interrupt(std::signal(SIGINT, signal_handler)), terminate(std::signal(SIGTERM, signal_handler)) { received_signal = 0; }
+    ~SignalScope() { std::signal(SIGINT, interrupt); std::signal(SIGTERM, terminate); }
+#else
+    struct sigaction interrupt{}, terminate{};
+    SignalScope() {
+        received_signal = 0;
+        struct sigaction action{};
+        action.sa_handler = signal_handler;
+        sigemptyset(&action.sa_mask);
+        // Do not restart a blocked overwrite prompt after cancellation.
+        sigaction(SIGINT, &action, &interrupt); sigaction(SIGTERM, &action, &terminate);
+    }
+    ~SignalScope() { sigaction(SIGINT, &interrupt, nullptr); sigaction(SIGTERM, &terminate, nullptr); }
+#endif
+};
+std::string trim(std::string value) {
+    const auto first = value.find_first_not_of(" \t\r\n\v\f");
+    if (first == std::string::npos) return {};
+    return value.substr(first, value.find_last_not_of(" \t\r\n\v\f") - first + 1);
+}
+std::string lower(std::string value) {
+    for (char& c : value) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return value;
+}
+bool listing(const CliOptions& options) { return lower(trim(options.runtime.device_preference)) == "list"; }
+const char* usage = "usage: local-ai-transcribe [-h] [-R] [-y] [--format {srt,txt}] [options] [input_paths ...]\n";
+void help(std::ostream& out) {
+    out << usage << R"(
+Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.
+
+positional arguments:
+  input_paths           Local media files, or directories when --recursive is set.
+
+options:
+  -h, --help            show this help message and exit
+  -R, --recursive       Find eligible audio/video files recursively within input directories.
+  -y, --yes             Approve overwrite prompts for explicit files; recursive mode still skips non-empty output.
+  --format {srt,txt}    Output format (default: srt).
+  --device DEVICE       Device preference order, or 'list' (default: NPU,GPU,CPU).
+  --model MODEL         OpenVINO model directory or Hugging Face org/repo; otherwise download the device default.
+  --offline             Use local/cached models only; never download.
+  --language LANGUAGE   Whisper language token, e.g. <|en|>.
+  --chunk-seconds CHUNK_SECONDS
+                        Audio window in seconds, greater than 0 and at most 30 (default: 30).
+  --silence-detect      Enable noise reduction and speech detection (default).
+  --no-silence-detect   Disable noise reduction and speech detection.
+  --vad-mode {0,1,2,3}
+  --vad-min-speech-frames VAD_MIN_SPEECH_FRAMES
+  --vad-min-speech-ratio VAD_MIN_SPEECH_RATIO
+  --vad-min-utterance-ms VAD_MIN_UTTERANCE_MS
+  --vad-hangover-ms VAD_HANGOVER_MS
+  --output-dir OUTPUT_DIR
+                        Override the default directory for output files.
+  --profile             Record this run using optional native operation sampling (100 Hz).
+  --profile-output PROFILE_OUTPUT
+                        Profiling SVG path (default: profiles/<timestamp>.svg).
+  --verbose             Print progress to stderr.
+)";
+}
+int integer(const std::string& value) {
+    std::size_t end = 0;
+    const auto cleaned = trim(value);
+    const int parsed = std::stoi(cleaned, &end);
+    if (end != cleaned.size()) throw std::invalid_argument("invalid integer value: " + value);
+    return parsed;
+}
+double real(const std::string& value) {
+    std::size_t end = 0;
+    const auto cleaned = trim(value);
+    const double parsed = std::stod(cleaned, &end);
+    if (end != cleaned.size()) throw std::invalid_argument("invalid float value: " + value);
+    return parsed;
+}
+// argparse treats decimal negative numbers as values even for string options;
+// other leading '-' tokens (known or unknown) are options. A lone '-' is a
+// positional value. Its negative-number grammar deliberately excludes exponent
+// notation and a trailing decimal point unless supplied with explicit '='.
+bool negative_number(std::string_view value) {
+    if (value.size() < 2 || value.front() != '-') return false;
+    bool digit = false, point = false, fraction = false;
+    for (const char c : value.substr(1)) {
+        if (c >= '0' && c <= '9') { digit = true; if (point) fraction = true; }
+        else if (c == '.' && !point) point = true;
+        else return false;
+    }
+    return digit && (!point || fraction);
+}
+bool parse(const std::vector<std::string>& arguments, CliOptions& options) {
+    const std::set<std::string> flags{"--help", "--recursive", "--yes", "--offline", "--timestamps", "--silence-detect", "--no-silence-detect", "--profile", "--verbose"};
+    const std::set<std::string> values{"--format", "--device", "--model", "--language", "--chunk-seconds", "--vad-mode", "--vad-min-speech-frames", "--vad-min-speech-ratio", "--vad-min-utterance-ms", "--vad-hangover-ms", "--output-dir", "--profile-output"};
+    const auto option_like = [&](const std::string& value) {
+        if (value.size() < 2 || value.front() != '-') return false;
+        if (!value.starts_with("--") && (value[1] == 'h' || value[1] == 'R' || value[1] == 'y')) return true;
+        const auto prefix = value.substr(0, value.find('='));
+        if (flags.contains(prefix) || values.contains(prefix)) return true;
+        for (const auto& candidate : flags) if (candidate.starts_with(prefix)) return true;
+        for (const auto& candidate : values) if (candidate.starts_with(prefix)) return true;
+        return !negative_number(value) && value.find(' ') == std::string::npos;
+    };
+    bool positional = false, silence_on = false, silence_off = false;
+    for (std::size_t i = 0; i < arguments.size(); ++i) {
+        auto key = arguments[i];
+        if (positional || !option_like(key)) { options.inputs.push_back(path_from_utf8(key)); continue; }
+        if (key == "--") { positional = true; continue; }
+        if (!key.starts_with("--")) {
+            bool show_help = false;
+            for (std::size_t n = 1; n < key.size(); ++n) {
+                if (key[n] == 'h') show_help = true;
+                else if (key[n] == 'R') options.recursive = true;
+                else if (key[n] == 'y') options.yes = true;
+                else throw std::invalid_argument("unrecognized arguments: " + key);
+            }
+            if (show_help) return true;
+            continue;
+        }
+        const auto equals = key.find('=');
+        std::optional<std::string> value;
+        if (equals != std::string::npos) { value = key.substr(equals + 1); key.resize(equals); }
+        if (!flags.contains(key) && !values.contains(key)) {
+            std::vector<std::string> matches;
+            for (const auto& candidate : flags) if (candidate.starts_with(key)) matches.push_back(candidate);
+            for (const auto& candidate : values) if (candidate.starts_with(key)) matches.push_back(candidate);
+            if (matches.size() != 1) throw std::invalid_argument((matches.empty() ? "unrecognized arguments: " : "ambiguous option: ") + key);
+            key = matches.front();
+        }
+        if (flags.contains(key)) {
+            if (value) throw std::invalid_argument(key + ": ignored explicit argument '" + *value + "'");
+            if (key == "--help") return true;
+            if (key == "--recursive") options.recursive = true;
+            if (key == "--yes") options.yes = true;
+            if (key == "--offline") options.runtime.offline = true;
+            if (key == "--profile") options.profile = true;
+            if (key == "--verbose") options.verbose = true;
+            if (key == "--silence-detect") { options.preprocessing.silence_detect = true; silence_on = true; }
+            if (key == "--no-silence-detect") { options.preprocessing.silence_detect = false; silence_off = true; }
+            continue;
+        }
+        if (!value) {
+            if (i + 1 == arguments.size() || option_like(arguments[i + 1])) throw std::invalid_argument("argument " + key + ": expected one argument");
+            value = arguments[++i];
+        }
+        try {
+            if (key == "--format") {
+                if (*value != "srt" && *value != "txt") throw std::invalid_argument("invalid choice: " + *value);
+                options.format = *value == "srt" ? TranscriptFormat::srt : TranscriptFormat::txt;
+            } else if (key == "--device") options.runtime.device_preference = *value;
+            else if (key == "--model") options.runtime.model_arg = *value;
+            else if (key == "--language") options.language = *value;
+            else if (key == "--output-dir") options.output_dir = path_from_utf8(*value);
+            else if (key == "--profile-output") options.profile_output = path_from_utf8(*value);
+            else if (key == "--chunk-seconds") options.chunk_seconds = real(*value);
+            else if (key == "--vad-mode") { options.preprocessing.vad.mode = integer(*value); if (options.preprocessing.vad.mode < 0 || options.preprocessing.vad.mode > 3) throw std::invalid_argument("invalid choice: " + *value); }
+            else if (key == "--vad-min-speech-frames") options.preprocessing.vad.min_speech_frames = integer(*value);
+            else if (key == "--vad-min-speech-ratio") options.preprocessing.vad.min_speech_ratio = real(*value);
+            else if (key == "--vad-min-utterance-ms") options.preprocessing.vad.min_utterance_ms = integer(*value);
+            else if (key == "--vad-hangover-ms") options.preprocessing.vad.hangover_ms = integer(*value);
+        } catch (const std::exception& error) { throw std::invalid_argument("argument " + key + ": " + error.what()); }
+    }
+    if (silence_on && silence_off) throw std::invalid_argument("argument --no-silence-detect: not allowed with argument --silence-detect");
+    if (options.inputs.empty() && !listing(options)) throw std::invalid_argument("provide one or more input files, or use --device list");
+    if (!std::isfinite(options.chunk_seconds) || options.chunk_seconds <= 0 || options.chunk_seconds > 30)
+        throw std::invalid_argument("--chunk-seconds must be greater than 0 and at most 30");
+    return false;
+}
+fs::path output_path(const fs::path& input, const CliOptions& options) {
+    auto output = options.output_dir ? *options.output_dir / input.filename() : input;
+    output.replace_extension(options.format == TranscriptFormat::srt ? ".srt" : ".txt");
+    return output;
+}
+bool paths_alias(const fs::path& left, const fs::path& right) {
+    auto a = fs::weakly_canonical(left), b = fs::weakly_canonical(right);
+#ifdef _WIN32
+    a.make_preferred(); b.make_preferred();
+    // Planned transcript paths may not exist yet, so equivalent() alone cannot
+    // protect case aliases on Windows. Use the OS's ordinal case comparison.
+    if (CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL) return true;
+#else
+    if (a == b) return true;
+#endif
+    std::error_code error;
+    return fs::equivalent(left, right, error) && !error;
+}
+std::vector<fs::path> discover(const std::vector<fs::path>& roots) {
+    const std::set<std::string> extensions{".3g2", ".3gp", ".aac", ".ac3", ".aif", ".aiff", ".amr", ".ape", ".asf", ".au", ".avi", ".caf", ".flac", ".flv", ".m2ts", ".m4a", ".m4b", ".m4v", ".mka", ".mkv", ".mov", ".mp2", ".mp3", ".mp4", ".mpeg", ".mpg", ".mts", ".mxf", ".oga", ".ogg", ".ogv", ".opus", ".ts", ".vob", ".wav", ".wave", ".weba", ".webm", ".wma", ".wmv"};
+    for (const auto& root : roots) if (!fs::is_directory(root)) throw std::invalid_argument("Recursive input is not a directory: " + path_text(root));
+    std::vector<fs::path> files;
+    std::set<fs::path> visited;
+    const auto visit = [&](auto&& self, const fs::path& directory) -> void {
+        check_interrupted();
+        if (!visited.insert(fs::weakly_canonical(directory)).second) return;
+        std::vector<fs::path> directories, media;
+        for (const auto& entry : fs::directory_iterator(directory)) {
+            if (entry.is_symlink()) continue;
+            if (entry.is_directory()) directories.push_back(entry.path());
+            else if (extensions.contains(lower(path_text(entry.path().extension()))) && entry.is_regular_file()) media.push_back(entry.path());
+        }
+        const auto order = [](const auto& a, const auto& b) { return path_casefold(path_text(a.filename())) < path_casefold(path_text(b.filename())); };
+        std::stable_sort(media.begin(), media.end(), order); std::stable_sort(directories.begin(), directories.end(), order);
+        files.insert(files.end(), media.begin(), media.end());
+        for (const auto& child : directories) self(self, child);
+    };
+    for (const auto& root : roots) visit(visit, root);
+    return files;
+}
+int fail(std::ostream& errors, const std::string& reason, const std::vector<std::string>& details = {}, int code = 1) {
+    std::istringstream lines(reason); std::string line;
+    if (std::getline(lines, line)) errors << "Error: " << line << '\n';
+    while (std::getline(lines, line)) errors << "- " << line << '\n';
+    for (const auto& detail : details) errors << "- " << detail << '\n';
+    return code;
+}
+bool confirm(const fs::path& path, std::istream& input, std::ostream& errors) {
+    errors << "File exists: " << path_text(path) << '\n';
+    while (true) {
+        check_interrupted(); errors << "Overwrite? (Y/n) " << std::flush;
+        std::string answer;
+        if (!std::getline(input, answer)) { check_interrupted(); errors << '\n'; return false; }
+        answer = path_casefold(normalize_transcript_text(answer));
+        if (answer.empty() || answer == "y" || answer == "yes") return true;
+        if (answer == "n" || answer == "no") return false;
+        errors << "Please answer y or n.\n";
+    }
+}
+class Preparation {
+public:
+    Preparation(std::ostream& errors, bool terminal) : errors_(errors), terminal_(terminal) {}
+    void start(const std::string& device) {
+        if (started_) return;
+        started_ = true; device_ = device;
+        errors_ << "Preparing Whisper model on " << device << "...\n" << std::flush;
+        if (terminal_) worker_ = std::thread([this] {
+            std::unique_lock lock(mutex_); unsigned frame = 0;
+            while (!changed_.wait_for(lock, std::chrono::milliseconds(200), [&] { return stopped_; })) {
+                const auto glyph = "/-\\|"[frame % 4]; ++frame;
+                errors_ << "\rPreparing model (" << device_ << "): " << glyph << " elapsed " << std::fixed << std::setprecision(1) << frame * 0.2 << "s" << std::flush;
+            }
+        });
+    }
+    void finish(bool success) {
+        { std::lock_guard lock(mutex_); stopped_ = true; } changed_.notify_one();
+        if (worker_.joinable()) { worker_.join(); errors_ << '\n'; }
+        if (started_ && success) errors_ << "Model ready (" << device_ << ").\n";
+        started_ = false;
+    }
+    ~Preparation() { finish(false); }
+private:
+    std::ostream& errors_; bool terminal_, started_ = false, stopped_ = false;
+    std::string device_; std::mutex mutex_; std::condition_variable changed_; std::thread worker_;
+};
+} // namespace
+
+std::string path_text(const fs::path& path) { const auto text = path.u8string(); return {text.begin(), text.end()}; }
+fs::path path_from_utf8(std::string_view text) { return text.empty() ? fs::path(".") : fs::path(std::u8string(text.begin(), text.end())); }
+bool stderr_is_terminal() {
+#ifdef _WIN32
+    return _isatty(_fileno(stderr)) != 0;
+#else
+    return isatty(STDERR_FILENO) != 0;
+#endif
+}
+bool interruption_requested() { return received_signal != 0; }
+void check_interrupted() { if (interruption_requested()) throw Interrupted(); }
+
+int run_cli(const std::vector<std::string>& arguments, const fs::path& base_dir,
+            const CliRuntimeFactory& factory, std::istream& input, std::ostream& output,
+            std::ostream& errors, bool terminal, bool sampling_available) {
+    SignalScope signals;
+    try {
+        CliOptions options; options.runtime.base_dir = base_dir;
+        std::vector<fs::path> protected_inputs;
+        try {
+            if (parse(arguments, options)) { help(output); return 0; }
+            protected_inputs = options.inputs;
+            if (options.recursive && !options.inputs.empty()) {
+                options.inputs = discover(options.inputs);
+                if (options.inputs.empty()) throw std::invalid_argument("no eligible audio or video files found in the input directories");
+                protected_inputs = options.inputs;
+                if (!listing(options)) {
+                    std::vector<fs::path> pending;
+                    for (const auto& path : options.inputs) {
+                        const auto target = output_path(path, options);
+                        if (fs::is_regular_file(target) && fs::file_size(target) > 0) errors << "Skipped: " << path_text(path) << " (existing output: " << path_text(target) << ")\n";
+                        else pending.push_back(path);
+                    }
+                    options.inputs = std::move(pending);
+                    if (options.inputs.empty()) return 0;
+                }
+            }
+        } catch (const std::invalid_argument& error) { errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2; }
+        catch (const fs::filesystem_error& error) { errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2; }
+        const auto safe_profile_output = [&](const fs::path& profile_path) {
+            for (const auto& path : protected_inputs) {
+                if (paths_alias(profile_path, path) || paths_alias(profile_path, output_path(path, options))) {
+                    errors << "Warning: profile output would replace input or transcript; profiling disabled.\n";
+                    return false;
+                }
+            }
+            return true;
+        };
+        NativeProfile profile(options.profile, sampling_available, options.profile_output.value_or(fs::path{}), errors, safe_profile_output);
+        const StageObserver stage = [&](const char* name) { profile.stage(name); };
+        const auto start = std::chrono::steady_clock::now();
+        const auto logger = [&](const std::string& message) {
+            if (options.verbose) {
+                const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+                std::ostringstream line; line << "[transcribe t+" << std::fixed << std::setprecision(2) << elapsed << "s] " << message << '\n'; errors << line.str();
+            }
+        };
+        CliRuntime runtime;
+        try {
+            Preparation preparing(errors, terminal);
+            runtime = factory(options, logger, [&](const auto& device) { preparing.start(device); });
+            check_interrupted(); preparing.finish(true);
+        } catch (const DeviceListRequested& listed) {
+            if (listed.devices.empty()) return fail(errors, "No OpenVINO devices detected.");
+            for (const auto& device : listed.devices) errors << device << '\n';
+            return 0;
+        } catch (const ModelSetupError& error) {
+            const std::string reason = error.what();
+            return fail(errors, reason, {}, reason.starts_with("Model directory not found:") ? 2 : reason.starts_with("Failed to create WhisperPipeline on ") ? 4 : 3);
+        } catch (const std::invalid_argument& error) { return fail(errors, error.what(), {}, 2); }
+        errors << "Using device: " << runtime.device << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
+        if (options.output_dir) {
+            try { fs::create_directories(*options.output_dir); }
+            catch (const fs::filesystem_error& error) { return fail(errors, "Cannot create output directory.", {error.what()}, 2); }
+        }
+        int status = 0;
+        for (std::size_t index = 0; index < options.inputs.size(); ++index) {
+            check_interrupted(); const auto& path = options.inputs[index];
+            std::error_code file_error;
+            if (!fs::is_regular_file(path, file_error)) { fail(errors, "Input file not found or not a regular file: " + path_text(path), {}, 2); if (!status) status = 2; continue; }
+            const auto target = output_path(path, options);
+            try {
+                if (fs::weakly_canonical(target) == fs::weakly_canonical(path)) { fail(errors, "Output would replace input: " + path_text(path), {}, 2); if (!status) status = 2; continue; }
+            } catch (const fs::filesystem_error& error) { fail(errors, "Cannot write output: " + path_text(target), {error.what()}, 2); if (!status) status = 2; continue; }
+            std::unique_ptr<FilePreprocessor> preprocessor;
+            try { preprocessor = std::make_unique<FilePreprocessor>(options.preprocessing); }
+            catch (const std::exception& error) { return fail(errors, "Audio preprocessing failed.", {error.what()}, 6); }
+            try {
+                auto destination = TranscriptOutput::open(target, options.yes, options.recursive, [&] { return confirm(target, input, errors); },
+                    [&](const std::string& message) { fail(errors, "Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
+                if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; continue; }
+                TranscriptWriter writer(destination->stream(), options.format);
+                errors << "Transcribing: " << path_text(path) << '\n' << std::flush;
+                bool rendered = false;
+                const auto progress = [&](double seconds, std::optional<double> total) {
+                    check_interrupted();
+                    if (!terminal) return;
+                    std::ostringstream line; line.imbue(std::locale::classic());
+                    line << '\r' << index + 1 << '/' << options.inputs.size() << ' ' << path_text(path.filename()) << ' ' << std::fixed << std::setprecision(2) << seconds;
+                    if (total) line << '/' << std::max(*total, seconds);
+                    line << "s"; errors << line.str() << std::flush; rendered = true;
+                };
+                FileResponse response;
+                try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) { check_interrupted(); stage("output"); writer.write(cue); }, progress, stage); }
+                catch (...) { if (rendered) errors << '\n'; throw; }
+                if (rendered) errors << '\n';
+                check_interrupted();
+                if (response.exit_code) { fail(errors, path_text(path) + ": " + response.reason, response.details, response.exit_code); if (!status) status = response.exit_code; continue; }
+                stage("output"); destination->commit();
+                errors << (options.format == TranscriptFormat::srt ? "Saved subtitles: " : "Saved text: ") << path_text(target) << " (" << writer.count() << (options.format == TranscriptFormat::srt ? " cues)\n" : " segments)\n");
+            } catch (const Interrupted&) { throw; }
+            catch (const std::exception& error) { fail(errors, "Cannot write output: " + path_text(target), {error.what()}, 2); if (!status) status = 2; }
+        }
+        logger("Done"); return status;
+    } catch (const Interrupted&) { return received_signal == SIGTERM ? 143 : 130; }
+    catch (const std::exception& error) { return fail(errors, error.what(), {}, 2); }
+}
+} // namespace transcribe
