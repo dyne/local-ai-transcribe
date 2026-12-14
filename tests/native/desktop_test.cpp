@@ -1,0 +1,116 @@
+#include "cli.hpp"
+#include "desktop/job.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <numbers>
+#include <sstream>
+
+namespace {
+using namespace transcribe;
+using namespace transcribe::desktop;
+namespace fs = std::filesystem;
+
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+void spectrum_contract() {
+    require(analyze_spectrum({}).empty(), "a gated window should have no spectrum");
+    std::vector<float> signal(16000);
+    const auto quiet = analyze_spectrum(signal);
+    require(!quiet.empty(), "PCM should yield at least one display frame");
+    for (const auto& frame : quiet)
+        require(std::ranges::all_of(frame, [](float level) { return level == 0; }), "silence produced energy");
+    constexpr float tone = 1000;
+    for (std::size_t i = 0; i < signal.size(); ++i)
+        signal[i] = .25f * std::sin(2 * std::numbers::pi_v<float> * tone * i / 16000);
+    const int expected = static_cast<int>(frequency_bands * std::log(tone / lowest_frequency) /
+                                         std::log(highest_frequency / lowest_frequency));
+    for (const auto& frame : analyze_spectrum(signal)) {
+        const auto peak = std::ranges::max_element(frame);
+        require(std::abs(static_cast<int>(peak - frame.begin()) - expected) <= 1 && *peak > .7f,
+                "the spectrum missed the 1 kHz PCM tone");
+    }
+}
+
+void batch_contract(const fs::path& root) {
+    fs::create_directories(root / "nested");
+    std::ofstream(root / "existing.wav") << "first input";
+    std::ofstream(root / "existing.txt") << "keep this";
+    std::ofstream(root / "nested" / "new.WAV") << "second input";
+    std::ofstream(root / "nested" / "ignored.jpg") << "ignored";
+    std::istringstream input;
+    std::ostringstream errors;
+    std::size_t setups = 0;
+    const CliRuntimeFactory factory = [&](const auto&, const auto&, const auto& preparing) {
+        ++setups;
+        preparing("CPU");
+        return CliRuntime{"CPU", "fixture", [](const auto&, const auto&, auto&, const auto& emit,
+                                             const auto& progress, const auto& stage) {
+            stage("inference");
+            progress(0, 3.);
+            emit({.25, 1.5, "Text from test audio"});
+            progress(3., 3.);
+            return FileResponse{};
+        }};
+    };
+    CliOptions options;
+    options.inputs = {root};
+    options.recursive = true;
+    options.format = TranscriptFormat::txt;
+    std::size_t discovered = 0, skipped = 0, saved = 0, cues = 0;
+    std::vector<double> seconds;
+    BatchObserver observer;
+    observer.files_found = [&](auto count) { discovered = count; };
+    observer.file_finished = [&](auto result, const auto&) {
+        if (result == BatchFileResult::skipped) ++skipped;
+        if (result == BatchFileResult::saved) ++saved;
+    };
+    observer.cue_written = [&] { ++cues; };
+    observer.progress = [&](double value, std::optional<double> duration) {
+        require(duration == 3., "the UI did not receive the media duration");
+        seconds.push_back(value);
+    };
+    require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 0, "batch failed");
+    require(discovered == 2 && setups == 1 && skipped == 1 && saved == 1 && cues == 1, "incorrect UI counts");
+    require(seconds == std::vector{0., 3.}, "incorrect progress sequence");
+    std::string text;
+    std::ifstream existing(root / "existing.txt");
+    require(std::getline(existing, text) && text == "keep this", "existing transcript was changed");
+    std::ifstream written(root / "nested" / "new.txt");
+    require(std::getline(written, text) && text == "Text from test audio", "TXT output differs");
+
+    const auto cancelled = root / "cancel.wav";
+    std::ofstream(cancelled) << "cancel input";
+    options.inputs = {cancelled};
+    options.recursive = false;
+    options.format = TranscriptFormat::srt;
+    std::stop_source stop;
+    observer.cue_written = [&] { stop.request_stop(); };
+    require(run_batch(options, factory, input, errors, false, false, observer, stop.get_token(), true) == 130,
+            "cancellation did not interrupt the batch");
+    require(!fs::exists(root / "cancel.srt"), "a cancelled output was published");
+    for (const auto& file : fs::directory_iterator(root)) {
+        const auto name = file.path().filename();
+        require(name == "cancel.wav" || name == "existing.wav" || name == "existing.txt" || name == "nested",
+                "cancellation left a temporary transcript");
+    }
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        if (argc == 1) spectrum_contract();
+        else {
+            const auto root = fs::path(argv[1]);
+            fs::remove_all(root);
+            batch_contract(root);
+        }
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

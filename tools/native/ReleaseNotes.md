@@ -1,25 +1,15 @@
-## Breaking changes
+## Desktop transcription
 
-BREAKING CHANGE: Python entrypoints and the PyInstaller distribution are replaced
-by the native `local-ai-transcribe` and `srt2txt` executables. Extract the Windows
-ZIP and run the executables directly; no Python installation is required.
+Double-click `local-ai-transcribe.exe` to open the desktop app. The same
+executable accepts the existing command-line options when launched with
+arguments.
 
-The historical Python application and capture tools remain on the
-[`old/python-prototype` branch](https://github.com/dyne/local-ai-transcribe/tree/old/python-prototype).
+- Use the Windows file picker for one recording or choose a folder to scan its
+  subfolders.
+- Write SRT subtitles by default or switch to TXT. Transcripts are saved beside
+  the media and existing non-empty transcripts are preserved.
+- Follow batch progress, speech counts, and the live spectrum of denoised
+  audio. Stop a run while keeping completed transcripts.
 
-With an existing cached model, for example:
-
-```powershell
-.\local-ai-transcribe.exe movie.mp4 --offline
-.\srt2txt.exe movie.srt -o movie.txt
-```
-
-The default device order is NPU, GPU, CPU. NPU uses
-`OpenVINO/whisper-large-v3-turbo-int8-ov`; GPU/CPU use
-`OpenVINO/whisper-tiny-fp16-ov`. An online cache miss downloads the selected model;
-`HF_TOKEN` is supported. Offline mode requires a complete local or cached export.
-
-This release contains the Windows x64 ZIP and its SHA-256 checksum. Hardware
-drivers remain system prerequisites. Linux source builds remain supported;
-Linux release archives are deferred. CI verifies the archive hash and source
-revision without downloading models or running inference.
+This release includes the Windows x64 ZIP and its SHA-256 checksum. Extract the
+ZIP before running the executable. Linux source builds remain supported.

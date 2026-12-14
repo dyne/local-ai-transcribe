@@ -1,0 +1,350 @@
+#define CLAY_IMPLEMENTATION
+#include "workspace.hpp"
+#include "cli.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace transcribe::desktop {
+namespace {
+constexpr ImVec4 ink{.91f, .95f, .99f, 1};
+constexpr ImVec4 muted{.60f, .68f, .76f, 1};
+constexpr ImVec4 mint{.34f, .92f, .77f, 1};
+constexpr ImVec4 amber{.98f, .75f, .43f, 1};
+constexpr ImVec4 red{1, .52f, .55f, 1};
+constexpr ImU32 grid = IM_COL32(33, 54, 72, 255);
+
+std::string time_label(double seconds) {
+    const auto value = static_cast<unsigned long long>(std::max(0., seconds));
+    char time[32];
+    std::snprintf(time, sizeof(time), "%02llu:%02llu", value / 60, value % 60);
+    return time;
+}
+
+const char* status_text(const JobSnapshot& job, bool stopping) {
+    if (stopping && job.state == RunState::running) return "Stopping…";
+    switch (job.state) {
+        case RunState::idle: return "Ready";
+        case RunState::stopped: return "Stopped";
+        case RunState::finished: return "Complete";
+        case RunState::failed: return job.saved ? "Complete with errors" : "Needs attention";
+        case RunState::running: break;
+    }
+    if (job.stage == "scan") return "Scanning for media";
+    if (job.stage == "model") return "Resolving Whisper model";
+    if (job.stage == "compile") return "Preparing Whisper";
+    if (job.stage == "decode") return "Decoding audio";
+    if (job.stage == "preprocess") return "Denoising and detecting speech";
+    if (job.stage == "inference") return "Transcribing speech";
+    return "Writing transcript";
+}
+
+void text_clipped(const std::string& value, ImVec4 color, const std::string& detail = {}) {
+    const auto pos = ImGui::GetCursorScreenPos();
+    const float width = std::max(1.f, ImGui::GetContentRegionAvail().x);
+    const float height = ImGui::GetTextLineHeight();
+    const auto* begin = value.data();
+    const auto line_end = value.find('\n');
+    const auto* end = begin + std::min(line_end, value.size());
+    ImGui::Dummy({width, height});
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(pos, {pos.x + width, pos.y + height}, true);
+    draw->AddText(pos, ImGui::GetColorU32(color), begin, end);
+    draw->PopClipRect();
+    if ((!detail.empty() || line_end != std::string::npos || ImGui::CalcTextSize(begin, end, false).x > width) &&
+        ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+        ImGui::SetTooltip("%s", detail.empty() ? value.c_str() : detail.c_str());
+}
+} // namespace
+
+Workspace::Workspace(const std::filesystem::path& base_dir)
+    : clay_memory_((Clay_MinMemorySize() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t)),
+      clay_(Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
+          clay_memory_.size() * sizeof(std::max_align_t), clay_memory_.data()), {1, 1}, {})),
+      theme_(imkit::MakeTheme(imkit::ThemePreset::Midnight)) {
+    auto& io = ImGui::GetIO();
+    const auto regular = base_dir / "fonts" / "Inter-Regular.ttf";
+    const auto bold = base_dir / "fonts" / "Inter-SemiBold.ttf";
+    if (std::filesystem::is_regular_file(regular)) theme_.fonts.regular = io.Fonts->AddFontFromFileTTF(path_text(regular).c_str());
+    if (std::filesystem::is_regular_file(bold)) theme_.fonts.display = io.Fonts->AddFontFromFileTTF(path_text(bold).c_str());
+    io.FontDefault = theme_.fonts.regular;
+    auto& colors = theme_.semantic;
+    colors.canvas = {.036f, .061f, .097f, 1};
+    colors.surface = {.062f, .098f, .147f, 1};
+    colors.surfaceRaised = {.11f, .17f, .23f, 1};
+    colors.text = ink;
+    colors.textSecondary = muted;
+    colors.textDisabled = {.44f, .52f, .61f, 1};
+    colors.border = {.14f, .22f, .30f, 1};
+    colors.accent = mint;
+    colors.onAccent = {.025f, .08f, .10f, 1};
+    colors.control.rest = colors.surfaceRaised;
+    colors.control.hover = {.15f, .24f, .30f, 1};
+    colors.success = mint;
+    colors.warning = amber;
+    colors.error = red;
+    theme_.radius = {5, 8, 15};
+    theme_.typography.body = 15;
+    theme_.layout.controlHeight = 38;
+    theme_.layout.horizontalPadding = 14;
+    theme_.layout.windowPaddingX = 21;
+    theme_.layout.windowPaddingY = 18;
+    theme_.layout.spacingY = 9;
+    imkit::ResolveTheme(theme_);
+}
+
+void Workspace::draw_progress(float percent, bool indeterminate) {
+    const auto pos = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float height = unit(9);
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(pos, {pos.x + width, pos.y + height}, grid, height / 2);
+    const auto fill = [&](float from, float to, ImU32 color) {
+        if (to > from)
+            draw->AddRectFilled({pos.x + from * width, pos.y}, {pos.x + to * width, pos.y + height}, color, height / 2);
+    };
+    fill(0, percent, ImGui::GetColorU32(mint));
+    if (indeterminate && percent < 1.f) {
+        const float phase = static_cast<float>(std::fmod(ImGui::GetTime() * .65, 1.));
+        const float left = std::clamp(phase * 1.26f - .26f, 0.f, 1.f);
+        const float right = std::min(left + .22f, 1.f);
+        fill(percent + left * (1 - percent), percent + right * (1 - percent), IM_COL32(85, 154, 219, 255));
+    }
+    ImGui::Dummy({width, height});
+}
+
+void Workspace::draw_spectrum(const JobSnapshot& job, ImVec2 size) {
+    if (displayed_ != job.spectrum) {
+        displayed_ = job.spectrum;
+        spectrum_started_ = ImGui::GetTime();
+    }
+    Bands target{};
+    if (displayed_ && !displayed_->empty()) {
+        const double elapsed = (ImGui::GetTime() - spectrum_started_) * 22;
+        const auto frame = static_cast<std::size_t>(elapsed);
+        if (frame < displayed_->size()) target = (*displayed_)[frame];
+    }
+    const float dt = ImGui::GetIO().DeltaTime;
+    const float follow = 1 - std::exp(-dt * 22.f);
+    const auto a = ImGui::GetCursorScreenPos();
+    const ImVec2 b{a.x + size.x, a.y + size.y};
+    auto* draw = ImGui::GetWindowDrawList();
+    const float left = a.x + unit(16), right = b.x - unit(16);
+    const float top = a.y + unit(16), bottom = b.y - unit(31);
+    const float step = (right - left) / frequency_bands;
+    draw->AddRectFilled(a, b, IM_COL32(8, 19, 33, 255), unit(10));
+    for (int line = 0; line <= 4; ++line) {
+        const float y = std::lerp(top, bottom, line / 4.f);
+        draw->AddLine({left, y}, {right, y}, grid);
+    }
+    for (std::size_t i = 0; i < frequency_bands; ++i) {
+        levels_[i] = std::lerp(levels_[i], target[i], follow);
+        peaks_[i] = std::max(levels_[i], peaks_[i] - dt * .7f);
+        const float x = left + i * step;
+        const float bar = std::max(unit(1), step * .69f);
+        const float height = std::max(unit(2), levels_[i] * (bottom - top));
+        const auto color = ImGui::GetColorU32({.19f + .18f * levels_[i], .38f + .52f * levels_[i],
+                                             .60f + .19f * levels_[i], 1});
+        draw->AddRectFilled({x, bottom - height}, {x + bar, bottom}, color, unit(2));
+        if (peaks_[i] > .025f) {
+            const float y = bottom - peaks_[i] * (bottom - top);
+            draw->AddLine({x, y}, {x + bar, y}, ImGui::GetColorU32(mint));
+        }
+    }
+    constexpr std::array ticks{62.5f, 250.f, 1000.f, 4000.f, 8000.f};
+    constexpr std::array labels{"63 Hz", "250", "1 kHz", "4 kHz", "8 kHz"};
+    const float last_start = right - ImGui::CalcTextSize(labels.back()).x;
+    for (std::size_t i = 0; i < ticks.size(); ++i) {
+        const float ratio = std::log(ticks[i] / lowest_frequency) / std::log(highest_frequency / lowest_frequency);
+        const auto width = ImGui::CalcTextSize(labels[i]).x;
+        const float x = std::clamp(std::lerp(left, right, ratio) - width * .5f, left, right - width);
+        if (i + 1 < ticks.size() && x + width + unit(8) > last_start) continue;
+        draw->AddText({x, bottom + unit(7)}, ImGui::GetColorU32(muted), labels[i]);
+    }
+    ImGui::Dummy(size);
+}
+
+Command Workspace::draw(const JobSnapshot& job, const std::filesystem::path& selection, bool folder,
+                        int& format, bool choosing, bool stopping, std::string_view dialog_error, float scale) {
+    if (scale_ != scale) {
+        scale_ = scale;
+        imkit::ApplyTheme(theme_, scale_);
+    }
+    const bool running = job.state == RunState::running;
+    Command command = Command::none;
+    const auto* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->Pos);
+    ImGui::SetNextWindowSize(viewport->Size);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {unit(24), unit(20)});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::Begin("##TranscribeWorkspace", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleVar(2);
+    const auto origin = ImGui::GetCursorScreenPos();
+    const auto area = ImGui::GetContentRegionAvail();
+    const bool wide = area.x >= unit(780);
+    const float header_height = unit(68);
+    const float controls_height = unit(404);
+    const float signal_height = unit(366);
+    const float summary_height = unit(174);
+    const auto gap = static_cast<uint16_t>(std::round(unit(15)));
+    const float min_height = header_height + summary_height + (wide ? signal_height : controls_height + signal_height)
+        + (wide ? 2 : 3) * gap;
+    const float canvas_width = std::max(unit(320), area.x);
+    Clay_SetCurrentContext(clay_);
+    Clay_SetLayoutDimensions({canvas_width, std::max(min_height, area.y)});
+    const auto grow = CLAY_SIZING_GROW(0);
+    Clay_BeginLayout();
+    CLAY({.id = CLAY_ID("Desktop"), .layout = {.sizing = {grow, grow}, .childGap = gap, .layoutDirection = CLAY_TOP_TO_BOTTOM}}) {
+        CLAY({.id = CLAY_ID("Header"), .layout = {.sizing = {grow, CLAY_SIZING_FIXED(header_height)}}}) {}
+        CLAY({.id = CLAY_ID("Workspace"), .layout = {.sizing = {grow, grow}, .childGap = gap,
+                .layoutDirection = wide ? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM}}) {
+            CLAY({.id = CLAY_ID("Source"), .layout = {.sizing = {
+                wide ? CLAY_SIZING_FIXED(unit(296)) : grow, wide ? grow : CLAY_SIZING_FIXED(controls_height)}}}) {}
+            CLAY({.id = CLAY_ID("Spectrum"), .layout = {.sizing = {grow, wide ? grow : CLAY_SIZING_FIXED(signal_height)}}}) {}
+        }
+        CLAY({.id = CLAY_ID("Batch"), .layout = {.sizing = {grow, CLAY_SIZING_FIXED(summary_height)}}}) {}
+    }
+    Clay_EndLayout();
+    const auto pane = [&](const char* name, Clay_ElementId id, bool card, auto content) {
+        const auto box = Clay_GetElementData(id).boundingBox;
+        ImGui::SetCursorScreenPos({origin.x + std::floor(box.x), origin.y + std::floor(box.y)});
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, unit(14));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, card ? ImVec2(unit(19), unit(16)) : ImVec2(0, 0));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, card ? theme_.semantic.surface : ImVec4{});
+        const auto flags = ImGuiChildFlags_AlwaysUseWindowPadding | (card ? ImGuiChildFlags_Borders : 0);
+        if (ImGui::BeginChild(name, {std::floor(box.width), std::floor(box.height)}, flags)) content();
+        ImGui::EndChild();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(2);
+    };
+    const auto heading = [&](const char* label, float size = 20) {
+        ImGui::PushFont(theme_.fonts.display, size);
+        ImGui::TextUnformatted(label);
+        ImGui::PopFont();
+    };
+    const auto info = [](const char* label) { ImGui::TextColored(muted, "%s", label); };
+    const auto metric = [&](const char* label, const std::string& value) {
+        ImGui::TableNextColumn();
+        heading(value.c_str(), 23);
+        info(label);
+    };
+    const auto spacer = [&](float height) { ImGui::Dummy({0, unit(height)}); };
+    const auto show_path = [&](const std::string& full_path) {
+        const auto path = path_from_utf8(full_path);
+        const auto relative = folder ? path.lexically_relative(selection) : path.filename();
+        const auto display = relative.empty() || *relative.begin() == ".." ? path.filename() : relative;
+        text_clipped(path_text(display), muted, full_path);
+    };
+    const imkit::ComponentOptions button_style{.theme = &theme_};
+
+    pane("Heading", CLAY_ID("Header"), false, [&] {
+        const auto p = ImGui::GetCursorScreenPos();
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(p, {p.x + unit(54), p.y + unit(54)}, IM_COL32(18, 50, 59, 255), unit(13));
+        constexpr std::array heights{10.f, 23.f, 34.f, 19.f, 8.f};
+        for (std::size_t i = 0; i < heights.size(); ++i) {
+            const float x = p.x + unit(12 + i * 7), y = p.y + unit(27);
+            draw->AddRectFilled({x, y - unit(heights[i] * .5f)}, {x + unit(3), y + unit(heights[i] * .5f)},
+                                ImGui::GetColorU32(mint), unit(1.5f));
+        }
+        ImGui::SetCursorScreenPos({p.x + unit(69), p.y - unit(1)});
+        heading("Local AI Transcribe", 34);
+        ImGui::SetCursorScreenPos({p.x + unit(71), p.y + unit(39)});
+        info("Audio and video transcription");
+    });
+
+    pane("Source", CLAY_ID("Source"), true, [&] {
+        heading("Source");
+        const auto path = selection.empty() ? std::string{} : path_text(selection);
+        if (path.empty()) info("Choose audio, video, or a folder.");
+        else {
+            const auto name = path_text(selection.filename());
+            text_clipped(name.empty() ? path : name, ink, path);
+        }
+        ImGui::BeginDisabled(running || choosing);
+        const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * .5f;
+        if (imkit::ActionButton("Choose file", imkit::ActionVariant::Secondary, {half, 0}, button_style)) command = Command::file;
+        ImGui::SameLine();
+        if (imkit::ActionButton("Choose folder", imkit::ActionVariant::Secondary, {half, 0}, button_style)) command = Command::folder;
+        ImGui::EndDisabled();
+        if (choosing) info("Waiting for the file picker…");
+        else if (!dialog_error.empty()) text_clipped(std::string(dialog_error), red);
+        else info(folder || selection.empty() ? "Includes media in subfolders" : "Single media file");
+        spacer(5);
+        ImGui::Separator();
+        spacer(2);
+        heading("Output format", 17);
+        ImGui::BeginDisabled(running || choosing);
+        constexpr std::array formats{"SRT subtitles", "TXT text"};
+        imkit::Segmented("Output file type", &format, formats, {.theme = &theme_, .animation = &control_motion_});
+        ImGui::EndDisabled();
+        info("Saves beside each source file.");
+        info("Existing transcripts are kept.");
+        spacer(4);
+        const auto variant = running ? imkit::ActionVariant::Secondary : imkit::ActionVariant::Primary;
+        ImGui::BeginDisabled(choosing || (running ? stopping : selection.empty()));
+        if (imkit::ActionButton(running ? (stopping ? "Stopping…" : "Stop transcription") : "Start transcription",
+                                variant, {ImGui::GetContentRegionAvail().x, unit(43)}, button_style))
+            command = running ? Command::stop : Command::start;
+        ImGui::EndDisabled();
+    });
+
+    pane("Signal", CLAY_ID("Spectrum"), true, [&] {
+        heading("Audio spectrum");
+        if (running && job.spectrum) info("Denoised audio sent to Whisper");
+        else if (running && job.windows && job.stage == "preprocess") info("Detecting speech");
+        else info("Spectrum appears when speech reaches Whisper");
+        const auto avail = ImGui::GetContentRegionAvail();
+        draw_spectrum(job, {avail.x, std::max(unit(115), avail.y - unit(116))});
+        if (ImGui::BeginTable("Live metrics", 3, ImGuiTableFlags_SizingStretchSame)) {
+            const std::string speech = job.vad_frames
+                ? std::to_string(std::lround(100. * job.speech_frames / job.vad_frames)) + "%" : "—";
+            metric("Audio analyzed", time_label(job.analyzed_seconds));
+            metric("Speech frames", speech);
+            metric("Silent windows", std::to_string(job.quiet) + " / " + std::to_string(job.windows));
+            ImGui::EndTable();
+        }
+        const auto time = job.current_file.empty() ? std::string{} : time_label(job.seconds) +
+            (job.duration ? " / " + time_label(std::max(*job.duration, job.seconds)) : "");
+        if (!time.empty()) {
+            ImGui::TextColored(muted, "Current file  %s%s%s", time.c_str(),
+                               job.device.empty() ? "" : "   ·   ", job.device.c_str());
+        } else if (job.state != RunState::idle) {
+            const auto now = running ? std::chrono::steady_clock::now() : job.ended;
+            ImGui::TextColored(muted, "Elapsed  %s%s%s", time_label(std::chrono::duration<double>(now - job.started).count()).c_str(),
+                               job.device.empty() ? "" : "   ·   ", job.device.c_str());
+        }
+    });
+
+    pane("Batch", CLAY_ID("Batch"), true, [&] {
+        const auto done = job.saved + job.skipped + job.failed;
+        const float current = job.duration && *job.duration > 0 && !job.current_file.empty()
+            ? static_cast<float>(std::clamp(job.seconds / *job.duration, 0., .999)) : 0.f;
+        const float fraction = job.found ? std::min(1.f, (static_cast<float>(done) + current) / job.found) : 0.f;
+        const ImVec4 status_color = job.state == RunState::failed ? red : job.state == RunState::stopped ? amber : mint;
+        ImGui::TextColored(status_color, "%s", status_text(job, stopping));
+        ImGui::SameLine();
+        char count[80];
+        std::snprintf(count, sizeof(count), "%zu / %zu files", done, job.found);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(count).x));
+        info(count);
+        draw_progress(fraction, running);
+        if (ImGui::BeginTable("Batch metrics", 4, ImGuiTableFlags_SizingStretchSame)) {
+            metric("Saved", std::to_string(job.saved));
+            metric("Skipped", std::to_string(job.skipped));
+            metric("Errors", std::to_string(job.failed));
+            const bool text = job.state == RunState::idle ? format == 1 : job.format == TranscriptFormat::txt;
+            metric(text ? "Segments" : "Cues", std::to_string(job.cues + job.pending_cues));
+            ImGui::EndTable();
+        }
+        if (!job.error.empty()) text_clipped(job.error, red);
+        else if (!job.current_file.empty()) show_path(job.current_file);
+        else if (!job.latest_saved.empty()) show_path(job.latest_saved);
+    });
+    ImGui::End();
+    return command;
+}
+} // namespace transcribe::desktop
