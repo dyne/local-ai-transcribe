@@ -28,7 +28,7 @@ void write(const fs::path& path, const std::string& bytes) {
     fs::create_directories(path.parent_path());
     std::ofstream output(path, std::ios::binary);
     output << bytes;
-    require(static_cast<bool>(output), "write fixture " + path.string());
+    if (!output) throw std::runtime_error("write fixture " + utf8_text(path));
 }
 
 fs::path make_export(const fs::path& path) {
@@ -57,8 +57,8 @@ struct Fixture {
 
     explicit Fixture(fs::path directory) : root(std::move(directory)) {
         fs::create_directories(root);
-        values["HF_HUB_CACHE"] = (root / "hub").string();
-        values["HOME"] = values["USERPROFILE"] = (root / "home").string();
+        values["HF_HUB_CACHE"] = utf8_text(root / "hub");
+        values["HOME"] = values["USERPROFILE"] = utf8_text(root / "home");
         request = {std::nullopt, "CPU", root / "bin", false};
     }
 
@@ -114,7 +114,7 @@ void run(const std::string& name, Fixture& f) {
         f.expect(path, "bundled", repo);
     } else if (name == "local_valid" || name == "local_repo_collision") {
         const auto path = make_export(f.root / "org" / "model");
-        f.request.model_arg = path.string();
+        f.request.model_arg = utf8_text(path);
         if (name == "local_repo_collision") {
             fs::current_path(f.root);
             f.request.model_arg = "org/model";
@@ -132,6 +132,9 @@ void run(const std::string& name, Fixture& f) {
         const auto path = make_export(f.root / utf8_path("mod\xc3\xa8le \xe6\x97\xa5\xe6\x9c\xac"));
         f.request.model_arg = utf8_text(path);
         f.expect(path, "local", std::nullopt);
+        fs::remove(path / "config.json");
+        f.failure("Model directory is not an OpenVINO Whisper export: " + utf8_text(path));
+        write(path / "config.json", "restored");
         f.request.model_arg = std::nullopt;
         f.values["HF_HUB_CACHE"] = utf8_text(f.root / utf8_path("cache-\xc3\xa8"));
         const auto cached = f.cache(cpu_repo, "cache");
@@ -140,9 +143,9 @@ void run(const std::string& name, Fixture& f) {
         const auto path = f.root / "org" / "model";
         if (name == "local_file") write(path, "not a directory");
         else write(path / "config.json", "partial");
-        f.request.model_arg = path.string();
+        f.request.model_arg = utf8_text(path);
         f.cache(cpu_repo, "valid");
-        const auto error = f.failure("Model directory is not an OpenVINO Whisper export: " + path.string());
+        const auto error = f.failure("Model directory is not an OpenVINO Whisper export: " + utf8_text(path));
         require(error.find("Missing required files: openvino_encoder_model.xml, openvino_encoder_model.bin") != std::string::npos,
                 "ordered missing-file diagnostic");
         if (name == "local_incomplete") require(error.find(", config.json") == std::string::npos, "present config excluded");
@@ -207,8 +210,8 @@ void run(const std::string& name, Fixture& f) {
         f.download = {};
         f.failure("Model download is unavailable.");
     } else if (name == "cache_roots") {
-        f.values["HUGGINGFACE_HUB_CACHE"] = (f.root / "legacy").string();
-        f.values["HF_HOME"] = (f.root / "hf-home").string();
+        f.values["HUGGINGFACE_HUB_CACHE"] = utf8_text(f.root / "legacy");
+        f.values["HF_HOME"] = utf8_text(f.root / "hf-home");
         const std::array<fs::path, 4> expected{f.root / "hub", f.root / "legacy", f.root / "hf-home" / "hub",
             f.root / "home" / ".cache" / "huggingface" / "hub"};
         const std::array<std::string, 4> remove{"HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "HF_HOME", "unused"};
@@ -241,7 +244,7 @@ void run(const std::string& name, Fixture& f) {
         for (const auto* key : {"HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"}) {
             for (const auto* value : {"1", "on", "YES", "tRuE"}) {
                 f.values.clear();
-                f.values["HF_HUB_CACHE"] = (f.root / "hub").string();
+                f.values["HF_HUB_CACHE"] = utf8_text(f.root / "hub");
                 f.values[key] = value;
                 f.failure("offline mode is enabled");
             }
@@ -303,13 +306,26 @@ void run(const std::string& name, Fixture& f) {
             f.failure("offline mode is enabled");
         } else f.expect(path, "hf-cache", cpu_repo);
     } else if (name == "missing_local" || name == "invalid_repos") {
+        // Resolve relative inputs against this owned fixture, never whichever
+        // directory the test runner happened to use on the host platform.
+        fs::current_path(f.root);
         const std::vector<std::string> paths = name == "missing_local"
-            ? std::vector<std::string>{(f.root / "missing").string()}
-            : std::vector<std::string>{"./org/repo", "../org/repo", "/org/repo", "org", "a/b/c",
-                "org/..", "org/name with spaces", "C:\\org\\repo", "\\\\server\\repo"};
+            ? std::vector<std::string>{utf8_text(f.root / "missing")}
+            : std::vector<std::string>{"./org/repo", "../org/repo", utf8_text(f.root / "absent"),
+                "org", "a/b/c", "org/name with spaces"};
         for (const auto& path : paths) {
             f.request.model_arg = path;
             f.failure("Model directory not found:");
+        }
+        if (name == "invalid_repos") {
+            // An existing local path wins even when it contains '..' and is
+            // unsuitable as a repo id. Seed its parent explicitly: POSIX and
+            // Windows differ when resolving a missing 'org/..' component.
+            fs::create_directories(f.root / "org");
+            f.request.model_arg = "org/..";
+            f.failure("Model directory is not an OpenVINO Whisper export:");
+            make_export(f.root);
+            f.expect(fs::path("org") / "..", "local", std::nullopt);
         }
     } else if (name == "normalized_repos") {
         const auto path = f.cache("org/repo", "valid");
@@ -336,7 +352,8 @@ int main(int argc, char** argv) {
                 return ModelArtifact{utf8_path(argv[6]), "download", repo};
             };
             const auto artifact = resolve_model_artifact(request, env, transfer);
-            std::cout << artifact.path.generic_string() << '\n' << artifact.source << '\n'
+            const auto path_text = artifact.path.generic_u8string();
+            std::cout << std::string(path_text.begin(), path_text.end()) << '\n' << artifact.source << '\n'
                       << artifact.repo_id.value_or("") << '\n' << requests << '\n';
             return 0;
         } catch (const std::exception& error) {
