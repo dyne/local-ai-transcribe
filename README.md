@@ -117,15 +117,20 @@ without leaving an empty output file.
 
 ## Convert existing subtitles to text
 
-`srt2txt.py` is a standalone Python 3 script with no external dependencies. It
+The native `srt2txt` companion (`srt2txt.exe` on Windows) runs without Python. It
 removes cue numbers, time codes, and basic SRT styling, and joins wrapped caption
 lines into one text line per cue. Numeric captions are preserved.
 
 ```powershell
-py -3.11 .\srt2txt.py movie.srt
-py -3.11 .\srt2txt.py movie.srt -o movie.txt
-py -3.11 .\srt2txt.py "C:\Videos"
+.\srt2txt.exe movie.srt
+.\srt2txt.exe movie.srt -o movie.txt
+.\srt2txt.exe "C:\Videos"
 ```
+
+On Linux use `./srt2txt` with the same arguments. These commands replace
+`python srt2txt.py`; the Python script remains the separate v2 compatibility
+oracle. Build the companion with `cmake --build <build-dir> --target srt2txt`
+after configuring CMake. Its native tests run through CTest on both platforms.
 
 For a single file, text is printed to stdout unless `-o` specifies a UTF-8 output
 file. Empty outputs are replaced; non-empty outputs are preserved.
