@@ -2,6 +2,7 @@
 #include <openvino/genai/version.hpp>
 #include <openvino/genai/whisper_pipeline.hpp>
 #include <openvino/openvino.hpp>
+#include "openvino_runtime.hpp"
 
 #include <bit>
 #include <cmath>
@@ -64,23 +65,18 @@ std::vector<float> read_audio(const std::filesystem::path& path) {
 std::unique_ptr<ov::genai::WhisperPipeline> make_pipeline(
     const std::filesystem::path& model, const std::string& device,
     const std::filesystem::path& cache, bool& fallback) {
-    std::filesystem::create_directories(cache);
-    std::cerr << "attempt=static device=" << device << " cache=" << cache.string() << '\n';
-    try {
-        return std::make_unique<ov::genai::WhisperPipeline>(
-            model, device, ov::AnyMap{{"STATIC_PIPELINE", true}, {"CACHE_DIR", cache.string()}});
-    } catch (const std::exception& error) {
-        std::cerr << "static_error=" << error.what() << '\n';
-        if (device != "CPU") {
-            throw;
-        }
-    }
-    fallback = true;
-    const auto retry_cache = cache / "fallback";
-    std::filesystem::create_directories(retry_cache);
-    std::cerr << "attempt=fallback device=CPU cache=" << retry_cache.string() << '\n';
-    return std::make_unique<ov::genai::WhisperPipeline>(
-        model, device, ov::AnyMap{{"CACHE_DIR", retry_cache.string()}});
+    auto result = transcribe::create_native_pipeline(model, device, cache,
+        [](const transcribe::PipelineEvent& event) {
+            if (event.error) {
+                std::cerr << (event.attempt.static_pipeline ? "static_error=" : "fallback_error=") << *event.error << '\n';
+            } else {
+                const auto bytes = event.attempt.cache_dir.u8string();
+                std::cerr << "attempt=" << (event.attempt.static_pipeline ? "static" : "fallback")
+                          << " device=" << event.attempt.device << " cache=" << std::string(bytes.begin(), bytes.end()) << '\n';
+            }
+        });
+    fallback = !result.attempt.static_pipeline;
+    return std::move(result.pipe);
 }
 } // namespace
 

@@ -49,6 +49,113 @@ This workflow does not publish releases or tags. A workflow definition and
 local Linux results do not establish Windows execution; completion of this
 platform gate requires successful jobs for the actual candidate on both OSes.
 
+## Model selection and shared cache
+
+`transcribe-models` validates the same ten files as the v2 resolver. Explicit
+local paths take precedence and fail with ordered missing-file diagnostics when
+incomplete. Explicit `org/repo` selections keep their identity. With no model,
+NPU selects `OpenVINO/whisper-large-v3-turbo-int8-ov` and GPU/CPU select
+`OpenVINO/whisper-tiny-fp16-ov`: the resolver tries the export beside the
+executable, then the shared Hub cache. Within a repository cache it prefers a
+valid `refs/main`, then valid snapshots by descending directory modification
+time, skipping stale refs, partial exports and broken blob links. Both Hub
+relative blob links and Windows plain-file snapshots work.
+
+The cache-root order is `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME/hub`,
+then `~/.cache/huggingface/hub`. Empty overrides are ignored. `--offline`,
+`HF_HUB_OFFLINE` and the Hub-compatible `TRANSFORMERS_OFFLINE` prevent transfers.
+Hub truth values are `1`, `ON`, `YES`, `TRUE` without case sensitivity; the first
+nonempty offline environment variable wins. Online cache hits also make no
+transfer requests. The injected download boundary receives `HF_TOKEN` before
+`HUGGINGFACE_HUB_TOKEN` and runs only on an online cache miss. Application CLI
+integration remains separate work.
+
+`download_hub_export` uses pinned libcurl 8.24.0 and nlohmann JSON 3.12.0.
+`cmake/HubDownload.cmake` verifies both source archive hashes, builds static
+libcurl with Schannel on Windows or OpenSSL on Linux, and retains dependency
+notices and `hub-download-versions.txt`. Linux builds need OpenSSL development
+headers/libraries; Windows uses native BCrypt for file digests. The upstream
+[curl CMake guide](https://curl.se/docs/install.html) and
+[Hub API](https://huggingface.co/docs/hub/api) describe the source interfaces.
+
+The downloader resolves `main` once to an immutable commit and requests every
+file listed in that revision, including auxiliary files with UTF-8 names and
+interior spaces. Repo IDs retain their stricter syntax. It checks lengths,
+available LFS SHA256 and Git blob SHA1 digests, and rejects unsafe components,
+Windows forbidden/reserved names and ASCII case collisions. It also checks the
+actual staged namespace for aliases before writing, so Unicode case aliases on
+a Windows volume cannot overwrite an already verified file. Files stream into
+private staging directories.
+Transient HTTP/partial-transfer failures have bounded retries. Redirects use
+fresh handles and attach the bearer only at the exact Hub origin; URL userinfo,
+non-HTTPS production requests and token control characters are rejected.
+The explicit test transport allows HTTP only on loopback addresses.
+
+An OS file lock coordinates native processes per repository. Only fully verified
+snapshots are renamed into place, followed by atomic replacement of `refs/main`.
+Existing valid snapshots survive failures. Existing partial snapshots are
+preserved under a backup name when replaced. POSIX snapshots use relative links
+to content-addressed blobs; Windows publishes ordinary files. Crash leftovers
+remain unreferenced staging data, rather than published partial exports.
+The development probe exercises this resolver without Python or OpenVINO:
+
+```sh
+build/native-preprocessing/native-model-fetch --repo OpenVINO/whisper-tiny-fp16-ov --cache /absolute/owned/hub --trace
+```
+
+`--trace` prints only response origins, status and byte counts, never bearer
+tokens or signed URL queries. `--offline` reuses that cache. The existing native
+workflow runs controlled C++ HTTP fixtures for authentication, redirects,
+retry, integrity failures, concurrent processes and publication without an
+interpreter. Filter them with `ctest --test-dir build/native-preprocessing -R '^hub_'`.
+Linux additionally builds the uninstalled `deny-network-run` development helper,
+which applies a child-only kernel filter for network-denied smoke checks.
+
+These tests build in the preprocessing-only configuration without OpenVINO,
+FFmpeg, a model or an interpreter. The existing Linux/Windows workflow includes
+them in its interpreter-free CTest step. Run just resolver contracts with:
+
+```sh
+ctest --test-dir build/native-preprocessing -R '^models_' --no-tests=error --output-on-failure
+```
+
+For development, `tools/reference/compare_models.py NATIVE_TEST_EXECUTABLE NEW_WORK_DIR`
+checks that the Python model/error sources still match v2.2.0, seeds owned dummy
+exports and compares native results against the actual Hub local-only lookup
+and v2 resolver. It covers warm/offline reuse, refs, partial exports, blob links,
+file copies, cache overrides and controlled transfer requests. Its Python and
+Hub dependencies stay outside CMake and the native runtime. Synthetic exports
+prove selection and diagnostics; they do not prove inference or HTTP transfer.
+
+## Runtime selection and pipeline configuration
+
+`transcribe-runtime-policy` preserves the v2 setup order: enumerate devices,
+resolve the model, prepare a compilation cache, then construct the pipeline.
+`list` returns the enumerated names before model lookup, environment/cache
+lookup or compilation. Preference strings accept only `NPU`, `GPU`, `CPU` or
+`list`, without case sensitivity. Empty comma fields are ignored and order is
+retained. A reported device such as `GPU.0` satisfies the `GPU` preference and
+selects the base kind, so the existing device-specific model defaults apply.
+
+Compilation caches stay separate from the Hub cache. Windows uses
+`LOCALAPPDATA/local-ai-transcribe/cache/openvino/DEVICE`, falling back to
+`~/AppData/Local`; other hosts use
+`XDG_CACHE_HOME/local-ai-transcribe/openvino/DEVICE`, falling back to `~/.cache`.
+The first constructor receives `STATIC_PIPELINE=true` and `CACHE_DIR`. Only a
+failure on the selected `CPU` retries: on CPU again, omitting `STATIC_PIPELINE`
+and using `CACHE_DIR/fallback`. GPU/NPU failures do not select another device.
+
+The SDK adapter and `native-whisper-probe` share this policy. The development
+`native-runtime-probe --device list` lists names on stderr;
+`native-runtime-probe --offline` prepares the default available runtime and
+reports the resolved model/cache configuration. `--describe` records native
+SDK/plugin versions and device/driver properties without loading a model.
+Build these targets with the pinned SDK configuration below. The injected
+`device-config-test` runs in the existing no-model Windows/Linux CI job and
+requires no SDK or interpreter. `tools/reference/compare_devices.py` compares
+selection, setup order, constructor arguments and cache paths against unchanged
+v2.2.0 using synthetic pipelines; it is development-only Python instrumentation.
+
 ## Ordered preprocessing adapter
 
 `FilePreprocessor` wraps one SSG instance per file. `preprocess_file` accepts a
