@@ -1,0 +1,24 @@
+#pragma once
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <ostream>
+#include <string>
+
+namespace transcribe {
+// Exclusive creation and same-directory replacement preserve existing output
+// until a complete successful transcript is closed. Destruction removes partials.
+class TranscriptOutput {
+public:
+    static std::unique_ptr<TranscriptOutput> open(const std::filesystem::path& path,
+        bool assume_yes, bool recursive, const std::function<bool()>& confirm,
+        const std::function<void(const std::string&)>& cleanup_error = {});
+    ~TranscriptOutput();
+    std::ostream& stream();
+    void commit();
+private:
+    struct Impl;
+    explicit TranscriptOutput(std::unique_ptr<Impl> impl);
+    std::unique_ptr<Impl> impl_;
+};
+} // namespace transcribe

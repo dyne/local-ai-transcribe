@@ -309,6 +309,31 @@ the source tree also matched with `PATH=/nonexistent`; loader captures showed
 the native runtime, GenAI, tokenizers and CPU plugin, with zero Python libraries.
 This verifies the probe with an external SDK, not a finished application package.
 
+## Native batch CLI
+
+The full build also produces `local-ai-transcribe`. Its file, recursive,
+overwrite, SRT/TXT and device/model options follow the v2.2.0 CLI contract:
+
+```sh
+build/native-probe/local-ai-transcribe speech.wav --device CPU \
+  --model /absolute/export --offline --language '<|en|>'
+```
+
+Use the SDK loader paths shown below for a direct run. One runtime serves the
+batch; preprocessing belongs to each file. Outputs are UTF-8 with LF endings,
+existing files survive failed replacements, and diagnostics/progress use stderr.
+The `cli_*` dependency-light tests exercise the production CLI engine through a
+test adapter as subprocesses. With `TRANSCRIBE_REFERENCE_MODEL` set, the ten
+`cli_cpu_*` cases additionally compare real SRT/TXT output with the frozen oracle.
+
+`--profile` enables optional in-process operation sampling at 100 Hz and writes
+an SVG to `--profile-output` or `profiles/<timestamp>.svg`. It samples the active
+operation and process CPU time, without collecting call stacks or attaching a
+debugger. This backend needs no perf/ptrace privileges. Configure with
+`-DTRANSCRIBE_NATIVE_PROFILING=OFF` to disable it; requesting profiling then
+prints a warning and transcription continues. This is source-level CLI
+validation; distribution packaging remains separate.
+
 For a direct Linux run, provide the SDK runtime and TBB loader paths:
 
 ```sh
