@@ -34,4 +34,12 @@ if(TRANSCRIBE_REFERENCE_MODEL)
         "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-cpu/batch"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunNativeBatch.cmake")
     set_tests_properties(cli_cpu_batch PROPERTIES TIMEOUT 120)
+    add_test(NAME cli_cpu_executable_bundle COMMAND "${CMAKE_COMMAND}"
+        "-DCLI=$<TARGET_FILE:local-ai-transcribe>" "-DNAME=$<TARGET_FILE_NAME:local-ai-transcribe>"
+        "-DMODEL=${TRANSCRIBE_REFERENCE_MODEL}"
+        "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/reference/speech-48000.wav"
+        "-DORACLE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/reference/oracle/speech-48000.txt"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-cpu/executable-bundle"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunNativeExecutableBundle.cmake")
+    set_tests_properties(cli_cpu_executable_bundle PROPERTIES TIMEOUT 180)
 endif()

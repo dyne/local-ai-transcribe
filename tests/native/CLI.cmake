@@ -6,6 +6,12 @@ target_link_libraries(cli-test-driver-no-profile PRIVATE transcribe-cli)
 add_executable(path-casefold-test tests/native/path_casefold_test.cpp)
 target_link_libraries(path-casefold-test PRIVATE transcribe-cli)
 add_test(NAME cli_unicode_casefold COMMAND path-casefold-test)
+add_executable(executable-path-test tests/native/executable_path_test.cpp)
+target_link_libraries(executable-path-test PRIVATE transcribe-executable-path)
+add_test(NAME cli_executable_location COMMAND "${CMAKE_COMMAND}"
+    "-DPROBE=$<TARGET_FILE:executable-path-test>" "-DNAME=$<TARGET_FILE_NAME:executable-path-test>"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-tests/executable-location"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/ExecutablePath.cmake")
 if(MSVC)
     target_compile_options(cli-test-driver PRIVATE /utf-8)
     target_compile_options(cli-test-driver-no-profile PRIVATE /utf-8)
