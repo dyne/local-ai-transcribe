@@ -10,8 +10,8 @@ Documents RAG, or OCR services are required.
 
 ## Install
 
-Extract `local-ai-transcribe-windows-x64.zip` or
-`local-ai-transcribe-linux-x64.tar.gz` into a writable application directory.
+The first public release is Windows-only. Extract
+`local-ai-transcribe-windows-x64.zip` into a writable application directory.
 Each archive contains `local-ai-transcribe` and `srt2txt` (`.exe` on Windows),
 their native libraries, notices, source information and file checksums.
 Run the commands from that directory, or use their absolute paths. Python,
@@ -22,7 +22,9 @@ PyInstaller, pip and model conversion tools are not required.
 .\local-ai-transcribe.exe --device list
 ```
 
-On Linux use `./local-ai-transcribe` and `./srt2txt`. The Linux distribution
+Linux source builds remain supported; packaging and validation of
+`local-ai-transcribe-linux-x64.tar.gz` are deferred until a future Linux release.
+For Linux builds use `./local-ai-transcribe` and `./srt2txt`. The Linux build
 targets x64 systems with glibc 2.39 or newer (Ubuntu 24.04), and uses the system
 CA trust store for HTTPS. Windows requires x64 Windows 10/11 or Windows Server.
 GPU/NPU use also requires the appropriate Intel device drivers; the NPU stack
@@ -315,16 +317,15 @@ GitHub Actions runs `.github/workflows/native-preprocessing.yml` on Linux and
 Windows with `TRANSCRIBE_PREPROCESS_ONLY=ON`: preprocessing, synthetic cache/Hub
 fixtures, device policy, transcript, CLI and converter contracts. It never
 acquires the OpenVINO SDK, downloads real models, runs inference or builds
-application archives. Automatic tagging and publication are held until the
-release workflow can verify the locally validated archive pair against its
-source SHA and hashes.
+application archives. Automatic tagging and publication remain held. Before
+future Windows publication, the release workflow must verify the exact source
+SHA, Windows archive hash, extracted NPU and installed-check evidence.
 
-Run `BuildAndPackage.ps1` on each local validation host. The Windows release
-accuracy gate is the installed NPU check above. Both platform archives need
-passing model-independent installed evidence before publication; Linux validation
-requires an accessible Linux host, and a Linux NPU claim additionally requires
-an actual NPU transcript check. A reviewed draft PR may be staged before that
-Linux publication gate. Optional strict CPU diagnostics retain the frozen v2
+Run `BuildAndPackage.ps1` locally on Windows for the first public release. Its
+accuracy gate is the installed NPU check above, alongside the model-independent
+installed checks. Linux build support and hosted CI remain available; Linux
+packaging and validation are deferred until a future Linux release. Any future
+Linux NPU claim requires an actual NPU transcript check. Optional strict CPU diagnostics retain the frozen v2
 corpus and report their failures independently. Process/module
 observations sample every 10 ms and are not a kernel trace of transient processes.
 Record the archive hashes, source SHA, model revisions, devices and hardware gaps.

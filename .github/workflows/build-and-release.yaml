@@ -10,11 +10,12 @@ permissions:
 
 jobs:
   held:
-    name: Publication awaits locally validated archives
+    name: Publication awaits a locally validated Windows archive
     runs-on: ubuntu-latest
     steps:
       - name: Explain release hold
         run: |
           echo 'Automatic tagging and publication are held during the native cutover.'
-          echo 'Build and validate both archives locally with tools/native/BuildAndPackage.ps1.'
-          echo 'Publication requires source SHA and archive hash verification in the release workflow.'
+          echo 'The first public release is Windows-only; validate its archive locally with tools/native/BuildAndPackage.ps1.'
+          echo 'Future publication requires the exact source SHA, Windows archive hash, extracted NPU and installed-check evidence.'
+          echo 'Linux packaging and validation are deferred until a future Linux release.'

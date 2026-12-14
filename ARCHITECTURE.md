@@ -89,8 +89,11 @@ source tree. Test-only process probes record module paths, child observations
 and resident memory without entering the package. `SmokeNpu.ps1` records local
 device enumeration, actual offline NPU selection, snapshot revision when known,
 and exact confirmed transcription for the NPU release accuracy gate. Strict CPU
-parity remains an opt-in diagnostic. Automatic publication is held
-pending source-SHA/archive-hash checks for the locally validated archive pair.
+parity remains an opt-in diagnostic. The first public release is Windows-only.
+Automatic tagging and publication remain held; future Windows publication requires
+the exact source SHA, Windows archive hash, extracted NPU and installed-check
+evidence. Linux build support and hosted checks remain available; Linux packaging
+and validation are deferred until a future Linux release.
 
 The Python application, PyInstaller spec and reference capture tools are archived
 on the `old/python-prototype` branch. Reference reproduction uses that branch in
