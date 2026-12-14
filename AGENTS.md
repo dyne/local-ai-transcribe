@@ -2,30 +2,34 @@
 
 ## Scope and approach
 
-This repository builds **local-ai-transcribe**, a Python 3.11 CLI for one or more
-local audio/video files. Prefer the simplest viable approach, native docstrings,
-and existing algorithms. Do not add dependencies unless asked.
+This repository builds **local-ai-transcribe**, a C++20 CLI and native `srt2txt`
+companion for local audio/video files. Prefer existing algorithms and simple
+feature boundaries. Do not add dependencies unless requested.
 
-Use pragmatic VSA + REPR + ports/adapters: keep file transcription under its
-slice, domain rules in shared/domain, and OpenVINO/PyAV IO in adapters. Avoid
+Use pragmatic VSA + REPR + ports/adapters: keep batch orchestration, runtime
+policy, model resolution, decoding, preprocessing and output cohesive. Avoid
 adding infrastructure or abstractions without a concrete need.
 
 ## Entrypoints and boundaries
 
-- `local-ai-transcribe.py`: thin public entrypoint.
-- `local_ai/cli.py`: CLI parsing, batch execution, and transcript output.
-- `local_ai/shared/domain/devices.py`: NPU/GPU/CPU preference and enumeration.
-- `local_ai/shared/domain/models.py`: model validation, cache, and download.
-- `local_ai/infrastructure/openvino/`: runtime setup and Whisper construction.
-- `local_ai/slices/voice/transcribe_file/`: per-file request/service/response.
-- `local_ai/slices/voice/shared/`: decoding, preprocessing, transcript policy.
+- `native/main.cpp`, `native/cli.*`: public native entrypoint and batch execution.
+- `native/runtime_policy.*`, `native/openvino_runtime.*`: device/setup boundaries.
+- `native/models.*`, `native/hub_download.*`: native cache and HTTPS download.
+- `native/media_decode.*`, `native/preprocess.*`: FFmpeg and SSG adapters.
+- `native/transcript.*`, `native/transcript_output.*`: policy and atomic output.
+- `native/srt2txt*`: standalone UTF-8 streaming companion.
+- `cmake/`, `tools/native/`: native dependency acquisition/build/package flow.
+- `.py` entrypoints, `local_ai/`, and `.spec`: separate Python 3.11 v2 oracle;
+  never import, generate with, or package them in native delivery.
 
 Desktop/browser UI, microphone streaming, Documents, and OCR are intentionally
 out of scope. Do not restore these dependencies for file transcription.
 
 ## Invariants
 
-- Use Python 3.11 for install, test, profiling, and packaging.
+- Configure, compile, test, profile and package native delivery without Python.
+  Use the pinned native SDK and source dependencies; no Python SDK extraction,
+  model conversion, embedded interpreter or Python helper process is permitted.
 - Keep inference on OpenVINO GenAI and audio mono float32 at 16000 Hz.
 - Always use Whisper's `transcribe` task; do not expose translation options.
 - `-R` / `--recursive` takes directories and discovers eligible media recursively,
@@ -39,9 +43,8 @@ out of scope. Do not restore these dependencies for file transcription.
 - Print selected device and resolved model path to stderr.
 - Load one runtime per batch, reset preprocessing per file, continue after file
   errors, and return nonzero if any file fails.
-- Model preparation uses an indeterminate spinner, not a percentage. Its helper
-  process only renders terminal activity; compilation and inference stay in the
-  main process. Keep freeze_support() before CLI imports in the frozen entrypoint.
+- Model preparation uses an indeterminate display thread, not a percentage.
+  Compilation and inference remain in the main process.
 - Write UTF-8 output beside each input: `--format srt` (default) produces `.srt`
   subtitles; `--format txt` produces plain `.txt` speech segments without timestamps.
   `--output-dir` is an optional location override. Replace 0-byte outputs without
@@ -54,27 +57,32 @@ out of scope. Do not restore these dependencies for file transcription.
 - Always request Whisper segment timestamps and preserve the original media
   timeline, including audio/video offsets and skipped silence.
 - Remove incomplete subtitles on failure or interruption. Diagnostics go to stderr.
-- Render terminal progress with tqdm on stderr, disabled for redirected output;
+- Render native terminal progress on stderr, disabled for redirected output;
   keep progress callbacks independent of terminal presentation in the service.
-- Keep srt2txt.py standalone and standard-library-only; include it in release archives.
+- Ship the standard-library-only native `srt2txt` companion in release archives.
   Folder input converts SRT files recursively to adjacent TXT files, skipping
   non-empty outputs and replacing empty ones without asking.
 
 ## Validation and packaging
 
-Use pytest for changed logic. Run:
+Use CMake/CTest for native behavior. Configure an out-of-source build with the
+pinned SDK/FFmpeg prefixes and `TRANSCRIBE_REFERENCE_MODEL` for real inference.
+Enable ccache when available. Run `cmake --build <build> --parallel 2 --verbose`
+and `ctest --test-dir <build> --no-tests=error --output-on-failure`.
 
-1. `.venv\Scripts\python.exe -m pytest`
-2. `.venv\Scripts\python.exe -m py_compile local-ai-transcribe.py local_ai/cli.py`
-3. A local CPU file smoke test when inference behavior changes:
-   `.venv\Scripts\python.exe local-ai-transcribe.py <file> --device CPU --model <model_dir> --offline`
-4. For packaging changes, build `local-ai-transcribe.spec` and run the resulting
-   executable with `--help` and a local file when available.
+Packaging changes require `native-package` and `tests/native/InstalledPackage.cmake`
+against the extracted archive outside the source tree, with Python absent from
+PATH. Keep the two existing archive names and executable names. Preserve matched
+GenAI/runtime/tokenizer libraries, device plugins, native codecs, TLS libraries,
+notices and source identities. Hardware drivers are system prerequisites.
+Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packages.
 
-On Linux use `.venv/bin/python`. `make test` runs pytest; `make build` freezes the
-CLI. Keep runtime installs in GNUmakefile, README.md, and the release workflow
-aligned with the checked-in spec. The workflow uses that spec directly. Preserve
-OpenVINO/tokenizer libraries and Hugging Face Xet binaries/data in frozen builds.
+`tools/native/BuildAndPackage.ps1` and the reusable native-distributions workflow
+run both platforms. Keep GNUmakefile and README aligned. Native fixtures are
+committed reference bytes; use `-text` Git attributes for serialized SRT/TXT,
+and construct explicit newline fixtures with binary copies, not host text writes.
+Reference-only checks use Python 3.11 in a separate environment (`make reference-test`);
+they do not substitute for native or extracted-artifact tests.
 
 Untracked models, tools, and runtime data are user-owned. Do not remove them as
 part of implementation cleanup.

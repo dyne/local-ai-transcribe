@@ -16,4 +16,12 @@ if(NOT status EQUAL 1 OR NOT error MATCHES "attempt=static device=NO_SUCH_DEVICE
    error MATCHES "attempt=fallback")
     message(FATAL_ERROR "An unsupported non-CPU device must fail without same-device CPU fallback")
 endif()
+execute_process(COMMAND "${PROBE}" --model "${MODEL}" --audio "${AUDIO}"
+    --cache "${WORK}/invalid-profile-cache" --diagnostic-profile typo RESULT_VARIABLE status
+    OUTPUT_FILE "${WORK}/profile.stdout" ERROR_FILE "${WORK}/profile.stderr")
+file(READ "${WORK}/profile.stderr" error)
+if(NOT status EQUAL 1 OR NOT error MATCHES "Unknown diagnostic profile" OR error MATCHES "attempt=" OR
+   EXISTS "${WORK}/invalid-profile-cache")
+    message(FATAL_ERROR "Unknown diagnostic profile must fail before pipeline/cache preparation")
+endif()
 message(STATUS "Malformed input rejected; non-CPU failure did not retry")

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Configure source dependencies, resolver, device policy, transcript and CLI tests
+      - name: Configure source dependencies, resolver, device policy, transcript, CLI and SRT converter tests
         shell: pwsh
         run: |
           $options = @('-DTRANSCRIBE_PREPROCESS_ONLY=ON', '-DBUILD_TESTING=ON')
@@ -40,7 +40,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build with the platform C and C++ toolchain
         run: cmake --build build/native-preprocessing --config Release --parallel 2 --verbose
-      - name: Run native preprocessing, model, transcript and CLI fixtures without an interpreter on PATH
+      - name: Run native preprocessing, model, transcript, CLI and SRT converter fixtures without an interpreter on PATH
         shell: pwsh
         run: |
           $ctest = (Get-Command ctest).Source
@@ -50,7 +50,7 @@ jobs:
           }
           & $ctest --test-dir build/native-preprocessing -C Release --no-tests=error --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Install consumer, library, identities and notices
+      - name: Install consumer, SRT converter, library, identities and notices
         run: cmake --install build/native-preprocessing --config Release --prefix build/preprocessing-install
       - uses: actions/upload-artifact@v4
         if: always()

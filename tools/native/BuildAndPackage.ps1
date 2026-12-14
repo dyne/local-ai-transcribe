@@ -1,0 +1,102 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Work,
+    [string]$ReferenceModel,
+    [string]$SdkArchive,
+    [string]$Revision = 'unknown',
+    [string]$MsysRoot = $env:MSYS2_ROOT,
+    [switch]$SkipInstalledTest
+)
+$ErrorActionPreference = 'Stop'
+$source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$Work = [IO.Path]::GetFullPath($Work)
+New-Item -ItemType Directory -Force $Work | Out-Null
+$cmake = Get-Command cmake -CommandType Application | Select-Object -First 1 -ExpandProperty Source
+$ctest = Get-Command ctest -CommandType Application | Select-Object -First 1 -ExpandProperty Source
+$cache = Get-Command ccache -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$toolPath = Join-Path $Work 'native-tools'
+New-Item -ItemType Directory -Force $toolPath | Out-Null
+if ($IsWindows) {
+    $directories = @()
+    foreach ($name in @('cmake','ctest','ninja','cl','link','lib','rc','mt','cvtres')) {
+        $command = Get-Command $name -CommandType Application -ErrorAction Stop | Select-Object -First 1
+        $directories += Split-Path $command.Source
+    }
+    if (-not $MsysRoot) { $MsysRoot = 'C:/msys64' }
+    $msys = Join-Path $MsysRoot 'usr/bin'
+    $posixBin = Join-Path $toolPath 'usr/bin'
+    New-Item -ItemType Directory -Force $posixBin | Out-Null
+    if (-not (Test-Path "$msys/bash.exe")) { throw 'MSYS2 bash/make are required for the native MSVC FFmpeg build' }
+    # Copy native POSIX orchestration tools with their DLLs, never interpreters.
+    Get-ChildItem "$msys/*.dll" | Where-Object Name -NotMatch 'python' | Copy-Item -Destination $posixBin
+    foreach ($name in @('bash','sh','make','sed','awk','grep','cat','cut','basename','dirname','uname','mkdir','rmdir','rm','cp','mv','ln','ls','sort','head','tail','wc','expr','tr','printf','env','install','cmp','diff','find','touch','test','sleep','cygpath','readlink','od','xargs','tee','chmod','uniq','date','mktemp','paste','comm','join','stat','realpath')) {
+        if (Test-Path "$msys/$name.exe") { Copy-Item "$msys/$name.exe" $posixBin }
+    }
+    $env:PATH = (($directories + @($posixBin, "$env:SystemRoot/System32")) | Select-Object -Unique) -join ';'
+    $platform = 'windows_x64'
+    $assetName = 'local-ai-transcribe-windows-x64.zip'
+} else {
+    # FFmpeg's configure/make scripts use the native POSIX coreutils suite.
+    # Enumerate that package rather than discovering missing utilities by trial;
+    # no language interpreter is introduced into the isolated PATH.
+    $coreutils = & (Get-Command dpkg-query -CommandType Application | Select-Object -First 1 -ExpandProperty Source) -L coreutils
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate native coreutils' }
+    foreach ($file in $coreutils) {
+        if ($file -match '^/(usr/)?bin/[^/]+$' -and [IO.File]::Exists($file)) {
+            New-Item -ItemType SymbolicLink -Force -Path (Join-Path $toolPath (Split-Path $file -Leaf)) -Target $file | Out-Null
+        }
+    }
+    foreach ($name in @('cmake','ctest','ninja','cc','c++','gcc','g++','as','ar','ranlib','ld','nm','strip','objdump','readelf','pkg-config','dpkg-query','make','bash','sh','sed','awk','grep','cat','cut','basename','dirname','uname','mkdir','rmdir','rm','cp','mv','ln','pwd','ls','sort','head','tail','wc','expr','tr','printf','env','install','cmp','diff','find','touch','test','sleep','readlink','od','xargs','tee','true','false','whoami','id','dd','which')) {
+        $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($command) {
+            New-Item -ItemType SymbolicLink -Force -Path (Join-Path $toolPath $name) -Target $command.Source | Out-Null
+        }
+    }
+    if ($cache -and -not (Test-Path "$toolPath/ccache")) { New-Item -ItemType SymbolicLink -Path "$toolPath/ccache" -Target $cache.Source | Out-Null }
+    $env:PATH = $toolPath
+    $platform = 'linux_x64'
+    $assetName = 'local-ai-transcribe-linux-x64.tar.gz'
+}
+if (Get-Command python,python3,py -CommandType Application -ErrorAction SilentlyContinue) { throw 'Python is visible on the native build PATH' }
+@{
+    sourceRevision = $Revision
+    nativeBuildPath = $env:PATH
+    pythonCommandsFound = @()
+    os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
+    architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+    cmake = $cmake
+    ctest = $ctest
+    compilerCache = $cache ? $cache.Source : $null
+    observedAt = [DateTime]::UtcNow.ToString('o')
+} | ConvertTo-Json -Depth 3 | Set-Content -Encoding utf8NoBOM "$Work/native-build-environment.json"
+Write-Output 'Native build PATH verified: python, python3 and py are absent.'
+Set-Location $source
+function Invoke-Native([string]$Program, [string[]]$Arguments) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Native command failed (exit $LASTEXITCODE): $Program $Arguments" }
+}
+$sdkArguments = @("-DNATIVE_SDK_PLATFORM=$platform", "-DNATIVE_SDK_DESTINATION=$Work/sdk")
+if ($SdkArchive) { $sdkArguments += "-DNATIVE_SDK_ARCHIVE=$([IO.Path]::GetFullPath($SdkArchive))" }
+Invoke-Native $cmake ($sdkArguments + @('-P', 'cmake/AcquireNativeSDK.cmake'))
+$sdk = Get-ChildItem "$Work/sdk" -Directory | Where-Object Name -Like 'openvino_genai_*' | Select-Object -ExpandProperty FullName
+if (@($sdk).Count -ne 1) { throw 'Expected exactly one pinned GenAI SDK' }
+$ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
+if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
+Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
+if (-not $ReferenceModel) {
+    $ReferenceModel = "$Work/reference-model"
+    Invoke-Native $cmake @("-DDESTINATION=$ReferenceModel", '-P', 'cmake/AcquireReferenceModel.cmake')
+}
+$ReferenceModel = [IO.Path]::GetFullPath($ReferenceModel)
+$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=ON',
+    "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
+    "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_REFERENCE_MODEL=$ReferenceModel", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
+if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
+Invoke-Native $cmake $options
+Invoke-Native $cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
+Invoke-Native $ctest @('--test-dir', "$Work/build", '--no-tests=error', '--output-on-failure', '--output-junit', "$Work/native-tests.xml")
+Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package')
+if (-not $SkipInstalledTest) {
+    Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DSOURCE=$source", "-DMODEL=$ReferenceModel", "-DPROBE=$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')", '-P', 'tests/native/InstalledPackage.cmake')
+}
+Write-Output "Native package: $Work/build/$assetName"

@@ -1,39 +1,32 @@
 SHELL := /bin/sh
-ifeq ($(OS),Windows_NT)
-HOST_PYTHON ?= py -3.11
-VENV_PYTHON := .venv/Scripts/python.exe
-else
-HOST_PYTHON ?= python3.11
-VENV_PYTHON := .venv/bin/python
-endif
-PYTHON ?= $(VENV_PYTHON)
-PIP := $(PYTHON) -m pip
-APP_NAME := local-ai-transcribe
-SCRIPT := $(APP_NAME).py
-SPEC := $(APP_NAME).spec
-REQUIREMENTS := numpy noisereduce webrtcvad-wheels av tqdm huggingface_hub[hf_xet] hf_xet
-OPENVINO_PACKAGES := openvino openvino-genai openvino-tokenizers
+CMAKE ?= cmake
+BUILD_DIR ?= build/native
+CMAKE_OPTIONS ?=
+PYTHON ?= .venv/bin/python
 
-.PHONY: all install install-build test build run clean
-all: install
+.PHONY: all configure build test package install run clean reference-test
+all: build
 
-$(VENV_PYTHON):
-	$(HOST_PYTHON) -m venv .venv
+configure:
+	$(CMAKE) -S . -B "$(BUILD_DIR)" -DCMAKE_BUILD_TYPE=Release $(CMAKE_OPTIONS)
 
-install: $(VENV_PYTHON)
-	$(PIP) install $(REQUIREMENTS) $(OPENVINO_PACKAGES)
+build: configure
+	$(CMAKE) --build "$(BUILD_DIR)" --config Release --parallel 2
 
-install-build: $(VENV_PYTHON)
-	$(PIP) install pyinstaller
+test: build
+	ctest --test-dir "$(BUILD_DIR)" -C Release --no-tests=error --output-on-failure
 
-test:
-	$(PYTHON) -m pytest
+package: build
+	$(CMAKE) --build "$(BUILD_DIR)" --config Release --target native-package
 
-build: install install-build
-	$(PYTHON) -m PyInstaller --clean $(SPEC)
+install: package
+	@printf '%s\n' 'Extract the native archive in $(BUILD_DIR) to your chosen application directory.'
 
 run:
-	$(PYTHON) $(SCRIPT) $(ARGS)
+	"$(BUILD_DIR)/local-ai-transcribe" $(ARGS)
+
+reference-test:
+	$(PYTHON) -m pytest
 
 clean:
-	$(PYTHON) -c "import shutil; shutil.rmtree('build', ignore_errors=True); shutil.rmtree('dist', ignore_errors=True)"
+	$(CMAKE) -E rm -rf "$(BUILD_DIR)"

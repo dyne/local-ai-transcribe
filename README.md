@@ -10,23 +10,33 @@ Documents RAG, or OCR services are required.
 
 ## Install
 
-Use Python **3.11**:
+Extract `local-ai-transcribe-windows-x64.zip` or
+`local-ai-transcribe-linux-x64.tar.gz` into a writable application directory.
+Each archive contains `local-ai-transcribe` and `srt2txt` (`.exe` on Windows),
+their native libraries, notices, source information and file checksums.
+Run the commands from that directory, or use their absolute paths. Python,
+PyInstaller, pip and model conversion tools are not required.
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install numpy noisereduce webrtcvad-wheels av tqdm "huggingface_hub[hf_xet]" hf_xet openvino openvino-genai openvino-tokenizers
+.\local-ai-transcribe.exe --help
+.\local-ai-transcribe.exe --device list
 ```
 
-On Linux, use `python3.11 -m venv .venv` and `.venv/bin/python`.
-Alternatively, `make install` prepares the environment and runtime dependencies.
-Node.js and web-server packages are not required.
+On Linux use `./local-ai-transcribe` and `./srt2txt`. The Linux distribution
+targets x64 systems with glibc 2.39 or newer (Ubuntu 24.04), and uses the system
+CA trust store for HTTPS. Windows requires x64 Windows 10/11 or Windows Server.
+GPU/NPU use also requires the appropriate Intel device drivers; the NPU stack
+requires the native Level Zero loader. Device plugins are bundled; hardware
+drivers remain system prerequisites. CPU operation does not require GPU/NPU
+drivers. Hosted checks exercise CPU; GPU/NPU inference requires separate hardware
+evidence. Models are downloaded separately, or reused from an existing cache.
 
 ## Create subtitles or text
 
 ```powershell
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py movie.mp4
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py first.mp4 second.mp3 recording.wav
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py movie.mp4 --format txt
+.\local-ai-transcribe.exe movie.mp4
+.\local-ai-transcribe.exe first.mp4 second.mp3 recording.wav
+.\local-ai-transcribe.exe movie.mp4 --format txt
 ```
 
 Outputs are written beside each input, with the same basename:
@@ -45,7 +55,7 @@ stdout is unused. Paths containing spaces must be quoted. Supply files explicitl
 shell glob expansion is shell-dependent. Use `-R` / `--recursive` for directories.
 
 Each file starts with a separate `Transcribing: <path>` line, followed by its
-own progress bar. An interactive terminal shows a `tqdm` progress bar labeled with
+own progress bar. An interactive terminal shows a native progress bar labeled with
 its position in the batch and filename. It advances through processed audio
 seconds, including silent windows. When duration metadata is available, it shows
 percentage and estimated time remaining; otherwise it shows processed seconds
@@ -61,8 +71,8 @@ preparation message is printed instead of the live bar.
 Recursively transcribe audio/video files inside one or more directories:
 
 ```powershell
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py -R "C:\Videos"
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py --recursive "C:\Videos" "D:\Recordings"
+.\local-ai-transcribe.exe -R "C:\Videos"
+.\local-ai-transcribe.exe --recursive "C:\Videos" "D:\Recordings"
 ```
 
 Recursive mode requires directories and searches their subdirectories in stable
@@ -95,7 +105,7 @@ and continue the batch. Skipping is not an error. If no answer can be read, the
 file is skipped. Use `-y` / `--yes` to overwrite explicit file outputs without asking:
 
 ```powershell
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py "C:\Videos\movie.mp4" --yes
+.\local-ai-transcribe.exe "C:\Videos\movie.mp4" --yes
 ```
 
 Approved overwrites are generated in a temporary file beside the original and
@@ -107,7 +117,7 @@ through a file is not implemented.
 To place subtitles in a separate directory:
 
 ```powershell
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py movie.mp4 --output-dir subtitles
+.\local-ai-transcribe.exe movie.mp4 --output-dir subtitles
 ```
 
 This writes `subtitles/movie.srt`. Exit status is zero only when every input
@@ -117,15 +127,20 @@ without leaving an empty output file.
 
 ## Convert existing subtitles to text
 
-`srt2txt.py` is a standalone Python 3 script with no external dependencies. It
+The native `srt2txt` companion (`srt2txt.exe` on Windows) runs without Python. It
 removes cue numbers, time codes, and basic SRT styling, and joins wrapped caption
 lines into one text line per cue. Numeric captions are preserved.
 
 ```powershell
-py -3.11 .\srt2txt.py movie.srt
-py -3.11 .\srt2txt.py movie.srt -o movie.txt
-py -3.11 .\srt2txt.py "C:\Videos"
+.\srt2txt.exe movie.srt
+.\srt2txt.exe movie.srt -o movie.txt
+.\srt2txt.exe "C:\Videos"
 ```
+
+On Linux use `./srt2txt` with the same arguments. These commands replace
+`python srt2txt.py`; the Python script remains the separate v2 compatibility
+oracle. Build the companion with `cmake --build <build-dir> --target srt2txt`
+after configuring CMake. Its native tests run through CTest on both platforms.
 
 For a single file, text is printed to stdout unless `-o` specifies a UTF-8 output
 file. Empty outputs are replaced; non-empty outputs are preserved.
@@ -138,7 +153,7 @@ available for single-file conversion. The converter is included in release archi
 
 ## Large and long MP4 files
 
-The decoder reads **only the first audio stream** with PyAV; video frames are
+The native FFmpeg decoder reads **only the first audio stream**; video frames are
 not decoded. Supported formats depend on its bundled codecs. Files are processed
 sequentially using a single shared Whisper runtime.
 
@@ -158,8 +173,8 @@ the timeline even when no inference runs. The final short window is processed.
 SRT hours can exceed 24 for multi-day recordings.
 
 ```powershell
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py long-recording.mp4 --verbose
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py long-recording.mp4 --chunk-seconds 15
+.\local-ai-transcribe.exe long-recording.mp4 --verbose
+.\local-ai-transcribe.exe long-recording.mp4 --chunk-seconds 15
 ```
 
 `--chunk-seconds` must be greater than 0 and at most 30. Window boundaries can
@@ -175,10 +190,10 @@ of quiet or sparse dialogue. Override these with `--vad-mode` and
 ## Models and devices
 
 ```powershell
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py --device list
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py movie.mp4 --device CPU
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py movie.mp4 --model OpenVINO/whisper-small-fp16-ov
-.\.venv\Scripts\python.exe .\local-ai-transcribe.py movie.mp4 --offline --model .\whisper-tiny-fp16-ov
+.\local-ai-transcribe.exe --device list
+.\local-ai-transcribe.exe movie.mp4 --device CPU
+.\local-ai-transcribe.exe movie.mp4 --model OpenVINO/whisper-small-fp16-ov
+.\local-ai-transcribe.exe movie.mp4 --offline --model .\whisper-tiny-fp16-ov
 ```
 
 The default device order is `NPU,GPU,CPU`, selecting the first available device.
@@ -193,7 +208,7 @@ Models are resolved from local directories or the shared Hugging Face cache
 before downloading. `HF_TOKEN` is supported. An explicit model never silently
 falls back to a different model. `--offline` fails if the requested/default model
 is unavailable locally. Local models must be complete OpenVINO Whisper exports.
-Frozen executables can find default model directories beside themselves.
+Native executables can find default model directories beside themselves.
 
 OpenVINO compilation results are also cached automatically, separately from
 the Hugging Face download cache:
@@ -216,9 +231,8 @@ compiled artifacts from the disk cache.
 
 During preparation, an interactive terminal shows an animated spinner and elapsed
 time, followed by `Model ready (<device>).` on success. OpenVINO does not expose
-a reliable compilation percentage. The spinner runs in a small display-only
-helper process so it continues moving while native compilation holds Python's
-interpreter lock. The helper does not load or compile a model. Redirected stderr
+a reliable compilation percentage. The spinner runs on an in-process display
+thread while native compilation continues on the main thread. Redirected stderr
 receives plain preparation/readiness messages.
 
 Options include `--language`, `-R` / `--recursive`, `--no-silence-detect`, the
@@ -229,29 +243,69 @@ Run `--help` for all options.
 
 ## Validate and package
 
+Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
+Linux additionally needs OpenSSL development files and the native OpenCL ICD
+loader (`libssl-dev ocl-icd-libopencl1` on Ubuntu). The loader supplies GenAI's
+link dependency and is bundled through the runtime closure; it does not require
+GPU hardware or a vendor driver for CPU operation. Windows builds use MSVC
+x64 with its SDK and MSYS2 bash/make; no MinGW runtime is added to the application.
+PowerShell 7 runs the same orchestration on both targets:
+
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pytest pyinstaller
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m PyInstaller --clean local-ai-transcribe.spec
-.\dist\local-ai-transcribe.exe --help
-.\dist\local-ai-transcribe.exe movie.mp4 --device CPU --model .\whisper-tiny-fp16-ov --offline
+./tools/native/BuildAndPackage.ps1 -Work "$PWD/build/distribution" -Revision <source-sha>
 ```
 
-`make test` runs pytest. `make build` installs dependencies and freezes the CLI.
-`make run ARGS="movie.mp4 --device CPU"` invokes the source entrypoint.
-Windows and Linux release jobs test and build the same checked-in PyInstaller
-spec. The executable is named `local-ai-transcribe` (`.exe` on Windows).
-Models are downloaded/cached separately, rather than embedded in the executable.
+The script downloads SHA-256-pinned native GenAI/runtime/tokenizer archives,
+builds the pinned FFmpeg source with the platform C compiler, builds SSG/FFTW,
+curl and JSON, acquires the frozen reference export, runs CTest, stages native
+dependencies and notices, and tests the extracted archive. Its build PATH exposes
+native tools and excludes Python. Existing archives and exports can be reused with
+`-SdkArchive <absolute-path>` and `-ReferenceModel <absolute-path>`.
 
-Pushing to `main` starts the release workflow. `ietf-tools/semver-action` calculates
-the next version from conventional commits and tags that exact commit. Both
-platforms must pass tests, build with PyInstaller, and run the frozen CLI before
-the workflow publishes a GitHub release containing the Windows ZIP and Linux
-tar.gz assets. The workflow can also be started manually on `main`; rerunning
-the same commit reuses its tag.
+For builds without PowerShell, use `cmake/AcquireNativeSDK.cmake` with
+`NATIVE_SDK_PLATFORM=linux_x64|windows_x64` and an absolute
+`NATIVE_SDK_DESTINATION`; run `cmake -DDESTINATION=<absolute-prefix>
+-P cmake/BuildFFmpeg.cmake`; configure the application with
+`CMAKE_PREFIX_PATH=<sdk>/runtime/cmake;<ffmpeg>/install`,
+`TRANSCRIBE_NATIVE_SDK_ROOT=<sdk>` and
+`TRANSCRIBE_FFMPEG_ROOT=<ffmpeg>/install`. Then run `cmake --build <build>`,
+`ctest --test-dir <build> --no-tests=error`, and
+`cmake --build <build> --target native-package`. Set
+`TRANSCRIBE_REFERENCE_MODEL=<export>` to include real CPU inference tests.
+Use the ccache compiler launcher when available. `make build`, `make test` and
+`make package` wrap these native CMake targets; pass `CMAKE_OPTIONS` and
+`BUILD_DIR` for your SDK paths. `make install` produces the archive for extraction.
 
-Optional profiling uses `--profile` and `--profile-output path.svg`; install
-`py-spy` separately when needed.
+FFmpeg 7.1.5 includes native PCM, MP3, AAC, FLAC, Opus, Vorbis, ALAC, AC3/EAC3,
+DTS, WMA and AMR decoding in the selected common containers. Its exact build
+options, source hash, and LGPL notice are packaged. No external proprietary
+codecs or network protocols are enabled. SSG, FFTW, curl, JSON and native runtime
+versions, archive hashes, source locations and notices are under
+`share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the adjacent archive
+`.sha256` file. No model or interpreter is included in either binary archive.
+
+PRs and release candidates share `.github/workflows/native-distributions.yml`.
+It builds the full application on Linux and Windows, runs native suites, then
+validates extracted commands outside the source tree: local CPU, real cold
+download, warm/offline reuse, corpus SRT/TXT, native conversion, loaded modules,
+child-process observations and long-file memory. Linux also uses a clean Ubuntu
+image with no Python installation. Windows uses a hosted runner with Python
+absent from the application PATH. Observations sample processes/modules every
+10 ms; they do not claim a kernel trace of every transient process. Hardware
+coverage and actual asset hashes remain attached to each candidate's evidence.
+Publishing is handled separately after these gates.
+
+`--profile --profile-output path.svg` uses the optional native in-process sampler;
+no profiler process or Python package is required.
+
+## Separate v2 reference environment
+
+The `.py` entrypoints, `local_ai/`, and the old `.spec` are retained as the v2
+oracle. They are excluded from native archives and native build/test commands.
+Use a separate Python 3.11 environment for `pytest` or fixture recapture, following
+`tools/reference/` documentation. `make reference-test PYTHON=<python3.11>` runs
+that suite explicitly. Frozen fixtures record the exact SDK, model revision and
+reference bounds; native tests consume their committed bytes directly.
 
 ## License
 
