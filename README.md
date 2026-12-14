@@ -244,7 +244,10 @@ Run `--help` for all options.
 ## Validate and package
 
 Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
-Linux additionally needs OpenSSL development files. Windows builds use MSVC
+Linux additionally needs OpenSSL development files and the native OpenCL ICD
+loader (`libssl-dev ocl-icd-libopencl1` on Ubuntu). The loader supplies GenAI's
+link dependency and is bundled through the runtime closure; it does not require
+GPU hardware or a vendor driver for CPU operation. Windows builds use MSVC
 x64 with its SDK and MSYS2 bash/make; no MinGW runtime is added to the application.
 PowerShell 7 runs the same orchestration on both targets:
 

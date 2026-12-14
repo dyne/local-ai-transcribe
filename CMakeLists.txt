@@ -62,6 +62,12 @@ if(BUILD_TESTING)
     include(tests/native/MediaDecode.cmake)
     include(tests/native/PreprocessMedia.cmake)
     include(tests/native/RealCLI.cmake)
+    add_test(NAME ffmpeg_pinned_sdk_layout COMMAND "${CMAKE_COMMAND}"
+        "-DMODULE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/FFmpeg.cmake"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-sdk-contract"
+        "-DGENERATOR=${CMAKE_GENERATOR}" "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+        "-DPLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/FFmpegDiscovery.cmake")
     add_test(NAME whisper_probe_help COMMAND native-whisper-probe --help)
     add_test(NAME whisper_probe_rejects_missing_arguments COMMAND native-whisper-probe)
     set_tests_properties(whisper_probe_rejects_missing_arguments PROPERTIES WILL_FAIL TRUE)
@@ -111,5 +117,5 @@ if(BUILD_TESTING)
     endif()
     get_property(probe_tests DIRECTORY PROPERTY TESTS)
     set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION
-        "${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>;${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>")
+        "${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>;${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>;${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
 endif()
