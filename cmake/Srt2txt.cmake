@@ -1,5 +1,5 @@
 # The companion depends only on the C++ standard library, including in the
-# preprocessing PR matrix. Frozen oracle data is committed, never generated here.
+# preprocessing PR matrix.
 add_library(transcribe-srt2txt native/srt2txt.cpp native/transcript_output.cpp)
 target_compile_features(transcribe-srt2txt PUBLIC cxx_std_20)
 target_include_directories(transcribe-srt2txt PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/native")

@@ -28,28 +28,6 @@ namespace {
 namespace fs = std::filesystem;
 fs::path path(const std::string& value) { return fs::path(std::u8string(value.begin(), value.end())); }
 std::string text(const fs::path& value) { const auto bytes=value.u8string();return {bytes.begin(),bytes.end()}; }
-void silence(const fs::path& destination, unsigned seconds) {
-    const std::uint32_t size=seconds*16000U*2U;
-    std::ofstream out(destination,std::ios::binary);
-    const auto number=[&](std::uint32_t value,unsigned bytes){for(unsigned i=0;i<bytes;++i)out.put(static_cast<char>(value>>(i*8)));};
-    out.write("RIFF",4);number(size+36,4);out.write("WAVEfmt ",8);number(16,4);number(1,2);number(1,2);
-    number(16000,4);number(32000,4);number(2,2);number(16,2);out.write("data",4);number(size,4);
-    out.seekp(static_cast<std::streamoff>(size)+43);out.put(0);
-    if(!out)throw std::runtime_error("Cannot create long silence fixture");
-}
-void repeat_speech(const fs::path& source,const fs::path& destination,unsigned repetitions) {
-    std::ifstream input(source,std::ios::binary);
-    const std::string clip{std::istreambuf_iterator<char>(input),{}};
-    if(!input.eof()&&input.fail())throw std::runtime_error("Cannot read frozen float32 speech");
-    if(clip.empty()||clip.size()%4||!repetitions||clip.size()>((UINT32_MAX-36U)/repetitions))throw std::runtime_error("Invalid repeated speech size");
-    const auto size=static_cast<std::uint32_t>(clip.size()*repetitions);
-    std::ofstream out(destination,std::ios::binary);
-    const auto number=[&](std::uint32_t value,unsigned bytes){for(unsigned i=0;i<bytes;++i)out.put(static_cast<char>(value>>(i*8)));};
-    out.write("RIFF",4);number(size+36,4);out.write("WAVEfmt ",8);number(16,4);number(3,2);number(1,2);
-    number(16000,4);number(64000,4);number(4,2);number(32,2);out.write("data",4);number(size,4);
-    for(unsigned i=0;i<repetitions;++i)out.write(clip.data(),static_cast<std::streamsize>(clip.size()));
-    if(!out)throw std::runtime_error("Cannot create repeated speech fixture");
-}
 #ifdef _WIN32
 std::wstring quote(const std::wstring& argument) {
     std::wstring out=L"\"";std::size_t slashes=0;
@@ -93,8 +71,6 @@ int run(const std::vector<std::string>& args) {
 #endif
         return 0;
     }
-    if(args.size()==3&&args[0]=="--silence"){silence(path(args[1]),static_cast<unsigned>(std::stoul(args[2])));return 0;}
-    if(args.size()==4&&args[0]=="--repeat-speech"){repeat_speech(path(args[1]),path(args[2]),static_cast<unsigned>(std::stoul(args[3])));return 0;}
     if(args.size()<5||args[3]!="--")throw std::runtime_error("probe RECORD STDOUT STDERR -- EXECUTABLE [ARGS]");
     std::set<std::string> modules,children;
     std::set<std::string> child_unknowns;

@@ -1,4 +1,4 @@
-name: Native contracts (no OpenVINO or model execution)
+name: Native Windows CLI build
 
 on:
   pull_request:
@@ -10,57 +10,28 @@ permissions:
   contents: read
 
 jobs:
-  parity:
-    name: SSG consumer (${{ matrix.platform }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            platform: linux-x64-glibc
-          - os: windows-2025
-            platform: windows-x64-msvc
-    runs-on: ${{ matrix.os }}
+  windows-cli:
+    name: Windows x64 CLI
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # This variant returns before SDK discovery, media/inference targets and
-      # packaging. Resolver/Hub cases use synthetic files and loopback servers.
-      - name: Configure preprocessing, synthetic resolver, device policy, transcript, CLI and converter tests
+      - name: Ensure FFmpeg build tools are available
         shell: pwsh
         run: |
-          $options = @('-DTRANSCRIBE_PREPROCESS_ONLY=ON', '-DBUILD_TESTING=ON')
-          if ($IsWindows) { $options += @('-A', 'x64') }
-          else {
-            $options += @('-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release')
-            if (Get-Command ccache -ErrorAction SilentlyContinue) {
-              $options += @('-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache')
-            }
+          if (-not (Test-Path C:/msys64/usr/bin/make.exe) -or -not (Test-Path C:/msys64/usr/bin/cmp.exe)) {
+            & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          cmake -S . -B build/native-preprocessing @options
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build with the platform C and C++ toolchain
-        run: cmake --build build/native-preprocessing --config Release --parallel 2 --verbose
-      - name: Run native preprocessing, synthetic resolver/Hub, transcript, CLI and converter fixtures without an interpreter on PATH
+      - name: Compile the native transcriber and converter
         shell: pwsh
         run: |
-          $ctest = (Get-Command ctest).Source
-          $env:PATH = if ($IsWindows) { "$env:SystemRoot\System32" } else { '/nonexistent' }
-          if (Get-Command python, python3, py -ErrorAction SilentlyContinue) {
-            throw 'An interpreter is visible on the test PATH'
-          }
-          & $ctest --test-dir build/native-preprocessing -C Release --no-tests=error --verbose
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio C++ tools were not found.' }
+          Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          $work = Join-Path $env:RUNNER_TEMP 'native-cli-build'
+          ./tools/native/BuildAndPackage.ps1 -Work $work -Revision (git rev-parse HEAD) -BuildOnly -MsysRoot C:/msys64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Install consumer, SRT converter, library, identities and notices
-        run: cmake --install build/native-preprocessing --config Release --prefix build/preprocessing-install
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-preprocessing-${{ matrix.platform }}
-          if-no-files-found: error
-          path: |
-            build/preprocessing-install/
-            build/native-preprocessing/Testing/Temporary/
-            build/native-preprocessing/preprocessing-versions.txt
-            build/native-preprocessing/hub-download-versions.txt

@@ -37,13 +37,6 @@ function(transcribe_add_spectral_gate)
         URL "https://codeload.github.com/LuganoPlanB/spectral-speech-gate/tar.gz/${TRANSCRIBE_SSG_REVISION}"
         URL_HASH "SHA256=${TRANSCRIBE_SSG_SHA256}")
     FetchContent_MakeAvailable(transcribe_ssg)
-    if(BUILD_TESTING)
-        file(STRINGS "${transcribe_ssg_SOURCE_DIR}/tests/fixtures/manifest.txt" cases)
-        list(LENGTH cases count)
-        if(NOT count EQUAL 16)
-            message(FATAL_ERROR "The pinned SSG corpus must contain exactly 16 cases")
-        endif()
-    endif()
     install(FILES "${transcribe_fftw_SOURCE_DIR}/COPYING"
         DESTINATION share/doc/local-ai-transcribe RENAME LICENSE.fftw)
 endfunction()

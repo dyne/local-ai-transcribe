@@ -5,13 +5,13 @@ Run a local, offline NPU smoke against a built or extracted native executable.
 .DESCRIPTION
 Requires an installed NPU driver and a complete cached/local NPU export. Every
 invocation creates a new evidence subdirectory; existing results are preserved.
-This records device selection and actual output, not frozen CPU parity.
+Supply your own audio file. Optional expected TXT enforces an exact byte match.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Executable,
     [Parameter(Mandatory)][string]$Evidence,
-    [string]$InputFile = (Join-Path $PSScriptRoot '../../tests/fixtures/reference/speech.wav'),
+    [Parameter(Mandatory)][string]$InputFile,
     [string]$Model,
     [string]$HubCache,
     [string]$ExpectedTranscriptFile,
@@ -127,7 +127,7 @@ $result = [ordered]@{
     expectedTranscript = $ExpectedTranscriptFile; expectedModelRevision = $ExpectedModelRevision
     exactTranscript = $null; cacheReuse = $null; pythonCommandsFound = @(); moduleObservation = [bool]$Probe
     runtimeCacheRoot = (Join-Path $Evidence 'runtime-cache')
-    coverage = 'Actual device enumeration and offline NPU transcription; no frozen CPU parity or whole-package validation claim.'
+    coverage = 'Actual device enumeration and offline NPU transcription; no whole-package validation claim.'
 }
 $status = 1
 try {
