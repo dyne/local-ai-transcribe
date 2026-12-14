@@ -1,0 +1,155 @@
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+Run a local, offline NPU smoke against a built or extracted native executable.
+.DESCRIPTION
+Requires an installed NPU driver and a complete cached/local NPU export. Every
+invocation creates a new evidence subdirectory; existing results are preserved.
+This records device selection and actual output, not frozen CPU parity.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Executable,
+    [Parameter(Mandatory)][string]$Evidence,
+    [string]$InputFile = (Join-Path $PSScriptRoot '../../tests/fixtures/reference/speech.wav'),
+    [string]$Model,
+    [string]$HubCache,
+    [string[]]$RuntimeDirectories = @(),
+    [ValidateRange(1, 7200)][int]$TimeoutSeconds = 1800
+)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -eq 'true') { throw 'NPU smoke must run locally, outside GitHub Actions.' }
+$Executable = (Resolve-Path -LiteralPath $Executable).Path
+$InputFile = (Resolve-Path -LiteralPath $InputFile).Path
+if (-not [IO.File]::Exists($Executable) -or -not [IO.File]::Exists($InputFile)) { throw 'Executable and InputFile must be files.' }
+if ($Model -and (Test-Path -LiteralPath $Model)) { $Model = (Resolve-Path -LiteralPath $Model).Path }
+$Evidence = [IO.Path]::GetFullPath($Evidence)
+foreach ($directory in $RuntimeDirectories) {
+    if (-not [IO.Directory]::Exists($directory)) { throw "Runtime directory is absent: $directory" }
+}
+$RuntimeDirectories = @($RuntimeDirectories | ForEach-Object { [IO.Path]::GetFullPath($_) })
+New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
+$run = Join-Path $Evidence ('npu-smoke-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $run | Out-Null
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
+function Invoke-Captured([string]$Name, [string[]]$Arguments) {
+    $stdout = Join-Path $run "$Name.stdout"
+    $stderr = Join-Path $run "$Name.stderr"
+    $record = [ordered]@{
+        executable = $Executable; arguments = $Arguments
+        startedAt = [DateTime]::UtcNow.ToString('o'); completedAt = $null
+        exitCode = $null; timedOut = $false; error = $null
+        stdout = $stdout; stderr = $stderr
+    }
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo.FileName = $Executable
+    $process.StartInfo.WorkingDirectory = $run
+    $process.StartInfo.UseShellExecute = $false
+    $process.StartInfo.CreateNoWindow = $true
+    $process.StartInfo.RedirectStandardOutput = $true
+    $process.StartInfo.RedirectStandardError = $true
+    foreach ($argument in $Arguments) { $process.StartInfo.ArgumentList.Add($argument) }
+    $outStream = [IO.File]::Create($stdout)
+    $errStream = [IO.File]::Create($stderr)
+    $started = $false
+    try {
+        $started = $process.Start()
+        if (-not $started) { throw 'Cannot start the native executable.' }
+        # Copy raw bytes concurrently; PowerShell/console decoding must not
+        # change UTF-8 paths, text or the original native diagnostics.
+        $outCopy = $process.StandardOutput.BaseStream.CopyToAsync($outStream)
+        $errCopy = $process.StandardError.BaseStream.CopyToAsync($errStream)
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            $record.timedOut = $true
+            $process.Kill($true)
+            $process.WaitForExit()
+        }
+        $outCopy.GetAwaiter().GetResult() | Out-Null
+        $errCopy.GetAwaiter().GetResult() | Out-Null
+        $record.exitCode = $process.ExitCode
+    } catch {
+        $record.error = $_.Exception.Message
+    } finally {
+        if ($started -and -not $process.HasExited) { $process.Kill($true); $process.WaitForExit() }
+        $outStream.Dispose()
+        $errStream.Dispose()
+        $process.Dispose()
+    }
+    $record.completedAt = [DateTime]::UtcNow.ToString('o')
+    $record.stdoutSHA256 = (Get-FileHash -LiteralPath $stdout -Algorithm SHA256).Hash.ToLowerInvariant()
+    $record.stderrSHA256 = (Get-FileHash -LiteralPath $stderr -Algorithm SHA256).Hash.ToLowerInvariant()
+    return $record
+}
+$saved = @{}
+foreach ($key in @('PATH', 'LD_LIBRARY_PATH', 'HF_HUB_CACHE', 'LOCALAPPDATA', 'XDG_CACHE_HOME')) {
+    $saved[$key] = [Environment]::GetEnvironmentVariable($key)
+}
+$result = [ordered]@{
+    status = 'failed'; failure = $null; observedAt = [DateTime]::UtcNow.ToString('o')
+    executable = $Executable; executableSHA256 = (Get-FileHash -LiteralPath $Executable -Algorithm SHA256).Hash.ToLowerInvariant()
+    sourceRevision = $null; input = $InputFile; inputSHA256 = (Get-FileHash -LiteralPath $InputFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    requestedDevice = 'NPU'; requestedModel = $Model ? $Model : 'OpenVINO/whisper-large-v3-turbo-int8-ov (default)'
+    offline = $true; devices = @(); enumeration = $null; transcription = $null
+    selectedDevice = $null; resolvedModel = $null; modelRevision = $null
+    modelRevisionNote = 'No immutable shared-cache snapshot revision observed.'
+    output = $null; outputSHA256 = $null; text = $null
+    runtimeCacheRoot = (Join-Path $Evidence 'runtime-cache')
+    coverage = 'Actual device enumeration and offline NPU transcription; no frozen CPU parity or whole-package validation claim.'
+}
+$status = 1
+try {
+    $appDirectory = Split-Path -Parent $Executable
+    if ($IsWindows) { $env:PATH = (@($appDirectory) + $RuntimeDirectories + @("$env:SystemRoot/System32")) -join ';' }
+    else {
+        $env:PATH = '/nonexistent'
+        $env:LD_LIBRARY_PATH = (@((Join-Path $appDirectory 'lib')) + $RuntimeDirectories) -join ':'
+    }
+    if (Get-Command python,python3,py -CommandType Application -ErrorAction SilentlyContinue) { throw 'Python is visible on the native smoke PATH.' }
+    if ($HubCache) { $env:HF_HUB_CACHE = [IO.Path]::GetFullPath($HubCache) }
+    New-Item -ItemType Directory -Force -Path $result.runtimeCacheRoot | Out-Null
+    if ($IsWindows) { $env:LOCALAPPDATA = $result.runtimeCacheRoot }
+    else { $env:XDG_CACHE_HOME = $result.runtimeCacheRoot }
+    $sources = Join-Path $appDirectory 'share/doc/local-ai-transcribe/SOURCES.txt'
+    if (Test-Path -LiteralPath $sources) {
+        $line = Get-Content -LiteralPath $sources -TotalCount 1
+        if ($line -match '^Application revision ([0-9a-fA-F]{40})$') { $result.sourceRevision = $Matches[1] }
+    }
+    $result.enumeration = Invoke-Captured 'device-list' @('--device', 'list')
+    $result.devices = @((@([IO.File]::ReadAllLines($result.enumeration.stdout, $utf8)) +
+        @([IO.File]::ReadAllLines($result.enumeration.stderr, $utf8))) |
+        Where-Object { $_ -match '^(CPU|GPU|NPU)(\..+)?$' } | ForEach-Object { $_.Trim() })
+    if ($result.enumeration.exitCode -ne 0 -or $result.enumeration.timedOut -or $result.enumeration.error) { throw 'Native device enumeration failed; inspect device-list.stderr.' }
+    if (-not ($result.devices -match '^NPU(?:\..+)?$')) { throw 'OpenVINO did not enumerate an NPU.' }
+    $arguments = @($InputFile, '--device', 'NPU', '--offline', '--format', 'txt', '--yes', '--output-dir', (Join-Path $run 'transcripts'))
+    if ($Model) { $arguments += @('--model', $Model) }
+    $result.transcription = Invoke-Captured 'transcription' $arguments
+    $diagnostics = [IO.File]::ReadAllText($result.transcription.stderr, $utf8)
+    if ($diagnostics -match '(?m)^Using device: ([^\r\n]+)') { $result.selectedDevice = $Matches[1].Trim() }
+    if ($diagnostics -match '(?m)^Using model: ([^\r\n]+)') {
+        $result.resolvedModel = $Matches[1].Trim()
+        $leaf = [IO.Path]::GetFileName($result.resolvedModel)
+        if ($leaf -match '^[0-9a-fA-F]{40}$' -and [IO.Path]::GetFileName([IO.Path]::GetDirectoryName($result.resolvedModel)) -eq 'snapshots') {
+            $result.modelRevision = $leaf
+            $result.modelRevisionNote = 'Immutable revision from the actual selected shared-cache snapshot path.'
+        }
+    }
+    $output = Join-Path $run ('transcripts/' + [IO.Path]::GetFileNameWithoutExtension($InputFile) + '.txt')
+    if (Test-Path -LiteralPath $output) {
+        $result.output = $output
+        $result.outputSHA256 = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+        $result.text = [IO.File]::ReadAllText($output, $utf8)
+    }
+    if ($result.transcription.exitCode -ne 0 -or $result.transcription.timedOut -or $result.transcription.error) { throw 'Native NPU transcription failed; inspect transcription.stderr.' }
+    if ($result.selectedDevice -cne 'NPU' -or -not $result.resolvedModel -or -not $result.text -or -not $result.text.Trim()) { throw 'NPU selection, resolved model or non-empty output was not observed.' }
+    $result.status = 'passed'
+    $status = 0
+} catch {
+    $result.failure = $_.Exception.Message
+} finally {
+    foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
+    $result.completedAt = [DateTime]::UtcNow.ToString('o')
+    $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $run 'result.json') -Encoding utf8NoBOM
+}
+[Console]::Error.WriteLine("NPU smoke $($result.status): $run")
+if ($result.failure) { [Console]::Error.WriteLine($result.failure) }
+exit $status

@@ -80,9 +80,16 @@ using an install RPATH; Windows DLLs sit beside the executables. The optional
 device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
-The reusable PR/release-candidate workflow builds and runs CTest on both targets,
-then extracts and exercises the actual archives. Test-only process probes record
-module paths, child observations and resident memory without entering the package.
+Hosted PR checks build only the OpenVINO-independent preprocessing/contracts
+variant on both targets. Resolver and Hub cases use synthetic files and loopback
+servers; no OpenVINO SDK or real model enters GitHub Actions. Local
+`tools/native/BuildAndPackage.ps1` builds the full application, runs strict CPU
+CTest comparisons, packages and exercises each extracted archive outside the
+source tree. Test-only process probes record module paths, child observations
+and resident memory without entering the package. `SmokeNpu.ps1` records local
+device enumeration, actual offline NPU selection, snapshot revision when known,
+and transcription, separately from CPU parity. Automatic publication is held
+pending source-SHA/archive-hash checks for the locally validated archive pair.
 
 The Python `.py` entrypoints, `local_ai/`, and legacy PyInstaller spec remain the
 separate v2 oracle. They can recapture fixtures under Python 3.11, but are never

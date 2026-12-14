@@ -12,8 +12,10 @@ execute_process(COMMAND "${CONVERTER}" --help RESULT_VARIABLE status OUTPUT_VARI
 if(NOT status EQUAL 0 OR NOT help MATCHES "UTF-8 SRT file" OR NOT error STREQUAL "")
     message(FATAL_ERROR "help failed: ${status}: ${error}")
 endif()
+# The converter writes UTF-8 even when the Windows console uses another code
+# page. Preserve CMake's newline normalization while decoding those bytes.
 execute_process(COMMAND "${CONVERTER}" "${WORK}/caffè_日本語/caption.SRT"
-    RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE error)
+    RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE error ENCODING UTF-8)
 if(NOT status EQUAL 0 OR NOT output STREQUAL "caffè 日本語 & tea\n" OR NOT error STREQUAL "")
     message(FATAL_ERROR "UTF-8 stdout failed: ${status}: ${output}: ${error}")
 endif()

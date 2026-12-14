@@ -1,15 +1,21 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Work,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$Revision,
     [string]$ReferenceModel,
     [string]$SdkArchive,
-    [string]$Revision = 'unknown',
-    [string]$MsysRoot = $env:MSYS2_ROOT,
-    [switch]$SkipInstalledTest
+    [string]$MsysRoot = $env:MSYS2_ROOT
 )
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -eq 'true') { throw 'OpenVINO build and model validation must run locally, outside GitHub Actions.' }
 $source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $Work = [IO.Path]::GetFullPath($Work)
+$relativeWork = [IO.Path]::GetRelativePath($source, $Work)
+if (-not [IO.Path]::IsPathRooted($relativeWork) -and $relativeWork -ne '..' -and
+    -not $relativeWork.StartsWith('../') -and -not $relativeWork.StartsWith('..\')) {
+    throw 'Work must be outside the source tree so extracted-package tests run outside it.'
+}
 New-Item -ItemType Directory -Force $Work | Out-Null
 $cmake = Get-Command cmake -CommandType Application | Select-Object -First 1 -ExpandProperty Source
 $ctest = Get-Command ctest -CommandType Application | Select-Object -First 1 -ExpandProperty Source
@@ -88,7 +94,7 @@ if (-not $ReferenceModel) {
     Invoke-Native $cmake @("-DDESTINATION=$ReferenceModel", '-P', 'cmake/AcquireReferenceModel.cmake')
 }
 $ReferenceModel = [IO.Path]::GetFullPath($ReferenceModel)
-$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=ON',
+$options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', '-DBUILD_TESTING=ON',
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
     "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_REFERENCE_MODEL=$ReferenceModel", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
@@ -96,7 +102,5 @@ Invoke-Native $cmake $options
 Invoke-Native $cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 Invoke-Native $ctest @('--test-dir', "$Work/build", '--no-tests=error', '--output-on-failure', '--output-junit', "$Work/native-tests.xml")
 Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package')
-if (-not $SkipInstalledTest) {
-    Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DSOURCE=$source", "-DMODEL=$ReferenceModel", "-DPROBE=$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')", '-P', 'tests/native/InstalledPackage.cmake')
-}
+Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DSOURCE=$source", "-DMODEL=$ReferenceModel", "-DPROBE=$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')", '-P', 'tests/native/InstalledPackage.cmake')
 Write-Output "Native package: $Work/build/$assetName"

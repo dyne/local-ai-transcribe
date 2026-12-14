@@ -28,8 +28,8 @@ CA trust store for HTTPS. Windows requires x64 Windows 10/11 or Windows Server.
 GPU/NPU use also requires the appropriate Intel device drivers; the NPU stack
 requires the native Level Zero loader. Device plugins are bundled; hardware
 drivers remain system prerequisites. CPU operation does not require GPU/NPU
-drivers. Hosted checks exercise CPU; GPU/NPU inference requires separate hardware
-evidence. Models are downloaded separately, or reused from an existing cache.
+drivers. Inference and package validation run locally; hosted checks use no
+OpenVINO SDK or models. Models are downloaded separately, or reused from an existing cache.
 
 ## Create subtitles or text
 
@@ -252,15 +252,21 @@ x64 with its SDK and MSYS2 bash/make; no MinGW runtime is added to the applicati
 PowerShell 7 runs the same orchestration on both targets:
 
 ```powershell
-./tools/native/BuildAndPackage.ps1 -Work "$PWD/build/distribution" -Revision <source-sha>
+./tools/native/BuildAndPackage.ps1 -Work (Join-Path ([IO.Path]::GetTempPath()) 'transcribe-validation') -Revision (git rev-parse HEAD)
 ```
 
 The script downloads SHA-256-pinned native GenAI/runtime/tokenizer archives,
 builds the pinned FFmpeg source with the platform C compiler, builds SSG/FFTW,
 curl and JSON, acquires the frozen reference export, runs CTest, stages native
 dependencies and notices, and tests the extracted archive. Its build PATH exposes
-native tools and excludes Python. Existing archives and exports can be reused with
-`-SdkArchive <absolute-path>` and `-ReferenceModel <absolute-path>`.
+native tools and excludes Python. This is a local command; it refuses GitHub
+Actions. `-Work` must be outside the source tree, including for extracted-archive
+tests. `-Revision` labels the exact source being validated; release archives
+require a clean checkout of that SHA. Testing an uncommitted change is allowed,
+but its dirty diff must be retained with the evidence. A failed strict test stops
+packaging and remains a failure. Existing archives and exports can be reused with
+`-SdkArchive <absolute-path>` and `-ReferenceModel <absolute-path>`. Windows users
+can select MSYS2 with `-MsysRoot <directory>`; run from an x64 MSVC developer shell.
 
 For builds without PowerShell, use `cmake/AcquireNativeSDK.cmake` with
 `NATIVE_SDK_PLATFORM=linux_x64|windows_x64` and an absolute
@@ -275,6 +281,11 @@ For builds without PowerShell, use `cmake/AcquireNativeSDK.cmake` with
 Use the ccache compiler launcher when available. `make build`, `make test` and
 `make package` wrap these native CMake targets; pass `CMAKE_OPTIONS` and
 `BUILD_DIR` for your SDK paths. `make install` produces the archive for extraction.
+`make validate VALIDATION_WORK=/tmp/transcribe-validation` runs the complete local
+script, including strict CPU inference and extracted-package validation; supply
+`REVISION` and `VALIDATION_OPTIONS` when needed. The lower-level CMake/Make commands
+only run tests enabled by their configuration; keep `TRANSCRIBE_REFERENCE_MODEL`
+set for full validation.
 
 FFmpeg 7.1.5 includes native PCM, MP3, AAC, FLAC, Opus, Vorbis, ALAC, AC3/EAC3,
 DTS, WMA and AMR decoding in the selected common containers. Its exact build
@@ -284,16 +295,38 @@ versions, archive hashes, source locations and notices are under
 `share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the adjacent archive
 `.sha256` file. No model or interpreter is included in either binary archive.
 
-PRs and release candidates share `.github/workflows/native-distributions.yml`.
-It builds the full application on Linux and Windows, runs native suites, then
-validates extracted commands outside the source tree: local CPU, real cold
-download, warm/offline reuse, corpus SRT/TXT, native conversion, loaded modules,
-child-process observations and long-file memory. Linux also uses a clean Ubuntu
-image with no Python installation. Windows uses a hosted runner with Python
-absent from the application PATH. Observations sample processes/modules every
-10 ms; they do not claim a kernel trace of every transient process. Hardware
-coverage and actual asset hashes remain attached to each candidate's evidence.
-Publishing is handled separately after these gates.
+GitHub Actions runs `.github/workflows/native-preprocessing.yml` on Linux and
+Windows with `TRANSCRIBE_PREPROCESS_ONLY=ON`: preprocessing, synthetic cache/Hub
+fixtures, device policy, transcript, CLI and converter contracts. It never
+acquires the OpenVINO SDK, downloads real models, runs inference or builds
+application archives. Automatic tagging and publication are held until the
+release workflow can verify the locally validated archive pair against its
+source SHA and hashes.
+
+Run `BuildAndPackage.ps1` on each local validation host for the full native suite
+and extracted commands: strict CPU output, real cold download, warm/offline reuse,
+corpus SRT/TXT, conversion, loaded modules, child observations and long-file
+memory. Both platform archives need passing local evidence. Process/module
+observations sample every 10 ms and are not a kernel trace of transient processes.
+Record the archive hashes, source SHA, model revisions, devices and hardware gaps.
+
+For a repeatable local NPU smoke, use an extracted executable and a cached NPU
+export (the appropriate Intel driver must already be installed):
+
+```powershell
+./tools/native/SmokeNpu.ps1 -Executable C:/apps/transcribe/local-ai-transcribe.exe -Evidence "$PWD/npu-evidence" -HubCache C:/models/huggingface/hub
+```
+
+On Linux pass the Linux executable path. `-Model <export-or-repo>` and
+`-InputFile <speech-file>` are optional; defaults use the NPU model and committed
+speech fixture. A build-tree executable can use `-RuntimeDirectories <native-DLL-directories>`
+on Windows. The command runs `--device list`, then `--device NPU --offline`, on a
+Python-free PATH. Each new evidence subdirectory retains raw stdout/stderr,
+exit status, actual selected device/model, executable/input/output hashes and
+text. Shared-cache snapshot paths supply the observed immutable revision;
+unidentified local exports retain an unknown revision. The writable evidence
+root also holds a reusable compilation cache. A smoke proves NPU execution on
+that executable and host; it does not replace strict CPU or package checks.
 
 `--profile --profile-output path.svg` uses the optional native in-process sampler;
 no profiler process or Python package is required.
@@ -305,7 +338,14 @@ oracle. They are excluded from native archives and native build/test commands.
 Use a separate Python 3.11 environment for `pytest` or fixture recapture, following
 `tools/reference/` documentation. `make reference-test PYTHON=<python3.11>` runs
 that suite explicitly. Frozen fixtures record the exact SDK, model revision and
-reference bounds; native tests consume their committed bytes directly.
+reference bounds; native tests consume their committed bytes directly. CPU
+precision can affect exact text: local FP32/BF16 diagnosis changed the frozen
+48 kHz case, and requesting BF16 did not reproduce it on a tested FP32-only CPU.
+The strict frozen comparator and production device properties remain unchanged.
+Run `tools/native/DiagnoseWhisper.ps1 -Work <local-validation-work>` after the
+local native build/tests for separate experiments, including after a strict
+failure. See `tools/reference/README.md` for separate local Python 3.11
+observations; none of these diagnostics run in GitHub Actions.
 
 ## License
 

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Work)
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -eq 'true') { throw 'OpenVINO diagnostics must run locally, outside GitHub Actions.' }
 $source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $Work = [IO.Path]::GetFullPath($Work)
 $output = Join-Path $Work 'whisper-diagnostics'

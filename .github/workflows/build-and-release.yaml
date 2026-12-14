@@ -1,4 +1,4 @@
-name: Release local-ai-transcribe
+name: Release local-ai-transcribe (held)
 
 on:
   push:
@@ -8,68 +8,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-main
-  cancel-in-progress: false
-
 jobs:
-  version:
-    name: Calculate version and tag
-    if: github.ref == 'refs/heads/main'
+  held:
+    name: Publication awaits locally validated archives
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      tag: ${{ steps.semver.outputs.next }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Calculate next semantic version
-        id: semver
-        uses: ietf-tools/semver-action@v1
-        with:
-          token: ${{ github.token }}
-          branch: ${{ github.sha }}
-          noNewCommitBehavior: current
-          noVersionBumpBehavior: patch
-      - name: Tag the release commit
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ steps.semver.outputs.next }}
+      - name: Explain release hold
         run: |
-          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
-            test "$(git rev-list -n 1 "$RELEASE_TAG")" = "$GITHUB_SHA"
-          else
-            git tag "$RELEASE_TAG" "$GITHUB_SHA"
-            git push origin "refs/tags/$RELEASE_TAG"
-          fi
-
-  build:
-    name: Build and validate native archives
-    needs: version
-    uses: ./.github/workflows/native-distributions.yml
-
-  release:
-    name: Publish release and assets
-    needs: [version, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: native-distribution-*
-          path: release-assets
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.version.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: local-ai-transcribe ${{ needs.version.outputs.tag }}
-          generate_release_notes: true
-          make_latest: true
-          fail_on_unmatched_files: true
-          files: |
-            release-assets/local-ai-transcribe-windows-x64.zip
-            release-assets/local-ai-transcribe-linux-x64.tar.gz
+          echo 'Automatic tagging and publication are held during the native cutover.'
+          echo 'Build and validate both archives locally with tools/native/BuildAndPackage.ps1.'
+          echo 'Publication requires source SHA and archive hash verification in the release workflow.'

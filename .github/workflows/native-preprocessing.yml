@@ -1,4 +1,4 @@
-name: Native preprocessing parity
+name: Native contracts (no OpenVINO or model execution)
 
 on:
   pull_request:
@@ -25,7 +25,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Configure source dependencies, resolver, device policy, transcript, CLI and SRT converter tests
+      # This variant returns before SDK discovery, media/inference targets and
+      # packaging. Resolver/Hub cases use synthetic files and loopback servers.
+      - name: Configure preprocessing, synthetic resolver, device policy, transcript, CLI and converter tests
         shell: pwsh
         run: |
           $options = @('-DTRANSCRIBE_PREPROCESS_ONLY=ON', '-DBUILD_TESTING=ON')
@@ -40,7 +42,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build with the platform C and C++ toolchain
         run: cmake --build build/native-preprocessing --config Release --parallel 2 --verbose
-      - name: Run native preprocessing, model, transcript, CLI and SRT converter fixtures without an interpreter on PATH
+      - name: Run native preprocessing, synthetic resolver/Hub, transcript, CLI and converter fixtures without an interpreter on PATH
         shell: pwsh
         run: |
           $ctest = (Get-Command ctest).Source

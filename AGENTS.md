@@ -77,8 +77,15 @@ GenAI/runtime/tokenizer libraries, device plugins, native codecs, TLS libraries,
 notices and source identities. Hardware drivers are system prerequisites.
 Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packages.
 
-`tools/native/BuildAndPackage.ps1` and the reusable native-distributions workflow
-run both platforms. Keep GNUmakefile and README aligned. Native fixtures are
+GitHub Actions must not acquire OpenVINO SDKs or real models, run inference,
+or build application archives. Keep its Windows/Linux checks on the
+`TRANSCRIBE_PREPROCESS_ONLY=ON` variant; cache/Hub cases use synthetic fixtures.
+Run `tools/native/BuildAndPackage.ps1` locally on both platforms with its Work
+directory outside the source tree. Keep the strict CPU/installed comparisons;
+hardware-dependent precision differences remain failures, not new expectations.
+Use `tools/native/SmokeNpu.ps1` for separate local NPU evidence. Automatic
+publication stays held until the locally validated archive pair is checked
+against its exact source SHA and hashes. Keep GNUmakefile and README aligned. Native fixtures are
 committed reference bytes; use `-text` Git attributes for serialized SRT/TXT,
 and construct explicit newline fixtures with binary copies, not host text writes.
 Reference-only checks use Python 3.11 in a separate environment (`make reference-test`);
