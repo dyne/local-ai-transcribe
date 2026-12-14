@@ -1,4 +1,4 @@
-name: Release local-ai-transcribe (held)
+name: Windows release archive
 
 on:
   push:
@@ -9,13 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  held:
-    name: Publication awaits a locally validated Windows archive
-    runs-on: ubuntu-latest
-    steps:
-      - name: Explain release hold
-        run: |
-          echo 'Automatic tagging and publication are held during the native cutover.'
-          echo 'The first public release is Windows-only; validate its archive locally with tools/native/BuildAndPackage.ps1.'
-          echo 'Future publication requires the exact source SHA, Windows archive hash, extracted NPU and installed-check evidence.'
-          echo 'Linux packaging and validation are deferred until a future Linux release.'
+  windows-package:
+    name: Windows release archive
+    uses: ./.github/workflows/native-preprocessing.yml
+    with:
+      package: true

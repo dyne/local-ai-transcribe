@@ -81,10 +81,13 @@ device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
 Hosted PR checks compile the full Windows CLI and companion using pinned SDK
-and native source dependencies. They do not download models, run inference or
-package the application. Linux source builds remain supported.
-Local `tools/native/BuildAndPackage.ps1 -BuildOnly` uses the same compile path.
-Without `-BuildOnly`, the script runs independent checks, packages and verifies
+and native source dependencies. A push to main or manual release-workflow
+run reuses that Windows build with `-PackageOnly`, retaining the ZIP and checksum
+in one artifact named for the checkout SHA. Package metadata uses that exact SHA.
+CI does not download models or run inference; package-only mode skips CTest,
+installed checks and smoke. Linux source builds remain supported.
+`tools/native/BuildAndPackage.ps1 -BuildOnly` uses the same compile path.
+Without either build-only mode, the script runs independent checks, packages and verifies
 the extracted archive outside the source tree. Test-only process probes record
 module paths and child observations without entering the package.
 `SmokeNpu.ps1` requires user-supplied audio and records offline NPU selection,

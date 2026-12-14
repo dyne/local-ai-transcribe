@@ -261,7 +261,9 @@ To compile the full CLI and companion without tests or packaging:
 The script acquires SHA-256-pinned native GenAI/runtime/tokenizer archives and
 builds pinned FFmpeg, SSG/FFTW, curl and JSON sources. Its build PATH excludes
 Python. `-BuildOnly` produces `local-ai-transcribe` and `srt2txt`, then returns
-before tests, inference or packaging. Reuse an SDK archive with
+before tests, inference or packaging. `-PackageOnly` instead builds the native
+archive and checksum, then returns before tests, installed checks or inference.
+These two modes are mutually exclusive. Reuse an SDK archive with
 `-SdkArchive <absolute-path>`; select MSYS2 with `-MsysRoot <directory>`.
 `-Work` must be outside the source tree.
 
@@ -296,8 +298,8 @@ integrity/help/device enumeration, and runs the extracted CLI on NPU with
 `-ExpectedTranscriptFile C:/audio/verified.txt` optionally enforces exact UTF-8
 output bytes. Without expected text, a successful smoke records execution and
 output for your review; it does not establish transcript accuracy.
-`-Validation ModelIndependent` skips NPU inference. Local packaging refuses
-GitHub Actions. A release archive requires a clean checkout of its declared
+`-Validation ModelIndependent` skips NPU inference. GitHub Actions accepts `-BuildOnly` and `-PackageOnly`; validation runs remain
+local. A release archive requires a clean checkout of its declared
 `-Revision`; retain the diff when validating an uncommitted change.
 
 For a standalone NPU smoke with an extracted executable:
@@ -325,12 +327,17 @@ remain `local-ai-transcribe-windows-x64.zip` and
 `local-ai-transcribe-linux-x64.tar.gz`.
 
 GitHub Actions compiles the full Windows x64 CLI and companion with pinned
-native dependencies. It does not download models, run inference, package the
-application or upload build artifacts. Linux source build support remains.
-The first public release is Windows-only; Linux packaging and validation are
-deferred. Automatic tagging and publication remain held. Future Windows
-publication requires the exact source SHA, matching archive hash, extracted NPU
-and installed-check evidence, with verified expected text for release accuracy.
+native dependencies for PR checks. On pushes to `main`, including merges,
+`.github/workflows/build-and-release.yaml` reuses that build with `-PackageOnly`
+and retains `local-ai-transcribe-windows-x64.zip` and its `.sha256` in one artifact
+named `local-ai-transcribe-windows-x64-<checkout-SHA>`. The archive source stamp
+uses that exact checkout SHA. Manual dispatch of that workflow also builds the
+archive. PR checks remain compile-only. CI never downloads models or runs
+inference; package creation skips CTest, installed checks and NPU smoke.
+Linux source build support remains; Linux packaging and validation are deferred.
+Tagging and GitHub Release publication remain held. Future Windows publication
+requires the matching archive hash, extracted NPU and installed-check evidence,
+with verified expected text for release accuracy.
 
 `--profile --profile-output path.svg` uses the optional native in-process
 sampler; no profiler process or Python package is required.

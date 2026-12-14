@@ -60,8 +60,9 @@ without OpenVINO or FFmpeg. There is no committed media or expected-transcript
 corpus. Test real transcription locally with user-supplied audio.
 
 GitHub Actions compiles the full Windows x64 CLI and companion through
-`BuildAndPackage.ps1 -BuildOnly`. Hosted CI does not download models, run
-inference or package the application. Linux source builds remain supported.
+`BuildAndPackage.ps1 -BuildOnly` for PRs. Main pushes reuse it with `-PackageOnly`
+to retain a Windows ZIP and checksum stamped with the checkout SHA. Hosted CI
+does not download models or run inference. Linux source builds remain supported.
 Local `SmokeNpu.ps1` requires `-InputFile` and optionally checks exact expected
 TXT bytes. Publication remains held pending exact Windows source/archive and
 local validation evidence.
