@@ -5,10 +5,14 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$Revision,
     [string]$ReferenceModel,
     [string]$SdkArchive,
+    [ValidateSet('NPU', 'ModelIndependent', 'CPU')][string]$Validation = 'NPU',
+    [string]$HubCache,
+    [string]$NpuModelRevision = 'b568445dd5dc8c695bde596f8acbb4694fd6ba64',
     [string]$MsysRoot = $env:MSYS2_ROOT
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -eq 'true') { throw 'OpenVINO build and model validation must run locally, outside GitHub Actions.' }
+if ($ReferenceModel -and $Validation -ne 'CPU') { throw '-ReferenceModel requires -Validation CPU; NPU and ModelIndependent validation do not run CPU inference.' }
 $source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $Work = [IO.Path]::GetFullPath($Work)
 $relativeWork = [IO.Path]::GetRelativePath($source, $Work)
@@ -89,11 +93,12 @@ if (@($sdk).Count -ne 1) { throw 'Expected exactly one pinned GenAI SDK' }
 $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
 if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
 Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
-if (-not $ReferenceModel) {
+if ($Validation -eq 'CPU' -and -not $ReferenceModel) {
     $ReferenceModel = "$Work/reference-model"
     Invoke-Native $cmake @("-DDESTINATION=$ReferenceModel", '-P', 'cmake/AcquireReferenceModel.cmake')
 }
-$ReferenceModel = [IO.Path]::GetFullPath($ReferenceModel)
+if ($Validation -eq 'CPU') { $ReferenceModel = [IO.Path]::GetFullPath($ReferenceModel) }
+else { $ReferenceModel = '' }
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', '-DBUILD_TESTING=ON',
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
     "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_REFERENCE_MODEL=$ReferenceModel", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
@@ -102,5 +107,14 @@ Invoke-Native $cmake $options
 Invoke-Native $cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 Invoke-Native $ctest @('--test-dir', "$Work/build", '--no-tests=error', '--output-on-failure', '--output-junit', "$Work/native-tests.xml")
 Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package')
-Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DSOURCE=$source", "-DMODEL=$ReferenceModel", "-DPROBE=$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')", '-P', 'tests/native/InstalledPackage.cmake')
+$probe = "$Work/build/installed-process-probe$($IsWindows ? '.exe' : '')"
+Invoke-Native $cmake @("-DARCHIVE=$Work/build/$assetName", "-DWORK=$Work/installed", "-DSOURCE=$source", "-DMODEL=$ReferenceModel", "-DLEGACY_CPU_DIAGNOSTICS=$($Validation -eq 'CPU' ? 'ON' : 'OFF')", "-DPROBE=$probe", '-P', 'tests/native/InstalledPackage.cmake')
+if ($Validation -eq 'NPU') {
+    $smoke = @{ Executable = "$Work/installed/extracted/local-ai-transcribe$($IsWindows ? '.exe' : '')"; Evidence = "$Work/npu-release";
+        InputFile = "$source/tests/fixtures/reference/speech-48000.wav"; ExpectedTranscriptFile = "$source/tests/fixtures/reference/oracle/speech-48000-npu.txt";
+        ExpectedModelRevision = $NpuModelRevision; Probe = $probe; ValidateCacheReuse = $true }
+    if ($HubCache) { $smoke.HubCache = $HubCache }
+    & "$PSScriptRoot/SmokeNpu.ps1" @smoke
+    if ($LASTEXITCODE -ne 0) { throw 'Extracted NPU release validation failed.' }
+}
 Write-Output "Native package: $Work/build/$assetName"

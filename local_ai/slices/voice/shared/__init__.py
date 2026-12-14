@@ -1,1 +1,0 @@
-"""Shared voice slice modules."""

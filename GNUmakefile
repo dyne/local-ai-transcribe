@@ -6,9 +6,9 @@ PWSH ?= pwsh
 REVISION ?= $(shell git rev-parse HEAD)
 VALIDATION_WORK ?=
 VALIDATION_OPTIONS ?=
-PYTHON ?= .venv/bin/python
+VALIDATION ?= NPU
 
-.PHONY: all configure build test package validate install run clean reference-test
+.PHONY: all configure build test package validate install run clean
 all: build
 
 configure:
@@ -25,16 +25,13 @@ package: build
 
 validate:
 	@test -n "$(VALIDATION_WORK)" || { printf '%s\n' 'Set VALIDATION_WORK to a directory outside the source tree.'; exit 1; }
-	"$(PWSH)" -NoProfile -File tools/native/BuildAndPackage.ps1 -Work "$(VALIDATION_WORK)" -Revision "$(REVISION)" $(VALIDATION_OPTIONS)
+	"$(PWSH)" -NoProfile -File tools/native/BuildAndPackage.ps1 -Work "$(VALIDATION_WORK)" -Revision "$(REVISION)" -Validation "$(VALIDATION)" $(VALIDATION_OPTIONS)
 
 install: package
 	@printf '%s\n' 'Extract the native archive in $(BUILD_DIR) to your chosen application directory.'
 
 run:
 	"$(BUILD_DIR)/local-ai-transcribe" $(ARGS)
-
-reference-test:
-	$(PYTHON) -m pytest
 
 clean:
 	$(CMAKE) -E rm -rf "$(BUILD_DIR)"
