@@ -127,6 +127,35 @@ file copies, cache overrides and controlled transfer requests. Its Python and
 Hub dependencies stay outside CMake and the native runtime. Synthetic exports
 prove selection and diagnostics; they do not prove inference or HTTP transfer.
 
+## Runtime selection and pipeline configuration
+
+`transcribe-runtime-policy` preserves the v2 setup order: enumerate devices,
+resolve the model, prepare a compilation cache, then construct the pipeline.
+`list` returns the enumerated names before model lookup, environment/cache
+lookup or compilation. Preference strings accept only `NPU`, `GPU`, `CPU` or
+`list`, without case sensitivity. Empty comma fields are ignored and order is
+retained. A reported device such as `GPU.0` satisfies the `GPU` preference and
+selects the base kind, so the existing device-specific model defaults apply.
+
+Compilation caches stay separate from the Hub cache. Windows uses
+`LOCALAPPDATA/local-ai-transcribe/cache/openvino/DEVICE`, falling back to
+`~/AppData/Local`; other hosts use
+`XDG_CACHE_HOME/local-ai-transcribe/openvino/DEVICE`, falling back to `~/.cache`.
+The first constructor receives `STATIC_PIPELINE=true` and `CACHE_DIR`. Only a
+failure on the selected `CPU` retries: on CPU again, omitting `STATIC_PIPELINE`
+and using `CACHE_DIR/fallback`. GPU/NPU failures do not select another device.
+
+The SDK adapter and `native-whisper-probe` share this policy. The development
+`native-runtime-probe --device list` lists names on stderr;
+`native-runtime-probe --offline` prepares the default available runtime and
+reports the resolved model/cache configuration. `--describe` records native
+SDK/plugin versions and device/driver properties without loading a model.
+Build these targets with the pinned SDK configuration below. The injected
+`device-config-test` runs in the existing no-model Windows/Linux CI job and
+requires no SDK or interpreter. `tools/reference/compare_devices.py` compares
+selection, setup order, constructor arguments and cache paths against unchanged
+v2.2.0 using synthetic pipelines; it is development-only Python instrumentation.
+
 ## Ordered preprocessing adapter
 
 `FilePreprocessor` wraps one SSG instance per file. `preprocess_file` accepts a
