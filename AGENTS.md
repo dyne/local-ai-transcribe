@@ -81,17 +81,19 @@ Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packag
 GitHub Actions must not acquire OpenVINO SDKs or real models, run inference,
 or build application archives. Keep its Windows/Linux checks on the
 `TRANSCRIBE_PREPROCESS_ONLY=ON` variant; cache/Hub cases use synthetic fixtures.
-Run `tools/native/BuildAndPackage.ps1` locally on both platforms with its Work
-directory outside the source tree. Its default NPU release check uses the
+The first public release is Windows-only. Run `tools/native/BuildAndPackage.ps1`
+locally on Windows with its Work directory outside the source tree. Its default NPU release check uses the
 extracted executable, pinned cached NPU snapshot and exact confirmed UTF-8 TXT
 fixture for `speech-48000.wav`. Require offline and warm cache reuse, package-only
 application libraries and no Python. Keep strict CPU/installed comparisons as
 explicit `-Validation CPU` diagnostics; their mismatches remain diagnostic
 failures and do not gate release accuracy. `-Validation ModelIndependent` supports
-Linux hosts without an NPU; Linux installed validation remains a publication gate.
-Use `tools/native/SmokeNpu.ps1` for the NPU evidence. Automatic
-publication stays held until the locally validated archive pair is checked
-against its exact source SHA and hashes. Keep GNUmakefile and README aligned. Native fixtures are
+Linux source builds without an NPU. Keep Linux build support and hosted checks;
+defer Linux packaging and validation until a future Linux release.
+Use `tools/native/SmokeNpu.ps1` for the NPU evidence. Automatic tagging and
+publication stay held. Future Windows publication requires verification of the
+exact source SHA, Windows archive hash, extracted NPU and installed-check evidence.
+Keep GNUmakefile and README aligned. Native fixtures are
 committed reference bytes; use `-text` Git attributes for serialized SRT/TXT,
 and construct explicit newline fixtures with binary copies, not host text writes.
 Reference recapture belongs to the archived `old/python-prototype` branch in a
