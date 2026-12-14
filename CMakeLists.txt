@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(local_ai_transcribe_native LANGUAGES C CXX)
 
 include(CTest)
+include(cmake/Srt2txt.cmake)
 include(cmake/Models.cmake)
 include(cmake/DeviceConfig.cmake)
 include(cmake/SpectralSpeechGate.cmake)
