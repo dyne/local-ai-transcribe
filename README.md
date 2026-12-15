@@ -50,7 +50,7 @@ the silence detection switch, which also controls denoising. The batch view show
 counts for completed, skipped, and failed files as the work progresses.
 Before preparing Whisper, the desktop checks that each pending file yields
 audio and that the transcript can be written beside it. The status line shows
-the current activity and elapsed time. Click it to open the current run log,
+the elapsed time and keeps warnings and errors visible through completion. Click **Read logs** to open the current run log,
 including the model source, download activity, preparation, and error details.
 **Stop transcription** saves emitted cues and an adjacent `.local-ai-state`
 checkpoint. Starting again resumes the selected format when the media and output
@@ -227,7 +227,11 @@ SRT hours can exceed 24 for multi-day recordings.
 To investigate slow Windows runs, click the desktop status line or run the CLI
 with `--verbose`. Each completed Whisper call reports its position, seconds of
 input, wall time spent generating, and generated token count. The desktop log
-also totals calls and time by stage. For comparisons with the archived Python
+also totals calls and time by stage. It warns when a measurement lasting at
+least 20 seconds runs below 0.4x and the app spends at least 80% of that time
+inside an NPU generation call. This measures application wall time. Both the
+CLI and desktop report damaged audio flagged by FFmpeg and unexpectedly early
+audio endings when a reliable stream length is available. For comparisons with the archived Python
 CLI, use the same file, device, model snapshot, language, 30-second limit and
 silence setting, a warm compilation cache, and a fresh output destination.
 

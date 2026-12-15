@@ -232,27 +232,35 @@ void Workspace::draw_status(const JobSnapshot& job, const Job& run, bool stoppin
     ImGui::PopStyleVar(2);
     std::string message = status_text(job, stopping);
     if (job.state == RunState::running && !stopping && !job.activity.empty()) message = job.activity;
-    if (job.state == RunState::failed && !job.error.empty()) message = job.error.substr(0, job.error.find('\n'));
+    ImVec4 message_color = ink;
+    if (!job.warning.empty()) {
+        message = "Warning: " + job.warning;
+        message_color = amber;
+    }
+    if (!job.error.empty()) {
+        message = "Error: " + job.error.substr(0, job.error.find('\n'));
+        message_color = red;
+    }
     if (job.state != RunState::idle) {
         const auto now = job.state == RunState::running ? std::chrono::steady_clock::now() : job.ended;
         const auto elapsed = std::chrono::duration<double>(now - job.started).count();
         message = time_label(elapsed) + "   " + message;
     }
     const auto size = ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y);
-    if (ImGui::Selectable("###OpenRunLog", false, 0, size)) ImGui::OpenPopup("Run log");
+    if (ImGui::Selectable("###OpenRunLog", false, 0, size)) ImGui::OpenPopup("Read logs");
     const auto pos = ImGui::GetItemRectMin();
     auto* draw = ImGui::GetWindowDrawList();
     const float y = pos.y + (size.y - ImGui::GetTextLineHeight()) * .5f;
-    const float log_x = pos.x + size.x - ImGui::CalcTextSize("Run log").x;
+    const float log_x = pos.x + size.x - ImGui::CalcTextSize("Read logs").x;
     draw->PushClipRect(pos, {log_x - unit(14), pos.y + size.y}, true);
-    draw->AddText({pos.x, y}, ImGui::GetColorU32(job.state == RunState::failed ? red : ink), message.c_str());
+    draw->AddText({pos.x, y}, ImGui::GetColorU32(message_color), message.c_str());
     draw->PopClipRect();
-    draw->AddText({log_x, y}, ImGui::GetColorU32(mint), "Run log");
+    draw->AddText({log_x, y}, ImGui::GetColorU32(mint), "Read logs");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", message.c_str());
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, {.5f, .5f});
     ImGui::SetNextWindowSize({std::min(unit(720), viewport->Size.x - unit(32)),
                              std::min(unit(440), viewport->Size.y - unit(32))});
-    if (ImGui::BeginPopupModal("Run log", nullptr, ImGuiWindowFlags_NoSavedSettings |
+    if (ImGui::BeginPopupModal("Read logs", nullptr, ImGuiWindowFlags_NoSavedSettings |
                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
         const auto log = run.log();
         const float actions = ImGui::GetFrameHeightWithSpacing();
@@ -428,18 +436,24 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         const auto start_label = native_media_preview ? "Start preview" : "Start transcription";
         const auto stop_label = native_media_preview ? "Stop preview" : "Stop transcription";
         if (imkit::ActionButton(running ? (stopping ? "Stopping…" : stop_label) : start_label,
-                                variant, {ImGui::GetContentRegionAvail().x, unit(43)}, button_style))
+                                variant, {ImGui::GetContentRegionAvail().x, std::max(unit(43), ImGui::GetFrameHeight())}, button_style))
             command = running ? Command::stop : Command::start;
         ImGui::EndDisabled();
     });
 
     pane("Signal", CLAY_ID("Timeline"), true, [&] {
         heading("Audio waveform");
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - unit(122)));
+        constexpr char settings_label[] = "Audio settings";
+        const float button_width = std::ceil(ImGui::CalcTextSize(settings_label).x + 2 * ImGui::GetStyle().FramePadding.x);
+        const float heading_right = ImGui::GetItemRectMax().x;
+        const float panel_right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+        if (heading_right + ImGui::GetStyle().ItemSpacing.x + button_width <= panel_right) {
+            ImGui::SameLine();
+            ImGui::SetCursorScreenPos({panel_right - button_width, ImGui::GetCursorScreenPos().y});
+        }
         ImGui::BeginDisabled(running || choosing);
-        if (imkit::ActionButton("Audio settings", imkit::ActionVariant::Secondary,
-                                {unit(122), unit(33)}, button_style)) ImGui::OpenPopup("Audio settings");
+        if (imkit::ActionButton(settings_label, imkit::ActionVariant::Secondary,
+                                {button_width, 0}, button_style)) ImGui::OpenPopup(settings_label);
         ImGui::EndDisabled();
         ImGui::SetNextWindowSize({std::min(unit(365), viewport->Size.x - unit(32)), 0});
         if (ImGui::BeginPopupModal("Audio settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -508,10 +522,18 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
             ImGui::SameLine(); count_label(job.format == TranscriptFormat::txt ? "Segments" : "Cues", job.cues + job.pending_cues);
         }
         if (!job.output_path.empty()) {
-            const auto label = path_text(path_from_utf8(job.output_path).filename());
+            auto label = path_text(path_from_utf8(job.output_path).filename());
             ImGui::TextColored(muted, "%s", running ? "Output" : "Transcript");
             ImGui::SameLine();
             ImGui::PushID("OpenTranscript");
+            const float available = ImGui::GetContentRegionAvail().x - 2 * ImGui::GetStyle().FramePadding.x;
+            if (ImGui::CalcTextSize(label.c_str()).x > available) {
+                const char* end = nullptr;
+                ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(),
+                    std::max(1.f, available - ImGui::CalcTextSize("…").x), 0, label.c_str(), nullptr, &end);
+                label.resize(static_cast<std::size_t>(end - label.c_str()));
+                label += "…";
+            }
             if (ImGui::SmallButton((label + "###open").c_str())) command = Command::open_output;
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", job.output_path.c_str());
             ImGui::PopID();

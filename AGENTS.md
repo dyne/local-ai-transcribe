@@ -55,7 +55,10 @@ picker. The desktop validates decodable audio and the actual transcript
 destination before runtime creation. Preserve exact filesystem error details
 in the run log and continue batches with the valid files.
 
-The status line reports the current activity and elapsed time. Keep download
+Size action buttons from their rendered text and frame padding in both dimensions.
+Check label clearance in a real window at minimum width and larger display scales.
+The status line keeps errors ahead of warnings and warnings ahead of routine
+activity through the end of the run. “Read logs” opens the current session log. Keep download
 progress separate from OpenVINO's load or compile status. A model cache hit
 does not establish an OpenVINO compiled cache hit. The clickable run log is
 bounded in RAM, resets on Start, and is copyable. Never expose Hub credentials

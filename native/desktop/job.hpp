@@ -32,11 +32,22 @@ struct RunLog {
     std::vector<LogEntry> entries;
     std::size_t omitted = 0;
 };
+// Group short generation calls and sample long ones while they are still active.
+struct NpuPace {
+    using Clock = std::chrono::steady_clock;
+    void begin(double audio_seconds, Clock::time_point now);
+    void end(Clock::time_point now);
+    bool slow(Clock::time_point now) const;
+private:
+    std::optional<Clock::time_point> first_, active_;
+    double input_seconds_ = 0, busy_seconds_ = 0;
+};
+
 struct JobSnapshot {
     bool silence_detect = true;
     RunState state = RunState::idle;
     TranscriptFormat format = TranscriptFormat::srt;
-    std::string stage, activity, device, current_file, latest_file, error;
+    std::string stage, activity, device, current_file, latest_file, error, warning;
     std::size_t found = 0, saved = 0, previewed = 0, skipped = 0, failed = 0;
     std::size_t cues = 0, pending_cues = 0, windows = 0, quiet = 0;
     std::size_t speech_frames = 0, vad_frames = 0;
@@ -52,7 +63,7 @@ class Job {
 public:
     void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings);
     void stop() { worker_.request_stop(); }
-    JobSnapshot snapshot() const;
+    JobSnapshot snapshot();
     RunLog log() const;
 
 private:
@@ -60,7 +71,10 @@ private:
              const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings);
     void log_locked(std::string_view message);
     mutable std::mutex mutex_;
+    void check_pace_locked(std::chrono::steady_clock::time_point now);
     JobSnapshot data_;
+    NpuPace pace_;
+    bool warned_slow_ = false;
     std::deque<LogEntry> messages_;
     std::size_t omitted_ = 0;
     // Destroy first so the worker finishes before its state is released.

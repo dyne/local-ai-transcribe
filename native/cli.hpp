@@ -49,6 +49,7 @@ struct BatchObserver {
     std::function<void(std::string_view)> stage;
     std::function<void(std::string_view)> device;
     std::function<void(std::string_view)> error;
+    std::function<void(std::string_view)> warning;
     WindowProgress progress;
     std::function<void()> cue_written;
     std::function<void(const std::filesystem::path&)> output_opened;
