@@ -1,5 +1,6 @@
 #include "preprocess.hpp"
 
+#include <algorithm>
 #include <array>
 #include <iostream>
 #include <limits>
@@ -66,6 +67,24 @@ void contracts() {
     const auto result = disabled.process({{.5F}, 16000, 0, {}});
     require(result.processed.audio == std::vector<float>{.5F} && equal(result.settings, bypass),
             "disabled VAD preserves settings and audio");
+
+    // A partial Opus/WebM tail of 417 source samples becomes 139 at 16 kHz.
+    const auto tail = disabled.process({std::vector<float>(417, .25F), 48000, 30.0075, {}});
+    const auto& original = tail.processed.audio;
+    std::vector<float> padding;
+    const auto& input = whisper_input(original, padding);
+    require(original.size() == 139 && input.size() == 201, "short tail passes Whisper's reflect padding minimum");
+    require(std::equal(original.begin(), original.end(), input.begin()), "original speech is preserved");
+    require(std::all_of(input.begin() + 139, input.end(), [](float sample) { return sample == 0; }),
+            "only silence is appended");
+    require(tail.start_seconds == 30.0075 && tail.source_duration_seconds == 417. / 48000,
+            "Whisper input padding does not change the source timeline");
+    for (const std::size_t size : {0, 201, 400, 480000}) {
+        const std::vector<float> audio(size, .25F);
+        require(&whisper_input(audio, padding) == &audio, "empty and conforming windows pass through unchanged");
+    }
+    const std::vector<float> boundary(200, .25F);
+    require(whisper_input(boundary, padding).size() == 201, "exactly 200 samples still need one more");
     std::cout << "settings, typed errors, bypass and exception boundaries passed\n";
 }
 } // namespace

@@ -93,6 +93,9 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   Do not accumulate complete audio or subtitle history in memory.
 - Always request Whisper segment timestamps and preserve the original media
   timeline, including audio/video offsets and skipped silence.
+- OpenVINO Whisper needs more than 200 samples at 16 kHz for reflect padding.
+  Zero-pad shorter non-empty windows at the inference call. Preserve the decoded
+  samples, spectrum, progress, and cue bounds on the source timeline.
 - Remove incomplete subtitles on failure or interruption. Diagnostics go to stderr.
 - Render native terminal progress on stderr, disabled for redirected output;
   keep progress callbacks independent of terminal presentation in the service.

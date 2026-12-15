@@ -39,7 +39,8 @@ FileResponse transcribe_file(const std::filesystem::path& path,
                 auto settings = pipe.get_generation_config();
                 settings.task = "transcribe"; settings.return_timestamps = true;
                 if (options.language && !options.language->empty()) settings.language = *options.language;
-                const auto decoded = pipe.generate(window.processed.audio, settings,
+                std::vector<float> padding;
+                const auto decoded = pipe.generate(whisper_input(window.processed.audio, padding), settings,
                     std::function<ov::genai::StreamingStatus(std::string)>([&](const std::string&) {
                         return cancelled() ? ov::genai::StreamingStatus::CANCEL : ov::genai::StreamingStatus::RUNNING;
                     }));
