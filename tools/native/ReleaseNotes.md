@@ -8,4 +8,5 @@
 - The window and Windows executable use the waveform icon from the desktop app.
 
 This release includes the Windows x64 ZIP and its SHA-256 checksum. Extract the
-ZIP before running the executable. Linux source builds remain supported.
+ZIP before running the executable. Linux source builds provide model-free media
+preview for development. Whisper inference and model downloads run on Windows.

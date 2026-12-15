@@ -20,6 +20,7 @@ build: configure
 test: build
 	ctest --test-dir "$(BUILD_DIR)" -C Release --no-tests=error --output-on-failure
 
+ifeq ($(OS),Windows_NT)
 package: build
 	$(CMAKE) --build "$(BUILD_DIR)" --config Release --target native-package
 
@@ -29,6 +30,11 @@ validate:
 
 install: package
 	@printf '%s\n' 'Extract the native archive in $(BUILD_DIR) to your chosen application directory.'
+else
+package validate install:
+	@printf '%s\n' 'Release packaging and inference validation require Windows. Use make build and make test for Linux preview.'
+	@exit 2
+endif
 
 run:
 	"$(BUILD_DIR)/local-ai-transcribe" $(ARGS)

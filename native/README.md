@@ -4,11 +4,13 @@ The public executables are `local-ai-transcribe` and the standard-library-only
 `srt2txt` companion. See [the build and validation instructions](../README.md#build-and-local-validation)
 and [architecture](../ARCHITECTURE.md) for usage and module boundaries.
 
-The full application is C++20. It uses the matched OpenVINO GenAI/runtime/
+The Windows app is C++20. It uses the matched OpenVINO GenAI/runtime/
 tokenizer SDK pinned by `cmake/NativeSDK.cmake`, an audio-only FFmpeg source
 build, SSG/FFTW preprocessing, and native libcurl/JSON downloads. CMake verifies
 the pinned source/archive hashes. Configuration, compilation and delivery
-require no Python.
+require no Python. Linux builds exercise the same FFmpeg, SSG, desktop, and
+CLI workflow as a model-free preview. OpenVINO and the production downloader
+are Windows-only targets. Linux Hub fixtures communicate over loopback HTTP.
 
 ## Models and runtime
 
@@ -59,10 +61,10 @@ policy, preprocessing, transcript, converter and media contracts. The
 without OpenVINO or FFmpeg. There is no committed media or expected-transcript
 corpus. Test real transcription locally with user-supplied audio.
 
-GitHub Actions compiles the full Windows x64 CLI and companion through
+GitHub Actions compiles the Windows x64 app and companion through
 `BuildAndPackage.ps1 -BuildOnly` for PRs. Main pushes reuse it with `-PackageOnly`
 to retain a Windows ZIP and checksum stamped with the checkout SHA. Hosted CI
-does not download models or run inference. Linux source builds remain supported.
+does not download models or run inference. Use the Linux source build for preview.
 Local `SmokeNpu.ps1` requires `-InputFile` and optionally checks exact expected
 TXT bytes. The release workflow previews Conventional Commit versions on PRs;
 main publishes the Windows ZIP only after checksum/source verification, using

@@ -195,9 +195,16 @@ Address address(const std::string& value, const HubDownloadOptions& options, con
     const auto host = lower(url_part(url.get(), CURLUPART_HOST));
     if (!url_part(url.get(), CURLUPART_USER).empty() || !url_part(url.get(), CURLUPART_PASSWORD).empty())
         throw ModelSetupError("URL credentials are forbidden for model transfers.");
-    const bool loopback = host == "127.0.0.1" || host == "localhost" || host == "[::1]";
-    if (scheme != "https" && !(scheme == "http" && options.allow_loopback_http && loopback))
+    const bool loopback = host == "127.0.0.1" || host == "[::1]";
+#ifdef _WIN32
+    if (scheme != "https" && !(scheme == "http" && options.allow_loopback_http &&
+                               (loopback || host == "localhost")))
         throw ModelSetupError("Model transfers require HTTPS.");
+#else
+    // This target is test-only on Linux. Apply the same restriction to redirects.
+    if (scheme != "http" || !options.allow_loopback_http || !loopback)
+        throw ModelSetupError("The Linux transfer fixture requires a loopback HTTP endpoint.");
+#endif
     const auto port = url_part(url.get(), CURLUPART_PORT, CURLU_DEFAULT_PORT);
     curl_url_set(url.get(), CURLUPART_FRAGMENT, nullptr, 0);
     return {scheme + "://" + host + ":" + port, url_part(url.get(), CURLUPART_URL)};
@@ -358,6 +365,9 @@ std::vector<File> files_in(const json& metadata) {
 
 ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     const std::optional<std::string>& token, const HubDownloadOptions& options) {
+#ifndef _WIN32
+    (void)address(options.endpoint, options);
+#endif
     static CurlRuntime runtime;
     (void)runtime;
     if (!options.attempts || options.attempts > 10 || options.retry_delay.count() < 0 ||

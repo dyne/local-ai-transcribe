@@ -2,6 +2,7 @@
 #include "workspace.hpp"
 #include "brand.hpp"
 #include "cli.hpp"
+#include "native_job.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +30,7 @@ const char* status_text(const JobSnapshot& job, bool stopping) {
         case RunState::idle: return "Ready";
         case RunState::stopped: return "Stopped";
         case RunState::finished: return "Complete";
-        case RunState::failed: return job.saved ? "Complete with errors" : "Needs attention";
+        case RunState::failed: return (job.saved || job.previewed) ? "Complete with errors" : "Needs attention";
         case RunState::running: break;
     }
     if (job.stage == "scan") return "Scanning for media";
@@ -324,7 +325,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         ImGui::SetCursorScreenPos({p.x + unit(69), p.y - unit(1)});
         heading("Local AI Transcribe", 34);
         ImGui::SetCursorScreenPos({p.x + unit(71), p.y + unit(39)});
-        info("Audio and video transcription");
+        info(native_media_preview ? "Model-free media preview" : "Audio and video transcription");
     });
 
     pane("Source", CLAY_ID("Source"), true, [&] {
@@ -362,11 +363,18 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         constexpr std::array formats{"SRT subtitles", "TXT text"};
         imkit::Segmented("Output file type", &format, formats, {.theme = &theme_, .animation = &control_motion_});
         ImGui::EndDisabled();
-        info("Saves beside each source file.");
-        info("Existing transcripts are kept.");
+        if constexpr (native_media_preview) {
+            info("Checks the transcript destination.");
+            info("Preview leaves transcripts untouched.");
+        } else {
+            info("Saves beside each source file.");
+            info("Existing transcripts are kept.");
+        }
         const auto variant = running ? imkit::ActionVariant::Secondary : imkit::ActionVariant::Primary;
         ImGui::BeginDisabled(choosing || (running ? stopping : selection.empty()));
-        if (imkit::ActionButton(running ? (stopping ? "Stopping…" : "Stop transcription") : "Start transcription",
+        const auto start_label = native_media_preview ? "Start preview" : "Start transcription";
+        const auto stop_label = native_media_preview ? "Stop preview" : "Stop transcription";
+        if (imkit::ActionButton(running ? (stopping ? "Stopping…" : stop_label) : start_label,
                                 variant, {ImGui::GetContentRegionAvail().x, unit(43)}, button_style))
             command = running ? Command::stop : Command::start;
         ImGui::EndDisabled();
@@ -374,9 +382,9 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
 
     pane("Signal", CLAY_ID("Spectrum"), true, [&] {
         heading("Audio spectrum");
-        if (running && job.spectrum) info("Denoised audio sent to Whisper");
+        if (running && job.spectrum) info(native_media_preview ? "Denoised audio after speech detection" : "Denoised audio sent to Whisper");
         else if (running && job.windows && job.stage == "preprocess") info("Detecting speech");
-        else info("Spectrum appears when speech reaches Whisper");
+        else info(native_media_preview ? "Spectrum appears when speech is detected" : "Spectrum appears when speech reaches Whisper");
         const auto avail = ImGui::GetContentRegionAvail();
         draw_spectrum(job, {avail.x, std::max(unit(115), avail.y - unit(116))});
         if (ImGui::BeginTable("Live metrics", 3, ImGuiTableFlags_SizingStretchSame)) {
@@ -400,7 +408,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     });
 
     pane("Batch", CLAY_ID("Batch"), true, [&] {
-        const auto done = job.saved + job.skipped + job.failed;
+        const auto done = job.saved + job.previewed + job.skipped + job.failed;
         const float current = job.duration && *job.duration > 0 && !job.current_file.empty()
             ? static_cast<float>(std::clamp(job.seconds / *job.duration, 0., .999)) : 0.f;
         const float fraction = job.found ? std::min(1.f, (static_cast<float>(done) + current) / job.found) : 0.f;
@@ -412,17 +420,23 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(count).x));
         info(count);
         draw_progress(fraction, running);
-        if (ImGui::BeginTable("Batch metrics", 4, ImGuiTableFlags_SizingStretchSame)) {
-            metric("Saved", std::to_string(job.saved));
-            metric("Skipped", std::to_string(job.skipped));
-            metric("Errors", std::to_string(job.failed));
-            const bool text = job.state == RunState::idle ? format == 1 : job.format == TranscriptFormat::txt;
-            metric(text ? "Segments" : "Cues", std::to_string(job.cues + job.pending_cues));
+        if (ImGui::BeginTable("Batch metrics", native_media_preview ? 3 : 4, ImGuiTableFlags_SizingStretchSame)) {
+            if constexpr (native_media_preview) {
+                metric("Previewed", std::to_string(job.previewed));
+                metric("Files found", std::to_string(job.found));
+                metric("Errors", std::to_string(job.failed));
+            } else {
+                metric("Saved", std::to_string(job.saved));
+                metric("Skipped", std::to_string(job.skipped));
+                metric("Errors", std::to_string(job.failed));
+                const bool text = job.state == RunState::idle ? format == 1 : job.format == TranscriptFormat::txt;
+                metric(text ? "Segments" : "Cues", std::to_string(job.cues + job.pending_cues));
+            }
             ImGui::EndTable();
         }
         if (!job.error.empty()) text_clipped(job.error, red);
         else if (!job.current_file.empty()) show_path(job.current_file);
-        else if (!job.latest_saved.empty()) show_path(job.latest_saved);
+        else if (!job.latest_file.empty()) show_path(job.latest_file);
     });
     ImGui::End();
     draw_status(job, run, stopping, footer_height);

@@ -15,6 +15,7 @@ struct CliOptions {
     std::optional<std::string> language;
     double chunk_seconds = 30;
     bool recursive = false, yes = false, profile = false, verbose = false;
+    bool preview = false;
 };
 struct FileResponse {
     int exit_code = 0;
@@ -37,7 +38,7 @@ struct CliRuntime {
 using PreparationStarted = std::function<void(const std::string&)>;
 using CliRuntimeFactory = std::function<CliRuntime(const CliOptions&, const RuntimeLogger&, const PreparationStarted&)>;
 inline constexpr std::string_view media_extensions = "3g2;3gp;aac;ac3;aif;aiff;amr;ape;asf;au;avi;caf;flac;flv;m2ts;m4a;m4b;m4v;mka;mkv;mov;mp2;mp3;mp4;mpeg;mpg;mts;mxf;oga;ogg;ogv;opus;ts;vob;wav;wave;weba;webm;wma;wmv";
-enum class BatchFileResult { saved, skipped, failed };
+enum class BatchFileResult { saved, previewed, skipped, failed };
 // All notifications are synchronous on the calling thread. Arguments are borrowed.
 struct BatchObserver {
     std::function<void(std::size_t)> files_found;
@@ -58,7 +59,8 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
               bool keep_existing = false);
 int run_cli(const std::vector<std::string>& arguments, const std::filesystem::path& base_dir,
             const CliRuntimeFactory& factory, std::istream& input, std::ostream& output,
-            std::ostream& errors, bool terminal, bool sampling_available = true);
+            std::ostream& errors, bool terminal, bool sampling_available = true,
+            bool preview = false, const BatchObserver& observer = {});
 std::string path_text(const std::filesystem::path& path);
 std::filesystem::path path_from_utf8(std::string_view text);
 bool stderr_is_terminal();

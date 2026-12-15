@@ -1,10 +1,31 @@
 # AGENTS.md
 
-## Scope and approach
+## Supported platforms
 
 This repository builds **local-ai-transcribe**, a C++20 desktop and command-line
-application, and its native `srt2txt` companion. Prefer existing algorithms and simple
-feature boundaries. Do not add dependencies unless requested.
+application, and its native `srt2txt` companion. **Windows x64 is the production
+target and the only platform that runs Whisper inference or downloads models.**
+Validate real transcripts and device behavior on Windows with user-supplied media.
+
+Linux is a model-free development preview. It exercises the GUI and CLI entry
+points, file discovery, early audio and destination checks, FFmpeg decoding,
+SSG denoising and speech detection, the spectrum, progress, and the run log.
+Preview checks destination access with a temporary file, cleans it up, and
+leaves existing or prospective transcripts untouched. The standalone
+`srt2txt` converter still works on both platforms.
+
+Keep the platform boundary in CMake and `native/native_job.cpp`. Linux
+configuration must work without the OpenVINO SDK and must omit the production
+model-fetch executable. The Linux app must reject model and device selection
+and must never construct an inference pipeline, download a model, or emit a
+transcript. Independent output tests use injected cues. The Hub tests use
+synthetic files over loopback HTTP and reject non-loopback redirects on Linux.
+Use those fixtures for downloader coverage. There is no Linux archive release.
+
+## Scope and approach
+
+Prefer existing algorithms and simple feature boundaries. Do not add
+dependencies unless requested.
 
 Use pragmatic VSA + REPR + ports/adapters: keep batch orchestration, runtime
 policy, model resolution, decoding, preprocessing and output cohesive. Avoid
@@ -12,8 +33,9 @@ adding infrastructure or abstractions without a concrete need.
 
 ## Entrypoints and boundaries
 
-- `native/main.cpp`, `native/cli.*`, `native/native_job.*`: native entrypoint, shared batch execution and inference.
-- `native/desktop/`: SDL3 and Dear ImGui desktop workspace over the shared batch.
+- `native/main.cpp`: no arguments open the desktop, arguments use the CLI.
+- `native/cli.*`, `native/native_job.*`: batch discovery and execution, early probe callbacks, and the shared native audio pipeline.
+- `native/desktop/`: SDL3 rendering, Clay layout, ImKit controls, native source pickers, and the waveform icon. The job worker sends stage, progress, and spectrum data to the UI thread.
 - `native/runtime_policy.*`, `native/openvino_runtime.*`: device/setup boundaries.
 - `native/models.*`, `native/hub_download.*`: native cache and HTTPS download.
 - `native/media_decode.*`, `native/preprocess.*`: FFmpeg and SSG adapters.
@@ -25,6 +47,20 @@ adding infrastructure or abstractions without a concrete need.
 
 Keep the desktop workspace focused on local files. Browser UI, microphone
 streaming, Documents, and OCR are out of scope.
+
+On Windows, **Choose media** uses the system file picker with an audio/video
+filter and **Use folder**. Detect the selected path type and reuse the CLI media
+extension list. On Linux the single control offers the system file or folder
+picker. The desktop validates decodable audio and the actual transcript
+destination before runtime creation. Preserve exact filesystem error details
+in the run log and continue batches with the valid files.
+
+The status line reports the current activity and elapsed time. Keep download
+progress separate from OpenVINO's load or compile status. A model cache hit
+does not establish an OpenVINO compiled cache hit. The clickable run log is
+bounded in RAM, resets on Start, and is copyable. Never expose Hub credentials
+or signed download URLs in diagnostics. When adjusting the app mark, keep the
+header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
 
 ## Invariants
 
@@ -66,16 +102,21 @@ streaming, Documents, and OCR are out of scope.
 
 ## Validation and packaging
 
-Use CMake for native builds, out of source with the pinned SDK/FFmpeg prefixes.
-Enable ccache when available. Run `cmake --build <build> --parallel 2 --verbose`.
-Optional independent contract checks use `BUILD_TESTING=ON` and
+Use an x64 MSVC developer shell and the pinned SDK/FFmpeg build orchestration
+on Windows. On Linux, configure out of source against the pinned FFmpeg prefix
+with `-DTRANSCRIBE_FFMPEG_ROOT=<prefix>`. Enable ccache when available. Run
+`cmake --build <build> --parallel 2 --verbose` and
 `ctest --test-dir <build> --no-tests=error --output-on-failure`.
+`BUILD_TESTING=ON` includes the independent contracts. Preview-only
+`BUILD_TESTING=OFF` omits the Hub fixture transport and its TLS dependencies.
+`TRANSCRIBE_BUILD_GUI=OFF` builds the same platform-specific CLI behavior
+without SDL3, Dear ImGui, ImKit, or Clay.
 Do not add or regenerate committed media, binary or frozen-transcript fixtures.
 Functional transcription is tested locally with user-supplied audio.
 
 Packaging changes require `native-package` and `tests/native/InstalledPackage.cmake`
 against the extracted archive outside the source tree, with Python absent from
-PATH. Keep the two existing archive names and executable names. Preserve matched
+PATH. Keep the Windows ZIP name and both executable names. Preserve matched
 GenAI/runtime/tokenizer libraries, device plugins, native codecs, TLS libraries,
 notices and source identities. Hardware drivers are system prerequisites.
 Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packages.
@@ -89,7 +130,7 @@ checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow
 artifact. Package-only mode skips CTest, installed checks and smoke.
 Do not download models or run inference in hosted CI. Keep PR checks compile-only.
 
-The first public release is Windows-only. Run `BuildAndPackage.ps1` locally
+Run the Windows-only `BuildAndPackage.ps1` locally
 with its Work directory outside the source tree. Its default NPU smoke requires
 explicit `-InputFile`, the extracted executable and a cached NPU snapshot.
 `-ExpectedTranscriptFile` is optional for manual smoke runs; when supplied,
@@ -105,8 +146,8 @@ verify the ZIP checksum and embedded source SHA. Create an exact lightweight
 tag, upload to a draft, verify both assets, then publish. Never overwrite tags
 or assets. Matching drafts may resume; an existing public release is read-only.
 User-supplied local NPU validation precedes the user's merge; CI does not run it.
-Keep GNUmakefile and README aligned. Keep Linux source build support; defer Linux
-packaging and validation until a future Linux release. Historical reference
+Keep GNUmakefile and README aligned with Windows releases and Linux preview.
+Historical reference
 recapture belongs to the archived `old/python-prototype` branch in a separate
 Python 3.11 environment. Preserve historical source identity manifests.
 
