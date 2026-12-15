@@ -230,11 +230,10 @@ sample-rate changes start a new run.
 SRT hours can exceed 24 for multi-day recordings.
 
 To investigate slow Windows runs, click the desktop status line or run the CLI
-with `--verbose`. Each completed Whisper call reports its position, seconds of
-input, wall time spent generating, and generated token count. The desktop log
-also totals calls and time by stage. It warns when a measurement lasting at
-least 20 seconds runs below 0.4x and the app spends at least 80% of that time
-inside an NPU generation call. This measures application wall time. Both the
+with `--verbose`. The desktop log summarizes Whisper calls and time by stage at the
+end of the run. It warns when a measurement lasting at least 20 seconds runs
+below 0.4x and the app spends at least 80% of that time inside an NPU generation
+call. This measures application wall time. Both the
 CLI and desktop report damaged audio flagged by FFmpeg and unexpectedly early
 audio endings when a reliable stream length is available. For comparisons with the archived Python
 CLI, use the same file, device, model snapshot, language, 30-second limit and

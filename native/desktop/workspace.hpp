@@ -24,6 +24,13 @@ private:
     std::shared_ptr<const SpectrumSlices> spectrum_source_;
     std::optional<std::size_t> spectrum_frame_;
     std::array<float, 36> left_bands_{}, right_bands_{}, displayed_bands_{};
+    struct TextViewport {
+        std::string text;
+        float overflow = 0;
+        double started = 0;
+        void draw(const std::string& value, ImVec2 pos, float width, ImVec4 color, bool motion);
+    };
+    TextViewport source_text_, status_message_;
     void draw_status(const JobSnapshot& job, const Job& run, bool stopping, float height);
     float unit(float value) const { return value * scale_; }
 
