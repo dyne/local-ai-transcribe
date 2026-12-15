@@ -15,6 +15,7 @@ NativePipeline create_native_pipeline(const std::filesystem::path& model,
 struct NativeWhisperRuntime {
     RuntimeSetup setup;
     std::unique_ptr<ov::genai::WhisperPipeline> pipe;
+    std::optional<std::size_t> fft_size;
 };
 NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request,
     const ModelEnvironment& environment = model_process_environment,

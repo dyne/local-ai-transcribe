@@ -25,10 +25,10 @@ PreparedWindow FilePreprocessor::process(const MediaChunk& chunk) {
             chunk.sample_rate, chunk.total_seconds, settings_};
 }
 
-const std::vector<float>& whisper_input(const std::vector<float>& audio, std::vector<float>& padding) {
-    // Whisper uses a 400-sample FFT. OpenVINO reflect padding requires strictly
-    // more than half that length before the extractor applies its usual padding.
-    constexpr std::size_t min_samples = 400 / 2 + 1;
+const std::vector<float>& whisper_input(const std::vector<float>& audio, std::vector<float>& padding,
+                                       std::optional<std::size_t> fft_size) {
+    // OpenVINO reflect padding requires strictly more than half the FFT length.
+    const auto min_samples = fft_size.value_or(400) / 2 + 1;
     if (audio.empty() || audio.size() >= min_samples) return audio;
     padding = audio;
     padding.resize(min_samples, 0.0f);
