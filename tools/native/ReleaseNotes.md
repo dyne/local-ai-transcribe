@@ -1,8 +1,8 @@
-## Transcription fix
+## Whisper audio windows
 
-Very short decoded audio windows now receive silence padding before they reach
-Whisper. This prevents a short tail in a file such as an Opus/WebM recording
-from aborting the transcript. Subtitle times still use the original audio.
+The transcriber looks for a quiet place to split long recordings. A short tail
+receives adjacent real audio when available. The split preserves each source
+sample once and keeps subtitles on the original timeline.
 
 This release includes the Windows x64 ZIP and its SHA-256 checksum. Extract the
 ZIP before running the executable. Linux source builds provide model-free media

@@ -90,6 +90,8 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   `Overwrite? (Y/n)` for non-empty output; Enter means yes, No skips without error.
   `-y` / `--yes` bypasses those prompts. Preserve originals until replacement succeeds.
 - Decode only the first audio stream in bounded windows of at most 30 seconds.
+  Allow up to one second of lookahead for quiet cuts and short tails. Preserve
+  every source sample once and flush at timestamp or sample-rate discontinuities.
   Do not accumulate complete audio or subtitle history in memory.
 - Always request Whisper segment timestamps and preserve the original media
   timeline, including audio/video offsets and skipped silence.

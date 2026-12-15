@@ -13,6 +13,7 @@ extern "C" {
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -264,6 +265,36 @@ bool AudioReader::next(AudioFrame& output) {
     }
 }
 
+namespace {
+// Search at most the last five seconds for a quiet 100 ms interval. Make
+// the decision in source samples so it is independent of codec packet sizes.
+std::size_t choose_cut(const std::vector<float>& audio, std::size_t latest, int rate) {
+    const auto block = std::max<std::size_t>(1, rate / 10);
+    const auto search = std::min(latest / 2, static_cast<std::size_t>(rate) * 5);
+    const auto blocks = search / block;
+    if (blocks < 2) return latest;
+
+    double least = std::numeric_limits<double>::infinity();
+    double total = 0;
+    std::size_t cut = latest;
+    for (std::size_t i = 0; i < blocks; ++i) {
+        const auto end = latest - i * block;
+        double energy = 0;
+        for (auto j = end - block; j < end; ++j) {
+            const double sample = audio[j];
+            energy += sample * sample;
+        }
+        total += energy;
+        if (energy < least) {
+            least = energy;
+            cut = end - block / 2;
+        }
+    }
+    // Require a 10 dB dip relative to the surrounding candidate intervals.
+    return least < 0.1 * (total / blocks) ? cut : latest;
+}
+} // namespace
+
 struct MediaReader::Impl {
     std::unique_ptr<AudioReader> reader;
     FrameSource source;
@@ -275,7 +306,10 @@ struct MediaReader::Impl {
     std::size_t used = 0;
     std::size_t position = 0;
     int sample_rate = 0;
-    double window_start = 0;
+    std::size_t max_window = 0;
+    std::size_t reserve = 0;
+    struct Span { std::size_t samples; double start; };
+    std::deque<Span> spans;
     double frame_start = 0;
     double next_time = 0;
     bool have_frame = false;
@@ -284,11 +318,26 @@ struct MediaReader::Impl {
     bool decoded = false;
 
     void emit(MediaChunk& output) {
-        output.audio.assign(buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(used));
+        const auto count = used <= max_window ? used :
+            choose_cut(buffer, std::min(max_window, used - reserve), sample_rate);
+        output.audio.assign(buffer.begin(), buffer.begin() + count);
         output.sample_rate = sample_rate;
-        output.start_seconds = window_start;
+        output.start_seconds = spans.front().start;
         output.total_seconds = duration;
-        used = 0;
+        used -= count;
+        if (used) std::move(buffer.begin() + count, buffer.begin() + count + used, buffer.begin());
+
+        // Preserve the actual frame clock at every new boundary, including
+        // small codec timestamp rounding differences within a continuous run.
+        auto consumed = count;
+        while (consumed && consumed >= spans.front().samples) {
+            consumed -= spans.front().samples;
+            spans.pop_front();
+        }
+        if (consumed) {
+            spans.front().samples -= consumed;
+            spans.front().start += static_cast<double>(consumed) / sample_rate;
+        }
     }
 };
 
@@ -324,9 +373,10 @@ bool MediaReader::next(MediaChunk& output) {
                     state.emit(output);
                     return true;
                 }
-                const auto capacity = std::max<std::size_t>(1,
+                state.max_window = std::max<std::size_t>(1,
                     static_cast<std::size_t>(state.frame.sample_rate * state.chunk_seconds));
-                std::vector<float>(capacity).swap(state.buffer);
+                state.reserve = std::min<std::size_t>(state.frame.sample_rate, state.max_window / 4);
+                std::vector<float>(state.max_window + state.reserve).swap(state.buffer);
                 state.sample_rate = state.frame.sample_rate;
                 state.reconfigure = false;
             }
@@ -337,10 +387,10 @@ bool MediaReader::next(MediaChunk& output) {
                 state.decoded = true;
                 continue;
             }
-            if (state.used == 0) state.window_start = state.frame_start +
-                static_cast<double>(state.position) / state.sample_rate;
             const auto count = std::min(state.buffer.size() - state.used,
                 state.frame.audio.size() - state.position);
+            state.spans.push_back({count, state.frame_start +
+                static_cast<double>(state.position) / state.sample_rate});
             std::copy_n(state.frame.audio.begin() + static_cast<std::ptrdiff_t>(state.position), count,
                 state.buffer.begin() + static_cast<std::ptrdiff_t>(state.used));
             state.used += count;
