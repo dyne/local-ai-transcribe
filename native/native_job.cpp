@@ -11,7 +11,7 @@ namespace {
 FileResponse transcribe_file(const std::filesystem::path& path,
     const CliOptions& options, FilePreprocessor& preprocessor,
 #ifdef _WIN32
-    ov::genai::WhisperPipeline& pipe, const CueConsumer& emit,
+    const NativeWhisperRuntime& runtime, const CueConsumer& emit,
 #endif
     const WindowProgress& progress, const StageObserver& stage,
     const WindowInference& observe_window, std::stop_token stop) {
@@ -36,11 +36,12 @@ FileResponse transcribe_file(const std::filesystem::path& path,
 #ifdef _WIN32
             if (!window.processed.audio.empty()) {
                 check(); code = 5; reason = "Transcription failed."; stage("inference");
+                auto& pipe = *runtime.pipe;
                 auto settings = pipe.get_generation_config();
                 settings.task = "transcribe"; settings.return_timestamps = true;
                 if (options.language && !options.language->empty()) settings.language = *options.language;
                 std::vector<float> padding;
-                const auto decoded = pipe.generate(whisper_input(window.processed.audio, padding), settings,
+                const auto decoded = pipe.generate(whisper_input(window.processed.audio, padding, runtime.fft_size), settings,
                     std::function<ov::genai::StreamingStatus(std::string)>([&](const std::string&) {
                         return cancelled() ? ov::genai::StreamingStatus::CANCEL : ov::genai::StreamingStatus::RUNNING;
                     }));
@@ -105,7 +106,7 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
         return CliRuntime{runtime->setup.device.selected, runtime->setup.model.path,
             [runtime, observe_window, stop](const auto& path, const auto& opts, auto& pp,
                          const auto& emit, const auto& progress, const auto& stage) {
-                return transcribe_file(path, opts, pp, *runtime->pipe, emit, progress,
+                return transcribe_file(path, opts, pp, *runtime, emit, progress,
                                        stage, observe_window, stop);
             }};
     };

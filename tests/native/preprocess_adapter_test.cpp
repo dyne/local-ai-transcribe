@@ -85,6 +85,8 @@ void contracts() {
     }
     const std::vector<float> boundary(200, .25F);
     require(whisper_input(boundary, padding).size() == 201, "exactly 200 samples still need one more");
+    const std::vector<float> custom(256, .25F);
+    require(whisper_input(custom, padding, 512).size() == 257, "honor the model's configured FFT length");
     std::cout << "settings, typed errors, bypass and exception boundaries passed\n";
 }
 } // namespace

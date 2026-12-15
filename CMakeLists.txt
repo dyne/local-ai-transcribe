@@ -21,7 +21,7 @@ if(WIN32)
     find_package(OpenVINOGenAI ${TRANSCRIBE_GENAI_VERSION} EXACT REQUIRED)
     add_library(transcribe-openvino-runtime native/openvino_runtime.cpp)
     target_link_libraries(transcribe-openvino-runtime PUBLIC transcribe-runtime-policy
-        openvino::genai openvino::runtime openvino::threading PRIVATE transcribe-hub)
+        openvino::genai openvino::runtime openvino::threading PRIVATE transcribe-hub nlohmann_json::nlohmann_json)
     set_target_properties(transcribe-openvino-runtime PROPERTIES CXX_EXTENSIONS OFF)
     add_executable(native-runtime-probe native/runtime_probe.cpp)
     target_link_libraries(native-runtime-probe PRIVATE transcribe-openvino-runtime nlohmann_json::nlohmann_json)

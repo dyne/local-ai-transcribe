@@ -49,7 +49,8 @@ using WindowProgress = std::function<void(double, std::optional<double>)>;
 
 // Zero-pad short 16 kHz windows only for the Whisper feature extractor.
 // The returned audio borrows either the original samples or caller-owned padding.
-const std::vector<float>& whisper_input(const std::vector<float>& audio, std::vector<float>& padding);
+const std::vector<float>& whisper_input(const std::vector<float>& audio, std::vector<float>& padding,
+                                       std::optional<std::size_t> fft_size = {});
 
 // Call once per file with a lazy source, e.g. [&reader](auto& c) { return
 // reader.next(c); }. The inference callback borrows the result for this call

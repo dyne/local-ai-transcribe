@@ -1,11 +1,33 @@
 #include "openvino_runtime.hpp"
 #include "hub_download.hpp"
+#include <nlohmann/json.hpp>
 #include <openvino/openvino.hpp>
+#include <fstream>
 #include <iomanip>
 #include <sstream>
 
 namespace transcribe {
 namespace {
+std::optional<std::size_t> model_fft_size(const std::filesystem::path& model) {
+    const auto path = model / "preprocessor_config.json";
+    if (!std::filesystem::exists(path)) return {};
+    std::ifstream input(path);
+    if (!input) throw ModelSetupError("Cannot read Whisper preprocessor configuration.");
+    try {
+        const auto config = nlohmann::json::parse(input);
+        const auto field = config.find("n_fft");
+        if (field == config.end() || field->is_null()) return {};
+        if (!field->is_number()) throw ModelSetupError("Invalid n_fft in Whisper preprocessor configuration.");
+        const auto size = field->get<double>();
+        // The reflection minimum must fit the largest supported source window.
+        if (!(size >= 1 && size < 2 * 30 * 16000))
+            throw ModelSetupError("Invalid n_fft for a Whisper window of up to 30 seconds.");
+        return static_cast<std::size_t>(size);
+    } catch (const nlohmann::json::exception& error) {
+        throw ModelSetupError(std::string("Invalid Whisper preprocessor configuration: ") + error.what());
+    }
+}
+
 std::unique_ptr<ov::genai::WhisperPipeline> construct(const PipelineAttempt& attempt) {
     std::filesystem::create_directories(attempt.cache_dir);
     const auto cache=attempt.cache_dir.u8string();
@@ -53,6 +75,7 @@ NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request
                     artifact.source == "bundled" ? "Using model beside the application: " : "Using local model: ";
                 logger(source + std::string(path.begin(), path.end()));
             }
+            result.fft_size = model_fft_size(artifact.path);
             return artifact;
         },[&](const PipelineAttempt& attempt){result.pipe=construct(attempt);},environment,{},logger,observer);
     return result;

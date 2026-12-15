@@ -93,7 +93,8 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   Do not accumulate complete audio or subtitle history in memory.
 - Always request Whisper segment timestamps and preserve the original media
   timeline, including audio/video offsets and skipped silence.
-- OpenVINO Whisper needs more than 200 samples at 16 kHz for reflect padding.
+- OpenVINO Whisper reflect padding needs more than half the configured FFT
+  length in 16 kHz samples. The default minimum is 201 samples.
   Zero-pad shorter non-empty windows at the inference call. Preserve the decoded
   samples, spectrum, progress, and cue bounds on the source timeline.
 - Remove incomplete subtitles on failure or interruption. Diagnostics go to stderr.
