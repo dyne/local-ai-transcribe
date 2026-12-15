@@ -292,7 +292,8 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     const auto origin = ImGui::GetCursorScreenPos();
     const auto area = ImGui::GetContentRegionAvail();
     const bool wide = area.x >= unit(780);
-    const float header_height = unit(68);
+    const bool stacked_header = area.x < unit(700);
+    const float header_height = unit(68) + (stacked_header ? 2 * ImGui::GetTextLineHeightWithSpacing() : 0);
     const float controls_height = unit(404);
     const float signal_height = unit(366);
     const float summary_height = unit(174);
@@ -343,6 +344,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
 
     pane("Heading", CLAY_ID("Header"), false, [&] {
         const auto p = ImGui::GetCursorScreenPos();
+        const float right = p.x + ImGui::GetContentRegionAvail().x;
         auto* draw = ImGui::GetWindowDrawList();
         draw->AddRectFilled(p, {p.x + unit(mark_background.right), p.y + unit(mark_background.bottom)},
                             IM_COL32(mark_dark[0], mark_dark[1], mark_dark[2], 255), unit(mark_background.radius));
@@ -356,6 +358,12 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         heading("Local AI Transcribe", 34);
         ImGui::SetCursorScreenPos({p.x + unit(71), p.y + unit(39)});
         info(native_media_preview ? "Model-free media preview" : "Audio and video transcription");
+
+        float y = p.y + unit(stacked_header ? 64 : 8);
+        for (const char* line : {"Copyright (C) 2026 Dyne.org Foundation.", "Version " TRANSCRIBE_APP_VERSION}) {
+            draw->AddText({right - ImGui::CalcTextSize(line).x, y}, ImGui::GetColorU32(muted), line);
+            y += ImGui::GetTextLineHeightWithSpacing();
+        }
     });
 
     pane("Source", CLAY_ID("Source"), true, [&] {
