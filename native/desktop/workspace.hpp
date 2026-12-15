@@ -19,8 +19,8 @@ private:
     void draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVec2 size);
     void draw_spectrum(const JobSnapshot& job);
     std::shared_ptr<const SpectrumSlices> spectrum_source_;
-    std::vector<std::array<float, 36>> bands_;
-    double spectrum_start_ = 0;
+    std::optional<std::size_t> spectrum_frame_;
+    std::array<float, 36> left_bands_{}, right_bands_{}, displayed_bands_{};
     void draw_status(const JobSnapshot& job, const Job& run, bool stopping, float height);
     float unit(float value) const { return value * scale_; }
 

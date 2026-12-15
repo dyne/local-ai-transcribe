@@ -12,7 +12,11 @@
 
 namespace transcribe::desktop {
 constexpr std::size_t spectrum_samples = 256;
-using SpectrumSlices = std::vector<std::array<float, spectrum_samples>>;
+struct SpectrumSlices {
+    std::vector<std::array<float, spectrum_samples>> frames;
+    double playback_seconds = 0;
+    std::chrono::steady_clock::time_point started;
+};
 struct AudioSettings {
     int chunk_seconds = 30;
     bool silence_detect = true;

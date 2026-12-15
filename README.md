@@ -217,11 +217,19 @@ support, available disk space, and processing time still apply.
 Whisper's segment timestamps are shifted onto the original media timeline,
 including audio/video start offsets and timestamp gaps. Silent windows advance
 the timeline even when no inference runs. The decoder looks ahead by up to one
-second and prefers a 100 ms low-energy interval near the end of each window.
+second and uses the latest qualifying 100 ms pause near the end of each window.
+This keeps more speech in each Whisper call when several pauses are available.
 When the final window would be very short, it moves the cut earlier to give
 Whisper contiguous audio. Source samples occur once, and timestamp gaps and
 sample-rate changes start a new run.
 SRT hours can exceed 24 for multi-day recordings.
+
+To investigate slow Windows runs, click the desktop status line or run the CLI
+with `--verbose`. Each completed Whisper call reports its position, seconds of
+input, wall time spent generating, and generated token count. The desktop log
+also totals calls and time by stage. For comparisons with the archived Python
+CLI, use the same file, device, model snapshot, language, 30-second limit and
+silence setting, a warm compilation cache, and a fresh output destination.
 
 ```powershell
 .\local-ai-transcribe.exe long-recording.mp4 --verbose

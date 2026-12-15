@@ -2,6 +2,9 @@
 #ifdef _WIN32
 #include "openvino_runtime.hpp"
 #include <openvino/genai/streamer_base.hpp>
+#include <chrono>
+#include <iomanip>
+#include <sstream>
 #endif
 
 #include <algorithm>
@@ -30,7 +33,7 @@ private:
 FileResponse transcribe_file(const std::filesystem::path& path,
     const CliOptions& options, FilePreprocessor& preprocessor,
 #ifdef _WIN32
-    const NativeWhisperRuntime& runtime, const CueConsumer& emit,
+    const NativeWhisperRuntime& runtime, const CueConsumer& emit, const RuntimeLogger& logger,
 #endif
     const WindowProgress& progress, const StageObserver& stage,
     const WindowInference& observe_window, std::stop_token stop) {
@@ -70,9 +73,19 @@ FileResponse transcribe_file(const std::filesystem::path& path,
                 settings.task = "transcribe"; settings.return_timestamps = true;
                 if (options.language && !options.language->empty()) settings.language = *options.language;
                 std::vector<float> padding;
-                const auto decoded = pipe.generate(whisper_input(window.processed.audio, padding, runtime.fft_size), settings,
-                    cancellation);
+                const auto& input = whisper_input(window.processed.audio, padding, runtime.fft_size);
+                const auto begin = std::chrono::steady_clock::now();
+                auto decoded = pipe.generate(input, settings, cancellation);
                 check();
+                if (logger) {
+                    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+                    std::ostringstream line;
+                    line << std::fixed << std::setprecision(2) << "Whisper at " << window.start_seconds
+                         << " s: " << static_cast<double>(input.size()) / spectral_speech_gate::target_sample_rate
+                         << " s input, " << elapsed << " s generation, "
+                         << decoded.perf_metrics.get_num_generated_tokens() << " generated tokens";
+                    logger(line.str());
+                }
                 TranscriptResult result;
                 if (!decoded.texts.empty()) result.text = decoded.texts.front();
                 if (decoded.chunks) for (const auto& segment : *decoded.chunks)
@@ -131,9 +144,9 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
             }));
         check();
         return CliRuntime{runtime->setup.device.selected, runtime->setup.model.path,
-            [runtime, observe_window, stop](const auto& path, const auto& opts, auto& pp,
+            [runtime, observe_window, stop, logger](const auto& path, const auto& opts, auto& pp,
                          const auto& emit, const auto& progress, const auto& stage) {
-                return transcribe_file(path, opts, pp, *runtime, emit, progress,
+                return transcribe_file(path, opts, pp, *runtime, emit, logger, progress,
                                        stage, observe_window, stop);
             }, runtime->setup.model.repo_id.value_or(path_text(runtime->setup.model.path.filename()))};
     };

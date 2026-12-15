@@ -274,24 +274,22 @@ std::size_t choose_cut(const std::vector<float>& audio, std::size_t latest, int 
     const auto blocks = search / block;
     if (blocks < 2) return latest;
 
-    double least = std::numeric_limits<double>::infinity();
+    std::vector<double> energies(blocks);
     double total = 0;
-    std::size_t cut = latest;
     for (std::size_t i = 0; i < blocks; ++i) {
         const auto end = latest - i * block;
-        double energy = 0;
         for (auto j = end - block; j < end; ++j) {
             const double sample = audio[j];
-            energy += sample * sample;
+            energies[i] += sample * sample;
         }
-        total += energy;
-        if (energy < least) {
-            least = energy;
-            cut = end - block / 2;
-        }
+        total += energies[i];
     }
-    // Require a 10 dB dip relative to the surrounding candidate intervals.
-    return least < 0.1 * (total / blocks) ? cut : latest;
+    // Prefer the latest qualifying pause. Seeking an even quieter pause
+    // earlier in the window needlessly increases the number of Whisper calls.
+    const double threshold = 0.1 * (total / blocks);
+    for (std::size_t i = 0; i < blocks; ++i)
+        if (energies[i] < threshold) return latest - i * block - block / 2;
+    return latest;
 }
 } // namespace
 

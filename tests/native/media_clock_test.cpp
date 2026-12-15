@@ -24,6 +24,8 @@ void check_boundaries() {
     // At 1 kHz these samples also identify their position in milliseconds.
     std::vector<float> audio(30009, .5F);
     std::fill(audio.begin() + 27000, audio.begin() + 27400, 0.F);
+    // A later soft pause is also 10 dB down. Prefer it over the digital silence.
+    std::fill(audio.begin() + 28400, audio.begin() + 28800, .02F);
     audio.back() = -.75F;
     for (const int packet : {137, 40000}) {
         for (const bool gap : {false, true}) {
@@ -46,7 +48,7 @@ void check_boundaries() {
             transcribe::MediaChunk first, tail;
             require(reader.next(first) && reader.next(tail), "expected two contiguous windows");
             const auto cut = first.audio.size();
-            require(cut >= 27000 && cut <= 27400, "boundary inside the pause");
+            require(cut >= 28400 && cut <= 28800, "boundary inside the later qualifying pause");
             require(first.start_seconds == 2. && std::abs(tail.start_seconds - (2. + cut / 1000.)) < 1e-10,
                     "source timestamps at pause");
             require(tail.audio.size() == audio.size() - cut &&
