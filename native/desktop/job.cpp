@@ -65,7 +65,7 @@ void NpuPace::end(Clock::time_point now) {
 void Job::check_pace_locked(std::chrono::steady_clock::time_point now) {
     if (warned_slow_ || !pace_.slow(now)) return;
     warned_slow_ = true;
-    data_.warning = "NPU transcription below 0.4x. Check the media and generation timings.";
+    data_.warning = "NPU transcription below 0.4x. Check the media and run timing.";
     log_locked("Warning: " + data_.current_file + " — " + data_.warning);
 }
 

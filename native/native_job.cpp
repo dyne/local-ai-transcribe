@@ -2,9 +2,6 @@
 #ifdef _WIN32
 #include "openvino_runtime.hpp"
 #include <openvino/genai/streamer_base.hpp>
-#include <chrono>
-#include <iomanip>
-#include <sstream>
 #endif
 
 #include <algorithm>
@@ -77,18 +74,8 @@ FileResponse transcribe_file(const std::filesystem::path& path,
                 if (options.language && !options.language->empty()) settings.language = *options.language;
                 std::vector<float> padding;
                 const auto& input = whisper_input(window.processed.audio, padding, runtime.fft_size);
-                const auto begin = std::chrono::steady_clock::now();
                 auto decoded = pipe.generate(input, settings, cancellation);
                 check();
-                if (logger) {
-                    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
-                    std::ostringstream line;
-                    line << std::fixed << std::setprecision(2) << "Whisper at " << window.start_seconds
-                         << " s: " << static_cast<double>(input.size()) / spectral_speech_gate::target_sample_rate
-                         << " s input, " << elapsed << " s generation, "
-                         << decoded.perf_metrics.get_num_generated_tokens() << " generated tokens";
-                    logger(line.str());
-                }
                 TranscriptResult result;
                 if (!decoded.texts.empty()) result.text = decoded.texts.front();
                 if (decoded.chunks) for (const auto& segment : *decoded.chunks)
