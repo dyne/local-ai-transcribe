@@ -361,11 +361,26 @@ terminal-only build.
 
 ### Windows release validation
 
-The repository contains source only. Test transcription with your own local
-audio/video files. Existing independent contract checks remain optional through
+The repository contains source only. The versioned
+[behavior and quality oracle](tests/reference/behavior-v1.md) records the
+v3.3.3 CLI, desktop, output and resume contracts. Its
+[corpus manifest](tests/reference/corpus-v1.json) pins licensed fetched/generated
+fixtures, an original-engine model snapshot and numeric quality/timing bounds;
+media and model weights are not committed. The **Original Windows transcription
+reference** CI lane runs the frozen original engine on CPU, records cold/warm
+offline results and retains evidence for 30 days. It does not establish NPU/GPU
+or real-window behavior. Missing reference artifacts remain unverified.
+
+During the portable-engine migration, local work is model-free only. Use
 `BUILD_TESTING=ON` and `ctest --test-dir <build> --no-tests=error
---output-on-failure`; the former media and frozen-transcript corpus checks have
-been retired.
+--output-on-failure` for independent contracts. The quality comparator can be
+checked without media or models with
+`pwsh -NoProfile -File tests/native/ReferenceQuality.ps1`; deterministic
+silence/noise generation uses `tools/native/PrepareReferenceCorpus.ps1
+-Destination <new-directory> -GeneratedOnly`. Original transcription reference
+capture is guarded to Windows GitHub Actions. The following manual release
+tooling documents the pre-migration workflow; do not run its NPU path locally
+during this migration.
 
 Local packaging and manual NPU validation use your audio:
 

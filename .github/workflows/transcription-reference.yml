@@ -1,0 +1,66 @@
+name: Original Windows transcription reference
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  original-cpu:
+    name: OpenVINO v3.3.3 CPU quality reference
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          path: oracle
+          persist-credentials: false
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: 75aec4ff47d1b99c8aff63d0b0a407c395ab05fa
+          path: baseline
+          persist-credentials: false
+      - name: Validate the model-free quality oracle
+        shell: pwsh
+        run: |
+          ./oracle/tests/native/ReferenceQuality.ps1
+          ./oracle/tests/native/ReferenceFixtures.ps1 -Work "$env:RUNNER_TEMP/reference-fixtures"
+      - name: Ensure native FFmpeg tools
+        shell: pwsh
+        run: |
+          $missing = @('make', 'cmp', 'pkg-config') | Where-Object { -not (Test-Path "C:/msys64/usr/bin/$_.exe") }
+          if ($missing) {
+            & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build the frozen original engine
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio C++ tools were not found.' }
+          Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          ./baseline/tools/native/BuildAndPackage.ps1 -Work "$env:RUNNER_TEMP/original-build" -Revision 75aec4ff47d1b99c8aff63d0b0a407c395ab05fa -MsysRoot C:/msys64 -BuildOnly
+      - name: Capture actual CPU transcription and cold/warm bounds
+        shell: pwsh
+        run: |
+          $work = "$env:RUNNER_TEMP/original-build"
+          $runtime = @(Get-ChildItem "$work/sdk", "$work/ffmpeg/install" -Recurse -Filter '*.dll' | ForEach-Object DirectoryName | Select-Object -Unique)
+          if ($runtime.Count -eq 0) { throw 'Original runtime DLLs are absent.' }
+          ./oracle/tools/native/CaptureReference.ps1 -Executable "$work/build/local-ai-transcribe.exe" -BaselineSource "$env:GITHUB_WORKSPACE/baseline" -Evidence "$env:RUNNER_TEMP/reference" -RuntimeDirectories $runtime -OracleRevision (git -C oracle rev-parse HEAD)
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: original-reference-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/reference/reference.json
+            ${{ runner.temp }}/reference/*.process.json
+            ${{ runner.temp }}/reference/*.stdout
+            ${{ runner.temp }}/reference/*.stderr
+            ${{ runner.temp }}/reference/*/*.srt
+            ${{ runner.temp }}/original-build/native-build-environment.json

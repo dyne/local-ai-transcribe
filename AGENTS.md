@@ -140,7 +140,17 @@ On pushes to main and manual release-workflow dispatch, reuse the Windows build
 with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
 checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow
 artifact. Package-only mode skips CTest, installed checks and smoke.
-Do not download models or run inference in hosted CI. Keep PR checks compile-only.
+The dedicated `transcription-reference.yml` lane is the CI-only exception for
+the frozen v3.3.3 OpenVINO CPU reference. It fetches hash-verified licensed
+fixtures and an immutable model snapshot, runs offline cold/warm transcription,
+and retains quality/timing/memory evidence without uploading media or weights.
+Read `tests/reference/behavior-v1.md` and `corpus-v1.json` before changing this
+oracle. This lane has read-only repository permissions and does not publish.
+The existing Windows CLI PR build remains compile-only until the baseline CI
+milestone replaces that gate. Never infer runtime coverage from its build.
+During the portable-engine migration, local execution is model-free only;
+do not download, initialize or run a model locally. Real inference evidence
+comes from the dedicated CI jobs, with unsupported hardware left unverified.
 
 Run the Windows-only `BuildAndPackage.ps1` locally
 with its Work directory outside the source tree. Its default NPU smoke requires
@@ -157,7 +167,10 @@ skip releases. Only the main publisher has contents:write. Before any writes,
 verify the ZIP checksum and embedded source SHA. Create an exact lightweight
 tag, upload to a draft, verify both assets, then publish. Never overwrite tags
 or assets. Matching drafts may resume; an existing public release is read-only.
-User-supplied local NPU validation precedes the user's merge; CI does not run it.
+The dedicated CPU reference does not establish NPU behavior. NPU validation
+requires an explicitly available Windows runner and driver; missing hardware
+remains an open gate. The manual smoke tooling is not a local execution path
+during the portable-engine migration.
 Keep GNUmakefile and README aligned with Windows releases and Linux preview.
 Historical reference
 recapture belongs to the archived `old/python-prototype` branch in a separate
