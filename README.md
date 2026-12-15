@@ -183,7 +183,7 @@ The native FFmpeg decoder reads **only the first audio stream**; video frames ar
 not decoded. Supported formats depend on its bundled codecs. Files are processed
 sequentially using a single shared Whisper runtime.
 
-Audio is decoded in windows of **30 seconds**, denoised and checked for speech,
+Audio is decoded in windows of **up to 30 seconds**, denoised and checked for speech,
 then resampled to mono float32 at 16 kHz for inference. Cues are written as each
 window completes. Memory use for decoded audio and subtitle output stays bounded
 by the window size, rather than growing with the duration of the recording.
@@ -195,7 +195,11 @@ support, available disk space, and processing time still apply.
 
 Whisper's segment timestamps are shifted onto the original media timeline,
 including audio/video start offsets and timestamp gaps. Silent windows advance
-the timeline even when no inference runs. The final short window is processed.
+the timeline even when no inference runs. The decoder looks ahead by up to one
+second and prefers a 100 ms low-energy interval near the end of each window.
+When the final window would be very short, it moves the cut earlier to give
+Whisper contiguous audio. Source samples occur once, and timestamp gaps and
+sample-rate changes start a new run.
 SRT hours can exceed 24 for multi-day recordings.
 
 ```powershell

@@ -52,7 +52,7 @@ struct MediaChunk {
 };
 
 // Lazy windows on the original media clock. Owns one decoded frame and at most
-// chunk_seconds of buffered mono audio; callers own each returned window.
+// chunk_seconds plus one second of lookahead in buffered mono audio; callers own each returned window.
 class MediaReader {
 public:
     using FrameSource = std::function<bool(AudioFrame&)>;
