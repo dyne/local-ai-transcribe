@@ -35,6 +35,7 @@ struct CliRuntime {
     std::filesystem::path model;
     std::function<FileResponse(const std::filesystem::path&, const CliOptions&, FilePreprocessor&,
         const CueConsumer&, const WindowProgress&, const StageObserver&)> transcribe;
+    std::string model_label{};
 };
 using PreparationStarted = std::function<void(const std::string&)>;
 using CliRuntimeFactory = std::function<CliRuntime(const CliOptions&, const RuntimeLogger&, const PreparationStarted&)>;

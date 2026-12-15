@@ -125,6 +125,13 @@ restores the processed media time, cue count and last cue end. The checkpoint
 records paths through fingerprints, sizes, modification times, and samples of
 the beginning and end of both files. Keep it beside the transcript.
 
+New TXT files begin with three comment lines recording the source filename,
+processed-through media timestamp, application version, model, device and audio
+settings. The timestamp advances through speech and silence. The model and
+settings describe the run that created the header. The app can recover from
+this timestamp when the checkpoint is missing and the header matches the source
+and its duration. Transcript text follows a blank line.
+
 For older outputs, a strictly ordered SRT can resume at its last cue end when
 the duration is known. A TXT can use a matching SRT companion. Otherwise the app
 retranscribes from the beginning and compares each existing TXT line with the

@@ -88,7 +88,8 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   asking. Desktop and recursive transcription resume verified partial outputs and
   skip completed checkpoints. Explicit CLI overwrites retain the confirmation and
   `--yes` behavior. Use validated chronological SRT or verified TXT text for
-  legacy imports. Bound parser inputs and skip only within actual decoded PCM.
+  legacy imports. New TXT headers record creation settings, model, release version
+  and a fixed-width media timestamp updated in place. Bound parser inputs and skip only within actual decoded PCM.
 - Decode only the first audio stream in bounded windows of at most 30 seconds.
   Allow up to one second of lookahead for quiet cuts and short tails. Preserve
   every source sample once and flush at timestamp or sample-rate discontinuities.

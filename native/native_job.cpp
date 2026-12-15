@@ -135,7 +135,7 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
                          const auto& emit, const auto& progress, const auto& stage) {
                 return transcribe_file(path, opts, pp, *runtime, emit, progress,
                                        stage, observe_window, stop);
-            }};
+            }, runtime->setup.model.repo_id.value_or(path_text(runtime->setup.model.path.filename()))};
     };
 #else
     return [observe_window = std::move(observe_window), stop](const CliOptions& options,

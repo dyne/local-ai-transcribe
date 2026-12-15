@@ -49,6 +49,14 @@ int close_fd(int fd) {
     return ::close(fd);
 #endif
 }
+void position_fd(int fd, std::int64_t offset, int origin) {
+#ifdef _WIN32
+    const auto position = _lseeki64(fd, offset, origin);
+#else
+    const auto position = ::lseek(fd, offset, origin);
+#endif
+    if (position < 0) throw std::system_error(errno, std::generic_category(), "Cannot position transcript");
+}
 std::pair<std::filesystem::path, int> create_temporary(const std::filesystem::path& directory) {
     static std::atomic<unsigned long long> serial{0};
 #ifdef _WIN32
@@ -70,6 +78,12 @@ public:
     explicit FileBuffer(int descriptor) : fd(descriptor) {}
     ~FileBuffer() override { close(); }
     int close() { const int old = fd; fd = -1; return old < 0 ? 0 : close_fd(old); }
+    void patch(std::size_t offset, std::string_view bytes) {
+        position_fd(fd, static_cast<std::int64_t>(offset), SEEK_SET);
+        const auto written = xsputn(bytes.data(),static_cast<std::streamsize>(bytes.size()));
+        position_fd(fd, 0, SEEK_END);
+        if (written != static_cast<std::streamsize>(bytes.size())) throw std::runtime_error("Cannot update TXT header.");
+    }
     void adopt(int descriptor) { fd = descriptor; }
 protected:
     std::streamsize xsputn(const char* data, std::streamsize length) override {
@@ -167,7 +181,7 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::open(const std::filesystem::
 }
 std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem::path& path) {
 #ifdef _WIN32
-    HANDLE handle = CreateFileW(path.c_str(), FILE_APPEND_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+    HANDLE handle = CreateFileW(path.c_str(), FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
         nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
         throw std::system_error(GetLastError(), std::system_category(), "Cannot resume transcript");
@@ -180,7 +194,7 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem
     const int fd = _open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_BINARY | _O_WRONLY);
     if (fd < 0) CloseHandle(handle);
 #else
-    const int fd = ::open(path.c_str(), O_WRONLY | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    const int fd = ::open(path.c_str(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd >= 0) {
         struct stat info{};
         if (fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_nlink != 1 || flock(fd, LOCK_EX | LOCK_NB)) {
@@ -191,11 +205,12 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem
 #endif
     if (fd < 0) throw std::system_error(errno, std::generic_category(), "Cannot append transcript");
     std::unique_ptr<Impl> impl;
-    try { impl = std::make_unique<Impl>(path,path,fd,nullptr); }
+    try { position_fd(fd,0,SEEK_END); impl = std::make_unique<Impl>(path,path,fd,nullptr); }
     catch (...) { close_fd(fd); throw; }
     impl->completed = true; // An existing prefix belongs to the user on every exit path.
     return std::unique_ptr<TranscriptOutput>(new TranscriptOutput(std::move(impl)));
 }
+void TranscriptOutput::patch_header(std::size_t offset, std::string_view bytes) { impl_->buffer.patch(offset,bytes); }
 void TranscriptOutput::commit() {
     impl_->output.flush();
     if (!impl_->output) throw std::runtime_error("Output write failed.");
