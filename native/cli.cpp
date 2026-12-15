@@ -181,7 +181,11 @@ bool parse(const std::vector<std::string>& arguments, CliOptions& options) {
             if (key == "--format") {
                 if (*value != "srt" && *value != "txt") throw std::invalid_argument("invalid choice: " + *value);
                 options.format = *value == "srt" ? TranscriptFormat::srt : TranscriptFormat::txt;
-            } else if (key == "--device") options.runtime.device_preference = *value;
+            } else if (key == "--device") {
+                if (options.preview && lower(trim(*value)) != "list")
+                    throw std::invalid_argument("device selection requires the Windows transcriber");
+                options.runtime.device_preference = *value;
+            }
             else if (key == "--model") options.runtime.model_arg = *value;
             else if (key == "--language") options.language = *value;
             else if (key == "--output-dir") options.output_dir = path_from_utf8(*value);
@@ -335,13 +339,14 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
     };
     try {
         if (options.preview) {
+            if (options.runtime.model_arg || options.language)
+                return report("Model and language selection require the Windows transcriber.", {}, 2);
             if (listing(options)) {
                 errors << "Media preview has no inference devices. Transcription requires Windows.\n";
                 return 0;
             }
-            if (options.runtime.model_arg || options.language ||
-                options.runtime.device_preference != default_device_preference)
-                return report("Model, language and device selection require the Windows transcriber.", {}, 2);
+            if (options.runtime.device_preference != default_device_preference)
+                return report("Device selection requires the Windows transcriber.", {}, 2);
             errors << "Media preview. Audio is analyzed without a model or transcript output.\n";
             if (options.output_dir && !fs::is_directory(*options.output_dir))
                 return report("Choose an existing directory to preview the output destination: " +
