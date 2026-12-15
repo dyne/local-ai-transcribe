@@ -14,6 +14,7 @@ struct CliOptions {
     std::optional<std::filesystem::path> output_dir, profile_output;
     std::optional<std::string> language;
     double chunk_seconds = 30;
+    double resume_seconds = 0;
     bool recursive = false, yes = false, profile = false, verbose = false;
     bool preview = false;
 };
@@ -49,6 +50,8 @@ struct BatchObserver {
     std::function<void(std::string_view)> error;
     WindowProgress progress;
     std::function<void()> cue_written;
+    std::function<void(const std::filesystem::path&)> output_opened;
+    std::function<std::optional<double>(const std::filesystem::path&)> resume_duration;
     RuntimeLogger runtime_message;
     // When supplied, check each pending file and its destination before model setup.
     std::function<void(const std::filesystem::path&)> probe_input;

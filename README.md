@@ -41,7 +41,7 @@ in subfolders. On Linux, select **Media file** or **Folder** to open its picker.
 
 On Windows, choose **SRT subtitles** (the default) or **TXT text**, then select
 **Start transcription**. The app remembers the format and writes each transcript beside
-its input. It keeps existing non-empty transcripts. The waveform shows the source audio across the file,
+its input. Click the output filename to open it in its associated application. The waveform shows the source audio across the file,
 with completed audio in green and the active window highlighted. A background
 reader builds the overview as soon as a file is selected. **Overall speed**
 divides completed audio seconds by elapsed run time, including setup.
@@ -52,8 +52,10 @@ Before preparing Whisper, the desktop checks that each pending file yields
 audio and that the transcript can be written beside it. The status line shows
 the current activity and elapsed time. Click it to open the current run log,
 including the model source, download activity, preparation, and error details.
-**Stop transcription** preserves completed outputs and discards the active
-partial transcript. If OpenVINO is compiling a model, stopping takes effect
+**Stop transcription** saves emitted cues and an adjacent `.local-ai-state`
+checkpoint. Starting again resumes the selected format when the media and output
+still match the checkpoint. The compact frequency display below the status shows
+the current window. If OpenVINO is compiling a model, stopping takes effect
 when that operation returns.
 
 On Linux, **Start preview** checks media and output locations, decodes and
@@ -117,12 +119,21 @@ Each discovered file gets its selected `.srt` or `.txt` beside it. With `--outpu
 that single directory; matching basenames share an output, so later files are
 skipped once that output contains text.
 
-Empty (0-byte) output files are always replaced without asking. In recursive
-mode, non-empty outputs are always skipped, including when `--yes` is set.
-Only the selected format matters: an existing `.srt` does not prevent producing
-`.txt`, and vice versa. If every output is complete, the model is not loaded.
+The desktop and recursive runs check adjacent transcripts of the selected format.
+A completed checkpoint skips the file before model setup. A partial checkpoint
+restores the processed media time, cue count and last cue end. The checkpoint
+records paths through fingerprints, sizes, modification times, and samples of
+the beginning and end of both files. Keep it beside the transcript.
 
-For explicit file inputs, when the selected output already contains data, the CLI asks:
+For older outputs, a strictly ordered SRT can resume at its last cue end when
+the duration is known. A TXT can use a matching SRT companion. Otherwise the app
+retranscribes from the beginning and compares each existing TXT line with the
+recognized segments before appending. A mismatch preserves the original text.
+Imported files must be ordinary files, with bounded lines and size, and at least
+as recent as the source. Unverified checkpoints are skipped. The decoder reads
+forward to the resume point and skips inference for that prefix.
+
+For explicit file inputs without a matching partial checkpoint, when the selected output already contains data, the CLI asks:
 
 ```text
 File exists: videos/movie.srt
@@ -137,11 +148,10 @@ file is skipped. Use `-y` / `--yes` to overwrite explicit file outputs without a
 .\local-ai-transcribe.exe "C:\Videos\movie.mp4" --yes
 ```
 
-Approved overwrites are generated in a temporary file beside the original and
-replace it only after transcription succeeds. A failed file does not prevent
-remaining inputs from running. Incomplete outputs are removed after failure or
-Ctrl+C; existing output remains intact if replacement fails. Resuming partway
-through a file is not implemented.
+Explicit overwrites use a same-directory temporary file. Completed runs publish
+the replacement, and an intentional stop saves the transcribed portion with its
+resume point. An ordinary failure during a fresh replacement preserves the
+original. Appending a verified continuation preserves the existing prefix.
 
 To place subtitles in a separate directory:
 

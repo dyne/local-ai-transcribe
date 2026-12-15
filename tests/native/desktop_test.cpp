@@ -2,6 +2,7 @@
 #include "desktop/job.hpp"
 #include "desktop/waveform.hpp"
 #include "native_job.hpp"
+#include "resume.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -124,6 +125,82 @@ void batch_contract(const fs::path& root) {
     for (const auto& file : fs::directory_iterator(root))
         require(!file.path().filename().string().starts_with(".transcribe-"), "preflight left a temporary transcript");
 }
+void resume_contract(const fs::path& root) {
+    fs::create_directories(root);
+    for (const auto format : {TranscriptFormat::srt, TranscriptFormat::txt}) {
+        const auto media = root / (format == TranscriptFormat::srt ? "s.wav" : "t.wav");
+        auto target = media;
+        target.replace_extension(format == TranscriptFormat::srt ? ".srt" : ".txt");
+        std::ofstream(media) << "source";
+        CliOptions options;
+        options.inputs = {media};
+        options.format = format;
+        std::stop_source stop;
+        double resumed = -1;
+        const CliRuntimeFactory runtime = [&](const auto&, const auto&, const auto&) {
+            return CliRuntime{"fixture",{},[&](const auto&,const auto& opts,auto&,const auto& emit,
+                                                const auto& progress,const auto&) {
+                resumed = opts.resume_seconds;
+                if (resumed < 1.) emit({0.,1.,"First"});
+                progress(1.,3.);
+                emit({1.,3.,"Second"});
+                progress(3.,3.);
+                return FileResponse{};
+            }};
+        };
+        BatchObserver observer;
+        observer.resume_duration = [](const auto&) { return 3.; };
+        observer.output_opened = [&](const auto& opened) {
+            require(opened == target && fs::is_regular_file(opened), "live output unavailable");
+        };
+        observer.cue_written = [&] { stop.request_stop(); };
+        std::istringstream input;
+        std::ostringstream errors;
+        const auto run = [&] {
+            return run_batch(options,runtime,input,errors,false,false,observer,stop.get_token(),true);
+        };
+        require(run() == 130 && fs::is_regular_file(target), "Stop lost the partial transcript");
+        const auto partial = find_resume(media,target,format,3.,[]{});
+        require(partial && partial->seconds == 1. && partial->cues == 1 && !partial->complete, "invalid checkpoint");
+        stop = {};
+        observer.cue_written = {};
+        require(run() == 0 && resumed == 1., "failed to resume saved output");
+        const auto read = [&] {
+            std::ifstream in(target,std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(in), {});
+        };
+        const auto expected = format == TranscriptFormat::txt ? "First\nSecond\n" :
+            "1\n00:00:00,000 --> 00:00:01,000\nFirst\n\n2\n00:00:01,000 --> 00:00:03,000\nSecond\n\n";
+        require(read() == expected, "resume duplicated or lost transcript data");
+        resumed = -1;
+        require(run() == 0 && resumed == -1, "completed transcript ran again");
+        std::ofstream(media,std::ios::app) << "changed";
+        require(!find_resume(media,target,format,3.,[]{}), "stale source checkpoint accepted");
+        fs::remove(checkpoint_path(target));
+        if (format == TranscriptFormat::srt) {
+            std::ofstream(target) << "1\n00:00:00,000 --> 00:00:01,000\nFirst";
+            require(run() == 0 && resumed == 1. && read() == expected, "imported SRT boundary or numbering");
+            fs::remove(checkpoint_path(target));
+            for (const auto* end : {"999999:59:59,999","00:00:04,000","-1:00:00,000","00:99:00,000"}) {
+                std::ofstream(target) << "1\n00:00:00,000 --> " << end << "\nFirst\n";
+                require(!find_resume(media,target,format,3.,[]{}), "unsafe imported timestamp");
+            }
+        } else {
+            std::ofstream(target) << "First";
+            require(run() == 0 && resumed == 0 && read() == expected, "standalone TXT prefix replay");
+            fs::remove(checkpoint_path(target));
+            auto timed = media;
+            timed.replace_extension(".srt");
+            std::ofstream(timed) << "1\n00:00:00,000 --> 00:00:01,000\nFirst\n\n2\n00:00:01,000 --> 00:00:03,000\nSecond\n";
+            std::ofstream(target) << "First";
+            require(run() == 0 && resumed == 1. && read() == expected, "matching TXT companion");
+            fs::remove(checkpoint_path(target));
+            std::ofstream(target) << "Different text";
+            require(run() != 0 && read() == "Different text", "unverified TXT changed");
+        }
+    }
+}
+
 void preview_contract(const fs::path& root) {
     fs::create_directories(root);
     // Generate 20 ms of PCM silence without committing a media fixture.
@@ -164,6 +241,20 @@ void preview_contract(const fs::path& root) {
     std::string existing;
     require(std::getline(std::ifstream(root / "existing.txt"), existing) && existing == "keep this",
             "preview altered an existing transcript");
+    double covered = 0;
+    const auto trim_factory = native_runtime_factory([&](const PreparedWindow& window) {
+        covered += window.source_duration_seconds;
+        require(window.start_seconds >= .0125, "decoded prefix reached preprocessing");
+    });
+    options.resume_seconds = .0125;
+    FilePreprocessor pp;
+    const auto trim_runtime = trim_factory(options, [](const auto&){}, [](const auto&){});
+    auto trimmed = trim_runtime.transcribe(media,options,pp,[](const auto&){},[](double,auto){},[](const char*){});
+    require(trimmed.exit_code == 0 && std::abs(covered - .0075) < 1e-8, "wrong decoded suffix");
+    covered = 0;
+    options.resume_seconds = 1000000000.;
+    trimmed = trim_runtime.transcribe(media,options,pp,[](const auto&){},[](double,auto){},[](const char*){});
+    require(trimmed.exit_code == 0 && covered == 0, "offset beyond EOF reached preprocessing");
     Job job;
     job.start(media, root, false, TranscriptFormat::srt, AudioSettings{1, false});
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
@@ -188,6 +279,7 @@ int main(int argc, char** argv) {
             const auto root = fs::path(argv[1]);
             fs::remove_all(root);
             batch_contract(root);
+            resume_contract(root / "resume");
             if constexpr (native_media_preview) preview_contract(root / "preview");
         }
     } catch (const std::exception& error) {

@@ -118,6 +118,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         observer.file_started = [&](const auto& path) {
             std::lock_guard lock(mutex_);
             data_.current_file = path_text(path);
+            data_.output_path.clear();
+            data_.spectrum.reset();
             data_.seconds = 0;
             data_.duration.reset();
             data_.waveform_file = data_.current_file;
@@ -164,6 +166,12 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             if (data_.stage == "model" || data_.stage == "compile") data_.activity = message;
             log_locked(message);
         };
+        observer.output_opened = [&](const auto& target) {
+            std::lock_guard lock(mutex_);
+            data_.output_path = path_text(target);
+        };
+        if constexpr (!native_media_preview)
+            observer.resume_duration = [](const auto& path) { return AudioReader(path).duration_seconds(); };
         observer.probe_input = [this](const auto& path) {
             {
                 std::lock_guard lock(mutex_);
@@ -173,8 +181,21 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         const auto factory = native_runtime_factory([&](const PreparedWindow& window) {
             const auto& pcm = window.processed.audio;
+            // Keep the FFT off the transcription thread. The UI receives at most
+            // twelve short excerpts from the actual audio in the active window.
+            auto slices = std::make_shared<SpectrumSlices>();
+            if (!pcm.empty()) {
+                const auto length = std::min(pcm.size(), spectrum_samples);
+                const auto count = std::min<std::size_t>(12, 1 + (pcm.size() - 1) / 1600);
+                slices->resize(count);
+                for (std::size_t i = 0; i < count; ++i) {
+                    const auto start = count == 1 ? 0 : (pcm.size() - length) * i / (count - 1);
+                    std::copy_n(pcm.begin() + start, length, (*slices)[i].begin());
+                }
+            }
 
             std::lock_guard lock(mutex_);
+            data_.spectrum = std::move(slices);
             ++data_.windows;
             if (pcm.empty()) ++data_.quiet;
             data_.speech_frames += window.processed.speech.speech_frames;
@@ -205,6 +226,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
     data_.ended = std::chrono::steady_clock::now();
     data_.state = status == 0 ? RunState::finished : status == 130 ? RunState::stopped : RunState::failed;
     log_locked(status == 0 ? "Run complete" : status == 130 ? "Run stopped" : "Run finished with errors");
+    if (status == 130) data_.cues += data_.pending_cues;
     data_.pending_cues = 0;
     data_.active_end = 0;
 }

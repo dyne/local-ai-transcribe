@@ -126,7 +126,8 @@ void emit_window_result(const TranscriptResult& result, const PreparedWindow& wi
     for (const auto& cue : cues) emit(cue);
 }
 
-TranscriptWriter::TranscriptWriter(std::ostream& output, TranscriptFormat format) : output_(output), format_(format) {}
+TranscriptWriter::TranscriptWriter(std::ostream& output, TranscriptFormat format, std::uint64_t count, std::int64_t last_end)
+    : output_(output), format_(format), count_(count), last_end_ms_(last_end) {}
 
 void TranscriptWriter::write(const SubtitleCue& cue) {
     if (format_ == TranscriptFormat::txt) {
@@ -135,6 +136,7 @@ void TranscriptWriter::write(const SubtitleCue& cue) {
         output_ << text << '\n';
         output_.flush();
         if (!output_) throw std::runtime_error("Output write failed.");
+        last_end_ms_ = std::max(last_end_ms_, milliseconds(cue.end_seconds));
         ++count_;
         return;
     }

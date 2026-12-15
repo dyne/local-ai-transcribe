@@ -11,6 +11,8 @@
 #include <thread>
 
 namespace transcribe::desktop {
+constexpr std::size_t spectrum_samples = 256;
+using SpectrumSlices = std::vector<std::array<float, spectrum_samples>>;
 struct AudioSettings {
     int chunk_seconds = 30;
     bool silence_detect = true;
@@ -36,7 +38,8 @@ struct JobSnapshot {
     std::size_t speech_frames = 0, vad_frames = 0;
     double seconds = 0, analyzed_seconds = 0;
     std::optional<double> duration;
-    std::string waveform_file;
+    std::string waveform_file, output_path;
+    std::shared_ptr<const SpectrumSlices> spectrum;
     double completed_seconds = 0, active_end = 0;
     std::chrono::steady_clock::time_point started, ended;
 };

@@ -15,6 +15,7 @@ public:
     static std::unique_ptr<TranscriptOutput> open(const std::filesystem::path& path,
         bool assume_yes, bool recursive, const std::function<bool()>& confirm,
         const std::function<void(const std::string&)>& cleanup_error = {});
+    static std::unique_ptr<TranscriptOutput> append(const std::filesystem::path& path);
     ~TranscriptOutput();
     std::ostream& stream();
     void commit();

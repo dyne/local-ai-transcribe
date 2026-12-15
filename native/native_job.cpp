@@ -5,6 +5,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 namespace transcribe {
@@ -47,6 +48,15 @@ FileResponse transcribe_file(const std::filesystem::path& path,
         while (true) {
             check(); stage("decode");
             if (!reader.next(chunk)) break;
+            if (options.resume_seconds > 0 && chunk.start_seconds < options.resume_seconds) {
+                const double offset = (options.resume_seconds - chunk.start_seconds) * chunk.sample_rate;
+                // Check against this actual decoded buffer before converting to an index.
+                if (offset >= static_cast<double>(chunk.audio.size())) continue;
+                const auto skip = static_cast<std::size_t>(std::ceil(offset));
+                if (skip >= chunk.audio.size()) continue;
+                chunk.audio.erase(chunk.audio.begin(), chunk.audio.begin() + skip);
+                chunk.start_seconds += static_cast<double>(skip) / chunk.sample_rate;
+            }
             progress(std::max(0.0, chunk.start_seconds), chunk.total_seconds);
             code = 6; reason = "Audio preprocessing failed."; stage("preprocess");
             const auto window = preprocessor.process(chunk);
@@ -83,7 +93,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
         return {code, reason, {error.what()}};
     }
 #ifdef _WIN32
-    return emitted ? FileResponse{} : FileResponse{2, "No speech detected.", {}};
+    return (emitted || options.resume_seconds > 0) ? FileResponse{} : FileResponse{2, "No speech detected.", {}};
 #else
     return {};
 #endif

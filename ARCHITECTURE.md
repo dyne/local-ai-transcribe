@@ -41,15 +41,12 @@ Local segment times are clipped to the window and shifted to the media position;
 an open-ended last segment ends at the window boundary. SRT serialization rounds
 to milliseconds, keeps cues ordered and non-overlapping, and writes immediately.
 
-File failures remove incomplete output and allow the batch to continue. Existing
-outputs of 0 bytes are replaced without asking. Recursive batches skip non-empty
-outputs in the selected format, even with `--yes`; an all-skipped batch returns
-before loading the model. Explicit inputs require confirmation (default Yes) for
-non-empty outputs, unless `-y` / `--yes` is set. Declined or unanswered prompts
-skip the file. Replacements use a temporary file in the same directory and
-replace the original only after success.
-Model setup failures stop the batch. Resume is
-not implemented; failed or interrupted files must restart. Independent windows
+Stop commits emitted cues and records a source/output-bound checkpoint.
+The desktop and recursive runs skip verified complete outputs, continue matching
+partials, and can import ordered SRT or verify a TXT prefix before appending.
+Output timing is applied only to actual decoded buffers. Linked resume targets
+are rejected. Explicit CLI overwrite choices use same-directory replacement.
+Model setup failures stop the batch. Independent windows
 can split utterances and lose cross-window context.
 
 Preserved invariants:

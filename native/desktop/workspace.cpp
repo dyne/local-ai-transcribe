@@ -6,10 +6,60 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
+#include <numbers>
 #include <cstdio>
 
 namespace transcribe::desktop {
 namespace {
+constexpr std::size_t fft_size = spectrum_samples;
+constexpr auto sample_rate = spectral_speech_gate::target_sample_rate;
+using Bin = std::complex<float>;
+
+// Each display frame is a Hann-windowed FFT of real post-gate PCM. Limit the
+// number of sampled frames so plotting work and storage stay bounded per window.
+std::array<float, 36> measure(std::span<const float> audio) {
+    std::array<Bin, fft_size> bins{};
+    const auto count = std::min(fft_size, audio.size());
+    for (std::size_t i = 0; i < count; ++i) {
+        const float angle = 2 * std::numbers::pi_v<float> * i / static_cast<float>(fft_size - 1);
+        bins[i] = audio[i] * (.5f - .5f * std::cos(angle));
+    }
+    for (std::size_t i = 1, bit_reversed = 0; i < fft_size; ++i) {
+        std::size_t bit = fft_size >> 1;
+        for (; (bit_reversed & bit) != 0; bit >>= 1) bit_reversed ^= bit;
+        bit_reversed ^= bit;
+        if (i < bit_reversed) std::swap(bins[i], bins[bit_reversed]);
+    }
+    for (std::size_t size = 2; size <= fft_size; size *= 2) {
+        const Bin step = std::polar(1.f, -2 * std::numbers::pi_v<float> / static_cast<float>(size));
+        for (std::size_t block = 0; block < fft_size; block += size) {
+            Bin twiddle(1, 0);
+            for (std::size_t i = block; i < block + size / 2; ++i, twiddle *= step) {
+                const auto even = bins[i], odd = twiddle * bins[i + size / 2];
+                bins[i] = even + odd;
+                bins[i + size / 2] = even - odd;
+            }
+        }
+    }
+    std::array<float, 36> bands{};
+    const auto edge = [](std::size_t index) {
+        constexpr float lowest_frequency = 62.5f, highest_frequency = 8000.f;
+        const float frequency = lowest_frequency *
+            std::pow(highest_frequency / lowest_frequency, static_cast<float>(index) / 36);
+        return static_cast<std::size_t>(std::ceil(frequency * fft_size / sample_rate));
+    };
+    for (std::size_t band = 0; band < bands.size(); ++band) {
+        float peak = 0;
+        const auto first = std::min(edge(band), fft_size / 2);
+        const auto end = std::min(std::max(first + 1, edge(band + 1)), fft_size / 2 + 1);
+        for (std::size_t bin = first; bin < end; ++bin) peak = std::max(peak, std::abs(bins[bin]));
+        const float db = 20 * std::log10(std::max(peak * 4 / fft_size, 1e-6f));
+        bands[band] = std::clamp((db + 66) / 66, 0.f, 1.f);
+    }
+    return bands;
+}
+
 constexpr ImVec4 ink{.91f, .95f, .99f, 1};
 constexpr ImVec4 muted{.60f, .68f, .76f, 1};
 constexpr ImVec4 mint{mark_mint[0] / 255.f, mark_mint[1] / 255.f, mark_mint[2] / 255.f, 1};
@@ -97,24 +147,25 @@ Workspace::Workspace(const std::filesystem::path& base_dir)
     imkit::ResolveTheme(theme_);
 }
 
-void Workspace::draw_progress(float percent, bool indeterminate) {
-    const auto pos = ImGui::GetCursorScreenPos();
-    const float width = ImGui::GetContentRegionAvail().x;
-    const float height = unit(9);
-    auto* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(pos, {pos.x + width, pos.y + height}, grid, height / 2);
-    const auto fill = [&](float from, float to, ImU32 color) {
-        if (to > from)
-            draw->AddRectFilled({pos.x + from * width, pos.y}, {pos.x + to * width, pos.y + height}, color, height / 2);
-    };
-    fill(0, percent, ImGui::GetColorU32(mint));
-    if (indeterminate && percent < 1.f) {
-        const float phase = static_cast<float>(std::fmod(ImGui::GetTime() * .65, 1.));
-        const float left = std::clamp(phase * 1.26f - .26f, 0.f, 1.f);
-        const float right = std::min(left + .22f, 1.f);
-        fill(percent + left * (1 - percent), percent + right * (1 - percent), IM_COL32(85, 154, 219, 255));
+void Workspace::draw_spectrum(const JobSnapshot& job) {
+    if (spectrum_source_ != job.spectrum) {
+        spectrum_source_ = job.spectrum;
+        spectrum_start_ = ImGui::GetTime();
+        bands_.clear();
+        if (spectrum_source_) for (const auto& slice : *spectrum_source_) bands_.push_back(measure(slice));
     }
-    ImGui::Dummy({width, height});
+    const auto a = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x, height = unit(22);
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto frame = static_cast<std::size_t>((ImGui::GetTime() - spectrum_start_) * 8);
+    for (std::size_t i = 0; i < 36; ++i) {
+        const float level = bands_.empty() ? 0 : bands_[std::min(frame, bands_.size()-1)][i];
+        const float x = a.x + width * i / 36;
+        draw->AddRectFilled({x, a.y + height - std::max(unit(1),height * level)},
+                            {x + width / 36 * .83f, a.y + height}, bands_.empty() ? grid : ImGui::GetColorU32(mint));
+    }
+    ImGui::Dummy({width,height});
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Window spectrum, 63 Hz to 8 kHz");
 }
 
 void Workspace::draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVec2 size) {
@@ -288,12 +339,6 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         info(label);
     };
     const auto spacer = [&](float height) { ImGui::Dummy({0, unit(height)}); };
-    const auto show_path = [&](const std::string& full_path) {
-        const auto path = path_from_utf8(full_path);
-        const auto relative = folder ? path.lexically_relative(selection) : path.filename();
-        const auto display = relative.empty() || *relative.begin() == ".." ? path.filename() : relative;
-        text_clipped(path_text(display), muted, full_path);
-    };
     const imkit::ComponentOptions button_style{.theme = &theme_};
 
     pane("Heading", CLAY_ID("Header"), false, [&] {
@@ -353,7 +398,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
             info("Preview leaves transcripts untouched.");
         } else {
             info("Saves beside each source file.");
-            info("Existing transcripts are kept.");
+            info("Resumes verified transcripts.");
         }
         const auto variant = running ? imkit::ActionVariant::Secondary : imkit::ActionVariant::Primary;
         ImGui::BeginDisabled(choosing || (running ? stopping : selection.empty()));
@@ -422,9 +467,6 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
 
     pane("Batch", CLAY_ID("Batch"), true, [&] {
         const auto done = job.saved + job.previewed + job.skipped + job.failed;
-        const float current = job.duration && *job.duration > 0 && !job.current_file.empty()
-            ? static_cast<float>(std::clamp(job.seconds / *job.duration, 0., .999)) : 0.f;
-        const float fraction = job.found ? std::min(1.f, (static_cast<float>(done) + current) / job.found) : 0.f;
         const ImVec4 status_color = job.state == RunState::failed ? red : job.state == RunState::stopped ? amber : mint;
         ImGui::TextColored(status_color, "%s", status_text(job, stopping));
         ImGui::SameLine();
@@ -432,24 +474,26 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         std::snprintf(count, sizeof(count), "%zu / %zu files", done, job.found);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(count).x));
         info(count);
-        draw_progress(fraction, running);
-        if (ImGui::BeginTable("Batch metrics", native_media_preview ? 3 : 4, ImGuiTableFlags_SizingStretchSame)) {
-            if constexpr (native_media_preview) {
-                metric("Previewed", std::to_string(job.previewed));
-                metric("Files found", std::to_string(job.found));
-                metric("Errors", std::to_string(job.failed));
-            } else {
-                metric("Saved", std::to_string(job.saved));
-                metric("Skipped", std::to_string(job.skipped));
-                metric("Errors", std::to_string(job.failed));
-                const bool text = job.state == RunState::idle ? format == 1 : job.format == TranscriptFormat::txt;
-                metric(text ? "Segments" : "Cues", std::to_string(job.cues + job.pending_cues));
-            }
-            ImGui::EndTable();
+        draw_spectrum(job);
+        const auto count_label = [](const char* label, std::size_t value) {
+            ImGui::TextColored(muted, "%s  %zu", label, value);
+        };
+        count_label(native_media_preview ? "Previewed" : "Saved", native_media_preview ? job.previewed : job.saved);
+        ImGui::SameLine(); count_label("Skipped", job.skipped);
+        ImGui::SameLine(); count_label("Errors", job.failed);
+        if (!native_media_preview) {
+            ImGui::SameLine(); count_label(job.format == TranscriptFormat::txt ? "Segments" : "Cues", job.cues + job.pending_cues);
+        }
+        if (!job.output_path.empty()) {
+            const auto label = path_text(path_from_utf8(job.output_path).filename());
+            ImGui::TextColored(muted, "%s", running ? "Output" : "Transcript");
+            ImGui::SameLine();
+            ImGui::PushID("OpenTranscript");
+            if (ImGui::SmallButton((label + "###open").c_str())) command = Command::open_output;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", job.output_path.c_str());
+            ImGui::PopID();
         }
         if (!job.error.empty()) text_clipped(job.error, red);
-        else if (!job.current_file.empty()) show_path(job.current_file);
-        else if (!job.latest_file.empty()) show_path(job.latest_file);
     });
     ImGui::End();
     draw_status(job, run, stopping, footer_height);

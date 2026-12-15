@@ -42,7 +42,7 @@ enum class TranscriptFormat { srt, txt };
 
 class TranscriptWriter {
 public:
-    TranscriptWriter(std::ostream& output, TranscriptFormat format);
+    TranscriptWriter(std::ostream& output, TranscriptFormat format, std::uint64_t count = 0, std::int64_t last_end = 0);
     void write(const SubtitleCue& cue);
     std::uint64_t count() const { return count_; }
     std::int64_t last_end_ms() const { return last_end_ms_; }
