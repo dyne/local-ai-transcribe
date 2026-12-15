@@ -111,6 +111,8 @@ with `-DTRANSCRIBE_FFMPEG_ROOT=<prefix>`. Enable ccache when available. Run
 `BUILD_TESTING=OFF` omits the Hub fixture transport and its TLS dependencies.
 `TRANSCRIBE_BUILD_GUI=OFF` builds the same platform-specific CLI behavior
 without SDL3, Dear ImGui, ImKit, or Clay.
+Use a fresh preview build directory when working from an older Linux build
+that previously included inference binaries.
 Do not add or regenerate committed media, binary or frozen-transcript fixtures.
 Functional transcription is tested locally with user-supplied audio.
 
