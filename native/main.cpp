@@ -21,8 +21,11 @@ int entry(const std::vector<std::string>& arguments) {
         std::cerr << "Error: " << error.what() << '\n';
         return 2;
     }
-    return transcribe::run_cli(arguments, base_dir,
-        transcribe::native_runtime_factory(), std::cin, std::cout, std::cerr, transcribe::stderr_is_terminal(), TRANSCRIBE_NATIVE_PROFILING != 0);
+    transcribe::BatchObserver observer;
+    if constexpr (transcribe::native_media_preview) observer.probe_input = transcribe::probe_native_media;
+    return transcribe::run_cli(arguments, base_dir, transcribe::native_runtime_factory(), std::cin,
+        std::cout, std::cerr, transcribe::stderr_is_terminal(), TRANSCRIBE_NATIVE_PROFILING != 0,
+        transcribe::native_media_preview, observer);
 }
 } // namespace
 #ifdef _WIN32

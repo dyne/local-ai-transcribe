@@ -1,7 +1,7 @@
 # local-ai-transcribe
 
-Create **SRT subtitles or plain text beside your local audio/video files**, using OpenVINO
-GenAI Whisper on NPU, GPU, or CPU. Audio is decoded and processed on the machine.
+On **Windows x64**, create **SRT subtitles or plain text beside your local audio/video files**
+using OpenVINO GenAI Whisper on NPU, GPU, or CPU. Audio is processed on the machine.
 Network access is needed only to download a missing model; `--offline` prohibits
 downloads.
 
@@ -22,11 +22,8 @@ PyInstaller, pip and model conversion tools are not required.
 .\local-ai-transcribe.exe --device list
 ```
 
-Linux source builds remain supported; packaging and validation of
-`local-ai-transcribe-linux-x64.tar.gz` are deferred until a future Linux release.
-For Linux builds use `./local-ai-transcribe` and `./srt2txt`. The Linux build
-targets x64 systems with glibc 2.39 or newer (Ubuntu 24.04), and uses the system
-CA trust store for HTTPS. Windows requires x64 Windows 10/11 or Windows Server.
+Linux source builds provide a **model-free media preview** for testing the
+app's workflow. Windows requires x64 Windows 10/11 or Windows Server.
 GPU/NPU use also requires the appropriate Intel device drivers; the NPU stack
 requires the native Level Zero loader. Device plugins are bundled; hardware
 drivers remain system prerequisites. CPU operation does not require GPU/NPU
@@ -42,8 +39,8 @@ without arguments. Select **Choose media** to open the system picker. Open an
 audio or video file, or use **Use folder** in the Windows picker to include media
 in subfolders. On Linux, select **Media file** or **Folder** to open its picker.
 
-Choose **SRT subtitles** (the default) or **TXT text**, then select **Start
-transcription**. The app remembers the format and writes each transcript beside
+On Windows, choose **SRT subtitles** (the default) or **TXT text**, then select
+**Start transcription**. The app remembers the format and writes each transcript beside
 its input. It keeps existing non-empty transcripts. The spectrum shows denoised
 speech windows as they reach Whisper. The batch view shows media time and
 counts for completed, skipped, and failed files as the work progresses.
@@ -54,6 +51,10 @@ including the model source, download activity, preparation, and error details.
 **Stop transcription** preserves completed outputs and discards the active
 partial transcript. If OpenVINO is compiling a model, stopping takes effect
 when that operation returns.
+
+On Linux, **Start preview** checks media and output locations, decodes and
+denoises audio, and shows the spectrum, progress, and run log. Preview leaves
+transcripts untouched and runs without a model SDK.
 
 ### Command line
 
@@ -238,9 +239,7 @@ Native executables can find default model directories beside themselves.
 OpenVINO compilation results are also cached automatically, separately from
 the Hugging Face download cache:
 
-- Windows: `%LOCALAPPDATA%\local-ai-transcribe\cache\openvino\<device>`
-- Linux: `$XDG_CACHE_HOME/local-ai-transcribe/openvino/<device>`, defaulting to
-  `~/.cache/local-ai-transcribe/openvino/<device>`.
+The Windows directory is `%LOCALAPPDATA%\local-ai-transcribe\cache\openvino\<device>`.
 
 The first run compiles the model; later compatible runs can load compiled
 artifacts from disk. OpenVINO manages cache keys and compatibility for the model,
@@ -269,10 +268,8 @@ Run `--help` for all options.
 ## Build and local validation
 
 Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
-Windows builds use MSVC x64 with its SDK and MSYS2 bash, make and pkgconf; no MinGW runtime
-is added to the application. Linux source builds also need OpenSSL development
-files and the native OpenCL ICD loader (`libssl-dev ocl-icd-libopencl1` on Ubuntu).
-Use an x64 MSVC developer shell on Windows.
+Windows builds use an x64 MSVC developer shell, the Windows SDK, and MSYS2 bash,
+make and pkgconf.
 
 To compile the full CLI and companion without tests or packaging:
 
@@ -289,8 +286,8 @@ These two modes are mutually exclusive. Reuse an SDK archive with
 `-SdkArchive <absolute-path>`; select MSYS2 with `-MsysRoot <directory>`.
 `-Work` must be outside the source tree.
 
-For CMake builds, acquire the SDK with `cmake/AcquireNativeSDK.cmake`,
-`NATIVE_SDK_PLATFORM=linux_x64|windows_x64` and an absolute
+For Windows CMake builds, acquire the SDK with `cmake/AcquireNativeSDK.cmake`,
+`NATIVE_SDK_PLATFORM=windows_x64` and an absolute
 `NATIVE_SDK_DESTINATION`. Run `cmake -DDESTINATION=<absolute-prefix>
 -P cmake/BuildFFmpeg.cmake`, then configure with
 `CMAKE_PREFIX_PATH=<sdk>/runtime/cmake;<ffmpeg>/install`,
@@ -300,6 +297,28 @@ compile-only build. Build with `cmake --build <build> --parallel 2 --verbose`.
 Enable the ccache compiler launcher when available. `make build`, `make test`
 and `make package` wrap the native CMake targets; pass `CMAKE_OPTIONS` and
 `BUILD_DIR` for your SDK paths.
+
+### Linux preview build
+
+Use the pinned FFmpeg prefix and SDL3 desktop development dependencies. The
+Linux native picker uses an available desktop portal or Zenity. The preview
+build requires no OpenVINO SDK, OpenCL loader, or model.
+
+```sh
+cmake -DDESTINATION="$PWD/build/ffmpeg" -P cmake/BuildFFmpeg.cmake
+cmake -S . -B build/preview -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DTRANSCRIBE_FFMPEG_ROOT="$PWD/build/ffmpeg/install" -DBUILD_TESTING=OFF
+cmake --build build/preview --parallel 2
+./build/preview/local-ai-transcribe
+./build/preview/local-ai-transcribe -R "$HOME/Videos"
+```
+
+Set `-DBUILD_TESTING=ON` to run `ctest --test-dir build/preview --no-tests=error
+--output-on-failure`. The synthetic loopback Hub tests require OpenSSL development
+files and run independently of the app. Use `-DTRANSCRIBE_BUILD_GUI=OFF` for a
+terminal-only build.
+
+### Windows release validation
 
 The repository contains source only. Test transcription with your own local
 audio/video files. Existing independent contract checks remain optional through
@@ -344,14 +363,10 @@ Sampling is not a kernel trace.
 FFmpeg 7.1.6 provides native audio decoding in common containers. Build options,
 source hashes, licenses and source identities are packaged under
 `share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the archive's adjacent
-`.sha256` file. Neither archive includes models or an interpreter. Archive names
-remain `local-ai-transcribe-windows-x64.zip` and
-`local-ai-transcribe-linux-x64.tar.gz`.
+`.sha256` file. The Windows ZIP includes the application, converter, and runtime
+libraries. Models are acquired separately on Windows.
 
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
-On Debian/Ubuntu, install the SDL3 X11 or Wayland development dependencies
-for your desktop. The Linux native picker uses an available desktop portal or
-Zenity. Set `-DTRANSCRIBE_BUILD_GUI=OFF` for a CLI-only source build.
 
 GitHub Actions compiles the Windows x64 app and companion with pinned
 native dependencies for PR checks. On pushes to `main`, including merges,
@@ -361,7 +376,6 @@ named `local-ai-transcribe-windows-x64-<checkout-SHA>`. The archive source stamp
 uses that exact checkout SHA. Manual dispatch of that workflow also builds the
 archive. PR checks remain compile-only. CI never downloads models or runs
 inference; package creation skips CTest, installed checks and NPU smoke.
-Linux source build support remains; Linux packaging and validation are deferred.
 The release workflow previews the version read-only on PRs with pinned
 `ietf-tools/semver-action`, using full tag history and the exact event SHA.
 The native cutover from `v2.2.0` requires a major bump to `v3.0.0`. Preserve
@@ -394,11 +408,11 @@ same file paths and options. Replace `python srt2txt.py` with `srt2txt`. On Wind
 .\srt2txt.exe "C:\Videos"
 ```
 
-On Linux:
+The Linux source build can preview the same media and run the standalone converter:
 
 ```sh
 ./local-ai-transcribe movie.mp4
-./local-ai-transcribe -R "$HOME/Videos" --format txt --offline
+./local-ai-transcribe -R "$HOME/Videos" --format txt
 ./srt2txt movie.srt -o movie.txt
 ./srt2txt "$HOME/Videos"
 ```

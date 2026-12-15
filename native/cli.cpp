@@ -61,10 +61,11 @@ std::string lower(std::string value) {
 }
 bool listing(const CliOptions& options) { return lower(trim(options.runtime.device_preference)) == "list"; }
 const char* usage = "usage: local-ai-transcribe [-h] [-R] [-y] [--format {srt,txt}] [options] [input_paths ...]\n";
-void help(std::ostream& out) {
-    out << usage << R"(
-Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.
-
+void help(std::ostream& out, bool preview) {
+    out << usage << '\n';
+    if (preview) out << "Preview local media without a model or transcript output. Inference options require Windows.\n\n";
+    else out << "Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.\n\n";
+    out << R"(
 positional arguments:
   input_paths           Local media files, or directories when --recursive is set.
 
@@ -305,16 +306,17 @@ void check_interrupted() { if (interruption_requested()) throw Interrupted(); }
 
 int run_cli(const std::vector<std::string>& arguments, const fs::path& base_dir,
             const CliRuntimeFactory& factory, std::istream& input, std::ostream& output,
-            std::ostream& errors, bool terminal, bool sampling_available) {
+            std::ostream& errors, bool terminal, bool sampling_available, bool preview,
+            const BatchObserver& observer) {
     SignalScope signals;
-    CliOptions options; options.runtime.base_dir = base_dir;
+    CliOptions options; options.runtime.base_dir = base_dir; options.preview = preview;
     try {
-        if (parse(arguments, options)) { help(output); return 0; }
+        if (parse(arguments, options)) { help(output, preview); return 0; }
     } catch (const std::invalid_argument& error) {
         errors << usage << "local-ai-transcribe: error: " << error.what() << '\n';
         return 2;
     } catch (const std::exception& error) { return fail(errors, error.what(), {}, 2); }
-    return run_batch(std::move(options), factory, input, errors, terminal, sampling_available);
+    return run_batch(std::move(options), factory, input, errors, terminal, sampling_available, observer);
 }
 
 int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream& input,
@@ -332,6 +334,19 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         if (observer.file_finished) observer.file_finished(result, path);
     };
     try {
+        if (options.preview) {
+            if (listing(options)) {
+                errors << "Media preview has no inference devices. Transcription requires Windows.\n";
+                return 0;
+            }
+            if (options.runtime.model_arg || options.language ||
+                options.runtime.device_preference != default_device_preference)
+                return report("Model, language and device selection require the Windows transcriber.", {}, 2);
+            errors << "Media preview. Audio is analyzed without a model or transcript output.\n";
+            if (options.output_dir && !fs::is_directory(*options.output_dir))
+                return report("Choose an existing directory to preview the output destination: " +
+                              path_text(*options.output_dir), {}, 2);
+        }
         std::vector<fs::path> protected_inputs;
         try {
             check();
@@ -341,7 +356,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 if (options.inputs.empty()) throw std::invalid_argument("no eligible audio or video files found in the input directories");
                 protected_inputs = options.inputs;
             } else if (observer.files_found) observer.files_found(options.inputs.size());
-            if ((options.recursive || keep_existing) && !listing(options)) {
+            if (!options.preview && (options.recursive || keep_existing) && !listing(options)) {
                 std::vector<fs::path> pending;
                 for (const auto& path : options.inputs) {
                     check();
@@ -410,7 +425,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         CliRuntime runtime;
         try {
             Preparation preparing(errors, terminal);
-            if (observer.stage) observer.stage("model");
+            if (observer.stage && !options.preview) observer.stage("model");
             runtime = factory(options, logger, [&](const auto& device) {
                 preparing.start(device);
                 if (observer.device) observer.device(device);
@@ -425,9 +440,11 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             const std::string reason = error.what();
             return report(reason, {}, reason.starts_with("Model directory not found:") ? 2 : reason.starts_with("Failed to create WhisperPipeline on ") ? 4 : 3);
         } catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
-        if (observer.device) observer.device(runtime.device);
-        errors << "Using device: " << runtime.device << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
-        if (options.output_dir) {
+        if (!options.preview) {
+            if (observer.device) observer.device(runtime.device);
+            errors << "Using device: " << runtime.device << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
+        }
+        if (options.output_dir && !options.preview) {
             try { fs::create_directories(*options.output_dir); }
             catch (const fs::filesystem_error& error) { return report("Cannot create output directory.", {error.what()}, 2); }
         }
@@ -449,11 +466,16 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             try { preprocessor = std::make_unique<FilePreprocessor>(options.preprocessing); }
             catch (const std::exception& error) { file_failed("Audio preprocessing failed.", {error.what()}, 6); return 6; }
             try {
-                auto destination = TranscriptOutput::open(target, options.yes, options.recursive || keep_existing, [&] { return confirm(target, input, errors); },
-                    [&](const std::string& message) { report("Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
-                if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; finished(BatchFileResult::skipped, target); continue; }
-                TranscriptWriter writer(destination->stream(), options.format);
-                errors << "Transcribing: " << path_text(path) << '\n' << std::flush;
+                std::unique_ptr<TranscriptOutput> destination;
+                std::optional<TranscriptWriter> writer;
+                if (!options.preview) {
+                    destination = TranscriptOutput::open(target, options.yes, options.recursive || keep_existing,
+                        [&] { return confirm(target, input, errors); },
+                        [&](const std::string& message) { report("Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
+                    if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; finished(BatchFileResult::skipped, target); continue; }
+                    writer.emplace(destination->stream(), options.format);
+                }
+                errors << (options.preview ? "Analyzing: " : "Transcribing: ") << path_text(path) << '\n' << std::flush;
                 bool rendered = false;
                 const auto progress = [&](double seconds, std::optional<double> total) {
                     check();
@@ -466,18 +488,24 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 };
                 FileResponse response;
                 try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) {
+                    if (!writer) throw std::logic_error("Preview attempted to emit a transcript cue.");
                     check(); stage("output");
-                    const auto previous = writer.count();
-                    writer.write(cue);
-                    if (observer.cue_written && writer.count() != previous) observer.cue_written();
+                    const auto previous = writer->count();
+                    writer->write(cue);
+                    if (observer.cue_written && writer->count() != previous) observer.cue_written();
                 }, progress, stage); }
                 catch (...) { if (rendered) errors << '\n'; throw; }
                 if (rendered) errors << '\n';
                 check();
                 if (response.exit_code) { file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code); continue; }
-                stage("output"); destination->commit();
-                errors << (options.format == TranscriptFormat::srt ? "Saved subtitles: " : "Saved text: ") << path_text(target) << " (" << writer.count() << (options.format == TranscriptFormat::srt ? " cues)\n" : " segments)\n");
-                finished(BatchFileResult::saved, target);
+                if (destination) {
+                    stage("output"); destination->commit();
+                    errors << (options.format == TranscriptFormat::srt ? "Saved subtitles: " : "Saved text: ") << path_text(target) << " (" << writer->count() << (options.format == TranscriptFormat::srt ? " cues)\n" : " segments)\n");
+                    finished(BatchFileResult::saved, target);
+                } else {
+                    errors << "Previewed: " << path_text(path) << '\n';
+                    finished(BatchFileResult::previewed, path);
+                }
             } catch (const Interrupted&) { throw; }
             catch (const std::exception& error) { file_failed("Cannot write output: " + path_text(target), {error.what()}, 2); }
         }

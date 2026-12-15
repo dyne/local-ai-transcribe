@@ -13,18 +13,22 @@ if(TRANSCRIBE_PREPROCESS_ONLY)
     return()
 endif()
 
-include(cmake/NativeSDK.cmake)
-find_package(OpenVINO ${TRANSCRIBE_OPENVINO_VERSION} EXACT REQUIRED COMPONENTS Runtime Threading)
-find_package(OpenVINOGenAI ${TRANSCRIBE_GENAI_VERSION} EXACT REQUIRED)
 include(cmake/FFmpeg.cmake)
 
-add_library(transcribe-openvino-runtime native/openvino_runtime.cpp)
-target_link_libraries(transcribe-openvino-runtime PUBLIC transcribe-runtime-policy
-    openvino::genai openvino::runtime openvino::threading)
-set_target_properties(transcribe-openvino-runtime PROPERTIES CXX_EXTENSIONS OFF)
-add_executable(native-runtime-probe native/runtime_probe.cpp)
-target_link_libraries(native-runtime-probe PRIVATE transcribe-openvino-runtime nlohmann_json::nlohmann_json)
-set_target_properties(native-runtime-probe PROPERTIES CXX_EXTENSIONS OFF)
+if(WIN32)
+    include(cmake/NativeSDK.cmake)
+    find_package(OpenVINO ${TRANSCRIBE_OPENVINO_VERSION} EXACT REQUIRED COMPONENTS Runtime Threading)
+    find_package(OpenVINOGenAI ${TRANSCRIBE_GENAI_VERSION} EXACT REQUIRED)
+    add_library(transcribe-openvino-runtime native/openvino_runtime.cpp)
+    target_link_libraries(transcribe-openvino-runtime PUBLIC transcribe-runtime-policy
+        openvino::genai openvino::runtime openvino::threading PRIVATE transcribe-hub)
+    set_target_properties(transcribe-openvino-runtime PROPERTIES CXX_EXTENSIONS OFF)
+    add_executable(native-runtime-probe native/runtime_probe.cpp)
+    target_link_libraries(native-runtime-probe PRIVATE transcribe-openvino-runtime nlohmann_json::nlohmann_json)
+    set_target_properties(native-runtime-probe PROPERTIES CXX_EXTENSIONS OFF)
+else()
+    message(STATUS "Building model-free media preview. Whisper inference and model downloads require Windows.")
+endif()
 
 add_library(transcribe-media native/media_decode.cpp)
 target_compile_features(transcribe-media PUBLIC cxx_std_20)
@@ -38,7 +42,10 @@ else()
 endif()
 
 add_library(transcribe-native-job STATIC native/native_job.cpp)
-target_link_libraries(transcribe-native-job PUBLIC transcribe-cli PRIVATE transcribe-openvino-runtime transcribe-media)
+target_link_libraries(transcribe-native-job PUBLIC transcribe-cli PRIVATE transcribe-media)
+if(WIN32)
+    target_link_libraries(transcribe-native-job PRIVATE transcribe-openvino-runtime)
+endif()
 set_target_properties(transcribe-native-job PROPERTIES CXX_EXTENSIONS OFF)
 add_executable(local-ai-transcribe native/main.cpp)
 target_link_libraries(local-ai-transcribe PRIVATE transcribe-native-job)
@@ -67,13 +74,10 @@ if(BUILD_TESTING)
         "-DACQUIRE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/AcquireNativeSDK.cmake"
         "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sdk-contract"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/SDKContract.cmake")
-    # Archive shared libraries/plugins expect the SDK runtime and TBB on the loader path.
-    if(WIN32)
-        set(loader_path PATH)
-    else()
-        set(loader_path LD_LIBRARY_PATH)
-    endif()
     get_property(probe_tests DIRECTORY PROPERTY TESTS)
-    set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION
-        "${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>;${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>;${loader_path}=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
+    if(WIN32)
+        # Windows SDK and FFmpeg DLLs live outside the build tree.
+        set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>;PATH=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>;PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
+    endif()
 endif()

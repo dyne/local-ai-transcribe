@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
+if(NOT WIN32)
+    message(FATAL_ERROR "Native release packaging requires Windows. Use the Linux source build for model-free preview.")
+endif()
 if(POLICY CMP0207)
     # The dependency filters below use forward slashes.
     cmake_policy(SET CMP0207 NEW)

@@ -155,6 +155,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         options.runtime.base_dir = base_dir;
         options.recursive = folder;
         options.format = format;
+        options.preview = native_media_preview;
         BatchObserver observer;
         observer.files_found = [this](std::size_t count) {
             std::lock_guard lock(mutex_); data_.found = count;
@@ -170,7 +171,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             std::lock_guard lock(mutex_);
             switch (result) {
                 case BatchFileResult::saved:
-                    ++data_.saved; data_.latest_saved = path_text(path); data_.cues += data_.pending_cues; break;
+                    ++data_.saved; data_.latest_file = path_text(path); data_.cues += data_.pending_cues; break;
+                case BatchFileResult::previewed: ++data_.previewed; data_.latest_file = path_text(path); break;
                 case BatchFileResult::skipped: ++data_.skipped; break;
                 case BatchFileResult::failed: ++data_.failed; break;
             }
@@ -209,9 +211,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
                 std::lock_guard lock(mutex_);
                 data_.activity = "Checking " + path_text(path.filename());
             }
-            AudioReader reader(path);
-            AudioFrame first;
-            if (!reader.next(first)) throw std::runtime_error("The audio stream contains no samples.");
+            probe_native_media(path);
         };
         const auto factory = native_runtime_factory([this](const PreparedWindow& window) {
             const auto& pcm = window.processed.audio;

@@ -1,5 +1,7 @@
 #include "native_job.hpp"
+#ifdef _WIN32
 #include "openvino_runtime.hpp"
+#endif
 
 #include <algorithm>
 #include <memory>
@@ -8,12 +10,16 @@ namespace transcribe {
 namespace {
 FileResponse transcribe_file(const std::filesystem::path& path,
     const CliOptions& options, FilePreprocessor& preprocessor,
+#ifdef _WIN32
     ov::genai::WhisperPipeline& pipe, const CueConsumer& emit,
+#endif
     const WindowProgress& progress, const StageObserver& stage,
     const WindowInference& observe_window, std::stop_token stop) {
     const auto cancelled = [&] { return interruption_requested() || stop.stop_requested(); };
     const auto check = [&] { if (cancelled()) throw Interrupted(); };
+#ifdef _WIN32
     bool emitted = false;
+#endif
     int code = 2;
     std::string reason = "Audio decode failed.";
     try {
@@ -27,6 +33,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
             const auto window = preprocessor.process(chunk);
             check();
             if (observe_window) observe_window(window);
+#ifdef _WIN32
             if (!window.processed.audio.empty()) {
                 check(); code = 5; reason = "Transcription failed."; stage("inference");
                 auto settings = pipe.get_generation_config();
@@ -47,6 +54,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
                     for (const auto& cue : cues) { emit(cue); emitted = true; }
                 }
             }
+#endif
             progress(std::max(0.0, chunk.start_seconds + chunk.audio.size() / static_cast<double>(chunk.sample_rate)), chunk.total_seconds);
             code = 2; reason = "Audio decode failed.";
         }
@@ -55,11 +63,22 @@ FileResponse transcribe_file(const std::filesystem::path& path,
         if (code == 5) return {code, reason, {std::string("Runtime error: ") + error.what(), "Ensure OpenVINO runtime, drivers, and model export are compatible."}};
         return {code, reason, {error.what()}};
     }
+#ifdef _WIN32
     return emitted ? FileResponse{} : FileResponse{2, "No speech detected.", {}};
+#else
+    return {};
+#endif
 }
 } // namespace
 
+void probe_native_media(const std::filesystem::path& path) {
+    AudioReader reader(path);
+    AudioFrame first;
+    if (!reader.next(first)) throw std::runtime_error("The audio stream contains no samples.");
+}
+
 CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::stop_token stop) {
+#ifdef _WIN32
     return [observe_window = std::move(observe_window), stop](const CliOptions& options,
                   const RuntimeLogger& logger, const PreparationStarted& preparing) {
         const auto check = [&] {
@@ -89,5 +108,15 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
                                        stage, observe_window, stop);
             }};
     };
+#else
+    return [observe_window = std::move(observe_window), stop](const CliOptions& options,
+                    const RuntimeLogger&, const PreparationStarted&) {
+        if (!options.preview) throw std::invalid_argument("This build requires model-free media preview.");
+        return CliRuntime{{}, {}, [observe_window, stop](const auto& path, const auto& opts,
+                    auto& preprocessor, const auto&, const auto& progress, const auto& stage) {
+            return transcribe_file(path, opts, preprocessor, progress, stage, observe_window, stop);
+        }};
+    };
+#endif
 }
 } // namespace transcribe

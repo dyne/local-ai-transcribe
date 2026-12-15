@@ -1,10 +1,14 @@
 # Architecture
 
-local-ai-transcribe is a file-only OpenVINO Whisper CLI that creates SubRip
-subtitles or plain text beside each local media file. It avoids an application server, UI
-framework, or service container.
+local-ai-transcribe is a native desktop and command-line app for local media.
+On Windows, OpenVINO Whisper creates SubRip subtitles or plain text beside the
+input. The Linux development preview runs the media workflow without activating
+Whisper or publishing transcripts.
 
-- `native/main.cpp`: executable composition and real per-file transcription.
+- `native/main.cpp`, `native/native_job.cpp`: executable composition and shared
+  media pipeline with a Windows-only inference stage.
+- `native/desktop/`: SDL3, Clay and ImKit workspace, native pickers, a worker, and
+  an in-memory run log.
 - `native/cli.*`: validation, one-runtime batch execution and terminal display.
 - `native/runtime_policy.*`: model/device selection and CPU pipeline fallback.
 - `native/models.*`, `native/hub_download.*`: shared-cache resolution and native
@@ -20,8 +24,10 @@ The per-file use case accepts a cue output callback. The CLI supplies an SRT
 or TXT writer according to `--format` (SRT by default). The service never collects
 the full transcript or audio track.
 
-A batch constructs one Whisper runtime and processes input paths in order.
-Model preparation finishes before the file loop; no file recreates the pipeline.
+On Windows, a batch constructs one Whisper runtime and processes input paths
+in order. The desktop probes pending inputs and output locations before runtime
+creation. Linux preview processes the same media windows and displays the same
+audio telemetry. Model selection and transcript publication belong to Windows.
 Recursive input directories are scanned for eligible media extensions; overlapping
 roots are deduplicated before runtime creation. Whisper always transcribes.
 Each file gets a new preprocessor so VAD/hangover state cannot leak between files.
@@ -74,18 +80,17 @@ Duration metadata is read during decoding, without an extra pass through media.
 Preparation display and optional profiling run on native threads. Downloading,
 compilation and inference require no helper process or interpreter.
 
-`cmake/Packaging.cmake` installs the two public executables and stages the matched
-runtime dependency closure. Linux executables locate sibling `lib/` libraries
-using an install RPATH; Windows DLLs sit beside the executables. The optional
+`cmake/Packaging.cmake` installs the two public executables. Windows packaging
+stages the matched runtime DLLs beside the executables. The optional
 device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
-Hosted PR checks compile the full Windows CLI and companion using pinned SDK
+Hosted PR checks compile the Windows app and companion using pinned SDK
 and native source dependencies. A push to main or manual release-workflow
 run reuses that Windows build with `-PackageOnly`, retaining the ZIP and checksum
 in one artifact named for the checkout SHA. Package metadata uses that exact SHA.
 CI does not download models or run inference; package-only mode skips CTest,
-installed checks and smoke. Linux source builds remain supported.
+installed checks and smoke. Linux source builds support model-free testing.
 `tools/native/BuildAndPackage.ps1 -BuildOnly` uses the same compile path.
 Without either build-only mode, the script runs independent checks, packages and verifies
 the extracted archive outside the source tree. Test-only process probes record

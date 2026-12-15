@@ -1,5 +1,6 @@
 #include "cli.hpp"
 #include "desktop/job.hpp"
+#include "native_job.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -133,6 +134,51 @@ void batch_contract(const fs::path& root) {
     for (const auto& file : fs::directory_iterator(root))
         require(!file.path().filename().string().starts_with(".transcribe-"), "preflight left a temporary transcript");
 }
+void preview_contract(const fs::path& root) {
+    fs::create_directories(root);
+    // Generate 20 ms of PCM silence without committing a media fixture.
+    constexpr std::array<unsigned char, 44> wav_header{
+        'R','I','F','F', 164,2,0,0, 'W','A','V','E', 'f','m','t',' ', 16,0,0,0,
+        1,0,1,0, 128,62,0,0, 0,125,0,0, 2,0,16,0, 'd','a','t','a', 128,2,0,0
+    };
+    const auto write_media = [&](const fs::path& path) {
+        std::ofstream out(path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(wav_header.data()), wav_header.size());
+        std::array<char, 640> silence{};
+        out.write(silence.data(), silence.size());
+    };
+    const auto media = root / "preview.wav", other = root / "existing.wav";
+    write_media(media);
+    write_media(other);
+    std::ofstream(root / "existing.txt") << "keep this";
+    std::size_t windows = 0, previewed = 0;
+    double processed = 0;
+    const auto factory = native_runtime_factory([&](const auto&) { ++windows; });
+    CliOptions options;
+    options.inputs = {media, other};
+    options.format = TranscriptFormat::txt;
+    options.preview = true;
+    BatchObserver observer;
+    observer.probe_input = probe_native_media;
+    observer.file_finished = [&](auto result, const auto&) {
+        require(result == BatchFileResult::previewed, "a preview file was not analyzed");
+        ++previewed;
+    };
+    observer.progress = [&](double seconds, auto) { processed = std::max(processed, seconds); };
+    std::istringstream input;
+    std::ostringstream errors;
+    require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 0,
+            "model-free preview failed");
+    require(windows == 2 && previewed == 2 && processed > 0, "preview missed PCM or timeline progress");
+    require(!fs::exists(root / "preview.txt"), "preview created a transcript");
+    std::string existing;
+    require(std::getline(std::ifstream(root / "existing.txt"), existing) && existing == "keep this",
+            "preview altered an existing transcript");
+    options.runtime.model_arg = "OpenVINO/whisper-tiny-fp16-ov";
+    require(run_batch(options, factory, input, errors, false, false, observer) == 2 &&
+            windows == 2 && errors.str().find("selection require the Windows transcriber") != std::string::npos,
+            "preview accepted a model selection");
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -142,6 +188,7 @@ int main(int argc, char** argv) {
             const auto root = fs::path(argv[1]);
             fs::remove_all(root);
             batch_contract(root);
+            if constexpr (native_media_preview) preview_contract(root / "preview");
         }
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
