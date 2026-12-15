@@ -3,6 +3,18 @@
 #include <cmath>
 
 namespace transcribe::desktop {
+void WaveformMotion::advance(double confirmed, double active_end, double delta_seconds, bool animate) {
+    // Smooth only known boundaries. Roughly 95% of a step settles within 250 ms.
+    const double blend = animate ? -std::expm1(-std::max(0., delta_seconds) / .085) : 1.;
+    const bool active = active_end > confirmed;
+    section_end = std::max(section_end, cursor);
+    cursor = std::lerp(cursor, confirmed, blend);
+    if (std::abs(confirmed - cursor) < .001) cursor = confirmed;
+    opacity = std::lerp(opacity, active ? 1. : 0., blend);
+    if (active) section_end = std::lerp(section_end, active_end, blend);
+    else if (opacity < 1. / 255.) section_end = cursor;
+}
+
 void Waveform::append(const AudioFrame& frame, double start) {
     if (frame.sample_rate <= 0 || !std::isfinite(start)) return;
     const auto end = start + static_cast<double>(frame.audio.size()) / frame.sample_rate;

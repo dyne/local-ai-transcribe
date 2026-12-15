@@ -160,6 +160,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             audio_speed = 1;
             data_.seconds = 0;
             data_.duration.reset();
+            data_.first_position.reset();
             data_.waveform_file = data_.current_file;
             data_.active_end = pending_seconds = 0;
         };
@@ -198,6 +199,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         observer.progress = [&](double seconds, std::optional<double> total) {
             std::lock_guard lock(mutex_);
+            if (!data_.first_position) data_.first_position = seconds;
             data_.seconds = std::max(data_.seconds, seconds);
             data_.duration = total;
             data_.completed_seconds += pending_seconds;

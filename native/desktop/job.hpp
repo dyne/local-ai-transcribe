@@ -52,7 +52,7 @@ struct JobSnapshot {
     std::size_t cues = 0, pending_cues = 0, windows = 0, quiet = 0;
     std::size_t speech_frames = 0, vad_frames = 0;
     double seconds = 0, analyzed_seconds = 0;
-    std::optional<double> duration;
+    std::optional<double> duration, first_position;
     std::string waveform_file, output_path;
     std::shared_ptr<const SpectrumSlices> spectrum;
     double completed_seconds = 0, active_end = 0;
