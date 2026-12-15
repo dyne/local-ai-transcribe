@@ -98,6 +98,9 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         options.chunk_seconds = settings.chunk_seconds;
         options.preprocessing.silence_detect = settings.silence_detect;
         double pending_seconds = 0;
+        double previous_audio_seconds = 0, audio_speed = 1;
+        std::chrono::steady_clock::time_point previous_window;
+        std::size_t inference_calls = 0;
         std::map<std::string, double> stage_seconds;
         std::string timed_stage;
         auto since = std::chrono::steady_clock::now();
@@ -120,6 +123,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             data_.current_file = path_text(path);
             data_.output_path.clear();
             data_.spectrum.reset();
+            previous_audio_seconds = 0;
+            audio_speed = 1;
             data_.seconds = 0;
             data_.duration.reset();
             data_.waveform_file = data_.current_file;
@@ -141,6 +146,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         observer.stage = [&](auto name) {
             record_stage();
             timed_stage = name;
+            if (timed_stage == "inference") ++inference_calls;
             std::lock_guard lock(mutex_);
             if (data_.stage != name) data_.activity.clear();
             data_.stage = name;
@@ -181,16 +187,25 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         const auto factory = native_runtime_factory([&](const PreparedWindow& window) {
             const auto& pcm = window.processed.audio;
-            // Keep the FFT off the transcription thread. The UI receives at most
-            // twelve short excerpts from the actual audio in the active window.
+            // Sample the post-gate signal at 12 Hz. Only the two FFTs bracketing
+            // the displayed instant need to be evaluated on the render thread.
             auto slices = std::make_shared<SpectrumSlices>();
+            slices->started = std::chrono::steady_clock::now();
+            if (previous_audio_seconds > 0) {
+                const double elapsed = std::chrono::duration<double>(slices->started - previous_window).count();
+                if (elapsed > 0) audio_speed = previous_audio_seconds / elapsed;
+            }
+            previous_window = slices->started;
+            previous_audio_seconds = pcm.empty() ? 0 : window.source_duration_seconds;
+            slices->playback_seconds = window.source_duration_seconds / audio_speed;
             if (!pcm.empty()) {
                 const auto length = std::min(pcm.size(), spectrum_samples);
-                const auto count = std::min<std::size_t>(12, 1 + (pcm.size() - 1) / 1600);
-                slices->resize(count);
+                constexpr auto stride = spectral_speech_gate::target_sample_rate / 12;
+                const auto count = 1 + (pcm.size() - length + stride - 1) / stride;
+                slices->frames.resize(count);
                 for (std::size_t i = 0; i < count; ++i) {
                     const auto start = count == 1 ? 0 : (pcm.size() - length) * i / (count - 1);
-                    std::copy_n(pcm.begin() + start, length, (*slices)[i].begin());
+                    std::copy_n(pcm.begin() + start, length, slices->frames[i].begin());
                 }
             }
 
@@ -215,6 +230,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         std::ostringstream timing;
         timing << "Run timing (seconds)" << std::fixed << std::setprecision(2);
         for (const auto& [stage, seconds] : stage_seconds) timing << "  " << stage << " " << seconds;
+        if constexpr (!native_media_preview) timing << "  Whisper calls " << inference_calls;
         std::lock_guard lock(mutex_);
         log_locked(timing.str());
     } catch (const std::exception& error) {

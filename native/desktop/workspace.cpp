@@ -87,10 +87,7 @@ const char* status_text(const JobSnapshot& job, bool stopping) {
     if (job.stage == "validate") return "Checking media and output locations";
     if (job.stage == "model") return "Resolving Whisper model";
     if (job.stage == "compile") return "Preparing Whisper";
-    if (job.stage == "decode") return "Decoding audio";
-    if (job.stage == "preprocess") return job.silence_detect ? "Denoising and detecting speech" : "Preparing audio";
-    if (job.stage == "inference") return "Transcribing speech";
-    return "Writing transcript";
+    return native_media_preview ? "Analyzing audio" : "Transcribing";
 }
 
 void text_clipped(const std::string& value, ImVec4 color, const std::string& detail = {}) {
@@ -154,22 +151,36 @@ Workspace::Workspace(const std::filesystem::path& base_dir)
 void Workspace::draw_spectrum(const JobSnapshot& job) {
     if (spectrum_source_ != job.spectrum) {
         spectrum_source_ = job.spectrum;
-        spectrum_start_ = ImGui::GetTime();
-        bands_.clear();
-        if (spectrum_source_) for (const auto& slice : *spectrum_source_) bands_.push_back(measure(slice));
+        spectrum_frame_.reset();
+        if (!spectrum_source_) displayed_bands_.fill(0);
+    }
+    const bool active = job.state == RunState::running && spectrum_source_ && !spectrum_source_->frames.empty();
+    float fraction = 0;
+    if (active) {
+        const auto& frames = spectrum_source_->frames;
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - spectrum_source_->started).count();
+        const double phase = std::clamp(elapsed / spectrum_source_->playback_seconds, 0., 1.) * (frames.size() - 1);
+        const auto index = static_cast<std::size_t>(phase);
+        fraction = static_cast<float>(phase - index);
+        if (spectrum_frame_ != index) {
+            left_bands_ = spectrum_frame_ && *spectrum_frame_ + 1 == index ? right_bands_ : measure(frames[index]);
+            right_bands_ = index + 1 < frames.size() ? measure(frames[index + 1]) : left_bands_;
+            spectrum_frame_ = index;
+        }
     }
     const auto a = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x, height = unit(22);
     auto* draw = ImGui::GetWindowDrawList();
-    const auto frame = static_cast<std::size_t>((ImGui::GetTime() - spectrum_start_) * 8);
-    for (std::size_t i = 0; i < 36; ++i) {
-        const float level = bands_.empty() ? 0 : bands_[std::min(frame, bands_.size()-1)][i];
+    const float blend = 1.f - std::exp(-ImGui::GetIO().DeltaTime / .07f);
+    for (std::size_t i = 0; i < displayed_bands_.size(); ++i) {
+        const float target = active ? std::lerp(left_bands_[i], right_bands_[i], fraction) : 0;
+        const float level = displayed_bands_[i] = std::lerp(displayed_bands_[i], target, blend);
         const float x = a.x + width * i / 36;
         draw->AddRectFilled({x, a.y + height - std::max(unit(1),height * level)},
-                            {x + width / 36 * .83f, a.y + height}, bands_.empty() ? grid : ImGui::GetColorU32(mint));
+                            {x + width / 36 * .83f, a.y + height}, level < .01f ? grid : ImGui::GetColorU32(mint));
     }
     ImGui::Dummy({width,height});
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Window spectrum, 63 Hz to 8 kHz");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Audio spectrum of the current window, 63 Hz to 8 kHz");
 }
 
 void Workspace::draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVec2 size) {
@@ -447,7 +458,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
 
         if (wave && !wave->error.empty()) text_clipped("Waveform unavailable", amber, wave->error);
         else if (wave && !wave->complete) info("Reading waveform…");
-        else if (wave) info(job.active_end > job.seconds ? "Highlighted window in progress" : "Source audio");
+        else if (wave) info("Source audio");
         else info(selection.empty() ? "Choose media to view its waveform" : "Waiting for audio");
         const auto avail = ImGui::GetContentRegionAvail();
         draw_waveform(job, wave, {avail.x, std::max(unit(115), avail.y - unit(116))});
