@@ -1,5 +1,6 @@
 #define CLAY_IMPLEMENTATION
 #include "workspace.hpp"
+#include "brand.hpp"
 #include "cli.hpp"
 
 #include <algorithm>
@@ -10,7 +11,7 @@ namespace transcribe::desktop {
 namespace {
 constexpr ImVec4 ink{.91f, .95f, .99f, 1};
 constexpr ImVec4 muted{.60f, .68f, .76f, 1};
-constexpr ImVec4 mint{.34f, .92f, .77f, 1};
+constexpr ImVec4 mint{mark_mint[0] / 255.f, mark_mint[1] / 255.f, mark_mint[2] / 255.f, 1};
 constexpr ImVec4 amber{.98f, .75f, .43f, 1};
 constexpr ImVec4 red{1, .52f, .55f, 1};
 constexpr ImU32 grid = IM_COL32(33, 54, 72, 255);
@@ -32,6 +33,7 @@ const char* status_text(const JobSnapshot& job, bool stopping) {
         case RunState::running: break;
     }
     if (job.stage == "scan") return "Scanning for media";
+    if (job.stage == "validate") return "Checking media and output locations";
     if (job.stage == "model") return "Resolving Whisper model";
     if (job.stage == "compile") return "Preparing Whisper";
     if (job.stage == "decode") return "Decoding audio";
@@ -165,7 +167,72 @@ void Workspace::draw_spectrum(const JobSnapshot& job, ImVec2 size) {
     ImGui::Dummy(size);
 }
 
-Command Workspace::draw(const JobSnapshot& job, const std::filesystem::path& selection, bool folder,
+void Workspace::draw_status(const JobSnapshot& job, const Job& run, bool stopping, float height) {
+    const auto* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos({viewport->Pos.x, viewport->Pos.y + viewport->Size.y - height});
+    ImGui::SetNextWindowSize({viewport->Size.x, height});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {unit(24), unit(5)});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, theme_.semantic.surface);
+    ImGui::Begin("##StatusLine", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+    std::string message = status_text(job, stopping);
+    if (job.state == RunState::running && !stopping && !job.activity.empty()) message = job.activity;
+    if (job.state == RunState::failed && !job.error.empty()) message = job.error.substr(0, job.error.find('\n'));
+    if (job.state != RunState::idle) {
+        const auto now = job.state == RunState::running ? std::chrono::steady_clock::now() : job.ended;
+        const auto elapsed = std::chrono::duration<double>(now - job.started).count();
+        message = time_label(elapsed) + "   " + message;
+    }
+    const auto size = ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y);
+    if (ImGui::Selectable("###OpenRunLog", false, 0, size)) ImGui::OpenPopup("Run log");
+    const auto pos = ImGui::GetItemRectMin();
+    auto* draw = ImGui::GetWindowDrawList();
+    const float y = pos.y + (size.y - ImGui::GetTextLineHeight()) * .5f;
+    const float log_x = pos.x + size.x - ImGui::CalcTextSize("Run log").x;
+    draw->PushClipRect(pos, {log_x - unit(14), pos.y + size.y}, true);
+    draw->AddText({pos.x, y}, ImGui::GetColorU32(job.state == RunState::failed ? red : ink), message.c_str());
+    draw->PopClipRect();
+    draw->AddText({log_x, y}, ImGui::GetColorU32(mint), "Run log");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", message.c_str());
+    ImGui::SetNextWindowSize({std::min(unit(720), viewport->Size.x - unit(32)),
+                             std::min(unit(440), viewport->Size.y - unit(32))}, ImGuiCond_Appearing);
+    if (ImGui::BeginPopupModal("Run log", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+        const auto log = run.log();
+        const float actions = ImGui::GetFrameHeightWithSpacing();
+        if (ImGui::BeginChild("Entries", {0, -actions}, ImGuiChildFlags_Borders)) {
+            const bool at_bottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - unit(4);
+            if (log.entries.empty()) ImGui::TextColored(muted, "%s", "Start a transcription to see its activity.");
+            if (log.omitted) ImGui::TextColored(muted, "%zu earlier entries omitted", log.omitted);
+            for (const auto& entry : log.entries) {
+                ImGui::TextColored(muted, "%s", time_label(entry.elapsed).c_str());
+                ImGui::SameLine();
+                ImGui::PushTextWrapPos(0);
+                ImGui::TextUnformatted(entry.text.c_str());
+                ImGui::PopTextWrapPos();
+            }
+            if (at_bottom) ImGui::SetScrollHereY(1);
+        }
+        ImGui::EndChild();
+        ImGui::BeginDisabled(log.entries.empty());
+        if (imkit::ActionButton("Copy log", imkit::ActionVariant::Secondary)) {
+            std::string copy;
+            if (log.omitted) copy = std::to_string(log.omitted) + " earlier entries omitted\n";
+            for (const auto& entry : log.entries)
+                copy += time_label(entry.elapsed) + "  " + entry.text + '\n';
+            ImGui::SetClipboardText(copy.c_str());
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (imkit::ActionButton("Close", imkit::ActionVariant::Secondary)) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::End();
+}
+
+Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::filesystem::path& selection, bool folder,
                         int& format, bool choosing, bool stopping, std::string_view dialog_error, float scale) {
     if (scale_ != scale) {
         scale_ = scale;
@@ -174,8 +241,9 @@ Command Workspace::draw(const JobSnapshot& job, const std::filesystem::path& sel
     const bool running = job.state == RunState::running;
     Command command = Command::none;
     const auto* viewport = ImGui::GetMainViewport();
+    const float footer_height = unit(38);
     ImGui::SetNextWindowPos(viewport->Pos);
-    ImGui::SetNextWindowSize(viewport->Size);
+    ImGui::SetNextWindowSize({viewport->Size.x, viewport->Size.y - footer_height});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {unit(24), unit(20)});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     ImGui::Begin("##TranscribeWorkspace", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
@@ -243,12 +311,13 @@ Command Workspace::draw(const JobSnapshot& job, const std::filesystem::path& sel
     pane("Heading", CLAY_ID("Header"), false, [&] {
         const auto p = ImGui::GetCursorScreenPos();
         auto* draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(p, {p.x + unit(54), p.y + unit(54)}, IM_COL32(18, 50, 59, 255), unit(13));
-        constexpr std::array heights{10.f, 23.f, 34.f, 19.f, 8.f};
-        for (std::size_t i = 0; i < heights.size(); ++i) {
-            const float x = p.x + unit(12 + i * 7), y = p.y + unit(27);
-            draw->AddRectFilled({x, y - unit(heights[i] * .5f)}, {x + unit(3), y + unit(heights[i] * .5f)},
-                                ImGui::GetColorU32(mint), unit(1.5f));
+        draw->AddRectFilled(p, {p.x + unit(mark_background.right), p.y + unit(mark_background.bottom)},
+                            IM_COL32(mark_dark[0], mark_dark[1], mark_dark[2], 255), unit(mark_background.radius));
+        for (std::size_t i = 0; i < mark_heights.size(); ++i) {
+            const auto bar = mark_bar(i);
+            draw->AddRectFilled({p.x + unit(bar.left), p.y + unit(bar.top)},
+                                {p.x + unit(bar.right), p.y + unit(bar.bottom)},
+                                ImGui::GetColorU32(mint), unit(bar.radius));
         }
         ImGui::SetCursorScreenPos({p.x + unit(69), p.y - unit(1)});
         heading("Local AI Transcribe", 34);
@@ -265,10 +334,21 @@ Command Workspace::draw(const JobSnapshot& job, const std::filesystem::path& sel
             text_clipped(name.empty() ? path : name, ink, path);
         }
         ImGui::BeginDisabled(running || choosing);
-        const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * .5f;
-        if (imkit::ActionButton("Choose file", imkit::ActionVariant::Secondary, {half, 0}, button_style)) command = Command::file;
-        ImGui::SameLine();
-        if (imkit::ActionButton("Choose folder", imkit::ActionVariant::Secondary, {half, 0}, button_style)) command = Command::folder;
+        if (imkit::ActionButton("Choose media", imkit::ActionVariant::Secondary,
+                                {ImGui::GetContentRegionAvail().x, 0}, button_style)) {
+#ifdef _WIN32
+            command = Command::choose;
+#else
+            ImGui::OpenPopup("##SourceType");
+#endif
+        }
+#ifndef _WIN32
+        if (ImGui::BeginPopup("##SourceType")) {
+            if (ImGui::Selectable("Media file")) command = Command::file;
+            if (ImGui::Selectable("Folder")) command = Command::folder;
+            ImGui::EndPopup();
+        }
+#endif
         ImGui::EndDisabled();
         if (choosing) info("Waiting for the file picker…");
         else if (!dialog_error.empty()) text_clipped(std::string(dialog_error), red);
@@ -345,6 +425,7 @@ Command Workspace::draw(const JobSnapshot& job, const std::filesystem::path& sel
         else if (!job.latest_saved.empty()) show_path(job.latest_saved);
     });
     ImGui::End();
+    draw_status(job, run, stopping, footer_height);
     return command;
 }
 } // namespace transcribe::desktop

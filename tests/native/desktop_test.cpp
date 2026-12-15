@@ -45,8 +45,9 @@ void batch_contract(const fs::path& root) {
     std::istringstream input;
     std::ostringstream errors;
     std::size_t setups = 0;
-    const CliRuntimeFactory factory = [&](const auto&, const auto&, const auto& preparing) {
+    const CliRuntimeFactory factory = [&](const auto&, const auto& log, const auto& preparing) {
         ++setups;
+        log("Using cached model");
         preparing("CPU");
         return CliRuntime{"CPU", "fixture", [](const auto&, const auto&, auto&, const auto& emit,
                                              const auto& progress, const auto& stage) {
@@ -62,6 +63,7 @@ void batch_contract(const fs::path& root) {
     options.recursive = true;
     options.format = TranscriptFormat::txt;
     std::size_t discovered = 0, skipped = 0, saved = 0, cues = 0;
+    std::vector<std::string> model_activity;
     std::vector<double> seconds;
     BatchObserver observer;
     observer.files_found = [&](auto count) { discovered = count; };
@@ -70,6 +72,7 @@ void batch_contract(const fs::path& root) {
         if (result == BatchFileResult::saved) ++saved;
     };
     observer.cue_written = [&] { ++cues; };
+    observer.runtime_message = [&](const auto& message) { model_activity.push_back(message); };
     observer.progress = [&](double value, std::optional<double> duration) {
         require(duration == 3., "the UI did not receive the media duration");
         seconds.push_back(value);
@@ -77,6 +80,8 @@ void batch_contract(const fs::path& root) {
     require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 0, "batch failed");
     require(discovered == 2 && setups == 1 && skipped == 1 && saved == 1 && cues == 1, "incorrect UI counts");
     require(seconds == std::vector{0., 3.}, "incorrect progress sequence");
+    require(model_activity == std::vector<std::string>{"Using cached model", "Done"},
+            "the GUI observer did not receive runtime activity without --verbose");
     std::string text;
     std::ifstream existing(root / "existing.txt");
     require(std::getline(existing, text) && text == "keep this", "existing transcript was changed");
@@ -98,6 +103,35 @@ void batch_contract(const fs::path& root) {
         require(name == "cancel.wav" || name == "existing.wav" || name == "existing.txt" || name == "nested",
                 "cancellation left a temporary transcript");
     }
+
+    const auto invalid = root / "invalid.wav";
+    const auto blocked = root / "blocked.wav";
+    const auto available = root / "available.wav";
+    std::ofstream(invalid) << "invalid audio";
+    std::ofstream(blocked) << "valid audio";
+    std::ofstream(available) << "valid audio";
+    fs::create_directory(root / "blocked.srt");
+    options.inputs = {invalid, blocked};
+    observer = {};
+    observer.probe_input = [&](const auto& path) {
+        if (path == invalid) throw std::runtime_error("invalid audio probe");
+    };
+    const auto previous_setups = setups;
+    require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 2,
+            "invalid media and occupied destination were accepted");
+    require(setups == previous_setups, "the model loaded even though no input passed preflight");
+    require(errors.str().find("invalid audio probe") != std::string::npos, "media failure detail was lost");
+    require(errors.str().find("destination is occupied") != std::string::npos, "destination failure detail was lost");
+
+    options.inputs.push_back(available);
+    require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 2,
+            "mixed batch should report its preflight failures");
+    require(setups == previous_setups + 1 && fs::file_size(root / "available.srt") > 0,
+            "valid media did not complete after the failed preflight checks");
+    require(!fs::exists(root / "invalid.srt") && fs::is_directory(root / "blocked.srt"),
+            "preflight altered an invalid output");
+    for (const auto& file : fs::directory_iterator(root))
+        require(!file.path().filename().string().starts_with(".transcribe-"), "preflight left a temporary transcript");
 }
 } // namespace
 

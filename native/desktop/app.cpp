@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "brand.hpp"
 #include "workspace.hpp"
 #include "cli.hpp"
 
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <fstream>
 #ifdef _WIN32
+#include "windows_picker.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -22,7 +24,6 @@ namespace fs = std::filesystem;
 
 struct DialogResult {
     std::string path, error;
-    bool folder = false;
 };
 
 class NativePicker {
@@ -31,11 +32,14 @@ public:
 
     void show(SDL_Window* window, bool folder, const fs::path& selection, bool selection_is_folder) {
         location_ = selection.empty() ? "" : path_text(selection_is_folder ? selection : selection.parent_path());
-        folder_ = folder;
+        if (!location_.empty() && !location_.ends_with('/') && !location_.ends_with('\\')) location_ += '/';
         pending_ = true;
         const auto* location = location_.empty() ? nullptr : location_.c_str();
         if (folder) SDL_ShowOpenFolderDialog(&receive, this, window, location, false);
-        else SDL_ShowOpenFileDialog(&receive, this, window, nullptr, 0, location, false);
+        else {
+            static const SDL_DialogFileFilter filter{"Audio and video files", media_extensions.data()};
+            SDL_ShowOpenFileDialog(&receive, this, window, &filter, 1, location, false);
+        }
     }
 
     std::optional<DialogResult> poll() {
@@ -45,9 +49,9 @@ public:
         pending_ = false;
         if (callback_failed_) {
             callback_failed_ = false;
-            return DialogResult{{}, "The file picker could not return a path.", folder_};
+            return DialogResult{{}, "The file picker could not return a path."};
         }
-        return DialogResult{std::move(path_), std::move(error_), folder_};
+        return DialogResult{std::move(path_), std::move(error_)};
     }
 
 private:
@@ -65,9 +69,25 @@ private:
     }
 
     std::mutex mutex_;
-    bool pending_ = false, folder_ = false, received_ = false, callback_failed_ = false;
+    bool pending_ = false, received_ = false, callback_failed_ = false;
     std::string location_, path_, error_;
 };
+
+void set_window_icon(SDL_Window* window) {
+    constexpr int size = 64;
+    const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>
+        icon(SDL_CreateSurface(size, size, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+    if (!icon || !SDL_LockSurface(icon.get())) return;
+    for (int y = 0; y < size; ++y) {
+        auto* row = static_cast<std::uint8_t*>(icon->pixels) + static_cast<std::size_t>(y) * icon->pitch;
+        for (int x = 0; x < size; ++x) {
+            const auto pixel = mark_pixel(x, y, size);
+            std::copy(pixel.begin(), pixel.end(), row + x * 4);
+        }
+    }
+    SDL_UnlockSurface(icon.get());
+    SDL_SetWindowIcon(window, icon.get());
+}
 
 fs::path preferences_path() {
     const std::unique_ptr<char, decltype(&SDL_free)> path(SDL_GetPrefPath("local-ai", "transcribe"), SDL_free);
@@ -92,6 +112,16 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
     fs::path selection;
     std::string dialog_error;
     bool folder = false, closing = false, stopping = false;
+    const auto select = [&](const fs::path& path) {
+        std::error_code error;
+        const auto status = fs::status(path, error);
+        if (error || (!fs::is_regular_file(status) && !fs::is_directory(status))) {
+            dialog_error = "Choose an existing media file or folder.";
+            return;
+        }
+        selection = path;
+        folder = fs::is_directory(status);
+    };
     const bool vsync = SDL_SetRenderVSync(renderer, 1);
     float last_scale = 0;
     while (true) {
@@ -106,10 +136,7 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         }
         if (auto result = picker.poll()) {
             dialog_error = std::move(result->error);
-            if (!result->path.empty()) {
-                selection = path_from_utf8(result->path);
-                folder = result->folder;
-            }
+            if (!result->path.empty()) select(path_from_utf8(result->path));
         }
         const auto snapshot = job.snapshot();
         if (closing && !picker.pending() && snapshot.state != RunState::running) break;
@@ -125,13 +152,23 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         const int previous_format = format;
-        const auto command = workspace.draw(snapshot, selection, folder, format, picker.pending(), stopping, dialog_error, scale);
+        const auto command = workspace.draw(snapshot, job, selection, folder, format, picker.pending(), stopping, dialog_error, scale);
         if (format != previous_format && !preferences.empty()) {
             std::ofstream saved(preferences, std::ios::trunc);
             saved << (format == 0 ? "srt\n" : "txt\n");
         }
         if (!closing) {
             switch (command) {
+                case Command::choose:
+#ifdef _WIN32
+                    dialog_error.clear();
+                    try {
+                        const auto directory = folder ? selection : selection.parent_path();
+                        const auto path = choose_windows_media(window, directory);
+                        if (!path.empty()) select(path);
+                    } catch (const std::exception& error) { dialog_error = error.what(); }
+#endif
+                    break;
                 case Command::file:
                 case Command::folder:
                     dialog_error.clear();
@@ -179,6 +216,7 @@ int run_desktop() {
     const int height = bounds.h > 0 ? std::min(static_cast<int>(740 * scale), bounds.h - 32) : 740;
     SDL_Window* window = SDL_CreateWindow("Local AI Transcribe", std::max(width, 460), std::max(height, 510),
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    if (window) set_window_icon(window);
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
     if (!renderer) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", SDL_GetError(), window);

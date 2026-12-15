@@ -19,6 +19,8 @@ struct HubDownloadOptions {
     long connect_timeout_seconds = 30;
     long transfer_timeout_seconds = 1800;
     std::function<void(const HubTransferEvent&)> observe_response;
+    std::function<void(std::string_view)> observe_activity;
+    std::function<void(std::string_view, std::uint64_t, std::uint64_t)> observe_progress;
 };
 
 ModelArtifact download_hub_export(const std::string& repo_id,

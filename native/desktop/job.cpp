@@ -56,9 +56,35 @@ Bands measure(std::span<const float> audio) {
     return bands;
 }
 
-class DiscardLog : public std::streambuf {
-    int_type overflow(int_type value) override { return traits_type::not_eof(value); }
-    std::streamsize xsputn(const char*, std::streamsize count) override { return count; }
+class DiagnosticLog : public std::streambuf {
+public:
+    explicit DiagnosticLog(std::function<void(std::string_view)> receive) : receive_(std::move(receive)) {}
+private:
+    int_type overflow(int_type value) override {
+        if (!traits_type::eq_int_type(value, traits_type::eof())) {
+            const char byte = traits_type::to_char_type(value);
+            xsputn(&byte, 1);
+        }
+        return traits_type::not_eof(value);
+    }
+    std::streamsize xsputn(const char* bytes, std::streamsize count) override {
+        auto text = std::string_view(bytes, static_cast<std::size_t>(count));
+        while (!text.empty()) {
+            const auto eol = text.find('\n');
+            line_.append(text.substr(0, std::min(eol, 4096 - line_.size())));
+            if (eol == std::string_view::npos) break;
+            sync();
+            text.remove_prefix(eol + 1);
+        }
+        return count;
+    }
+    int sync() override {
+        if (!line_.empty()) receive_(line_);
+        line_.clear();
+        return 0;
+    }
+    std::function<void(std::string_view)> receive_;
+    std::string line_;
 };
 } // namespace
 
@@ -78,16 +104,34 @@ JobSnapshot Job::snapshot() const {
     std::lock_guard lock(mutex_);
     return data_;
 }
+RunLog Job::log() const {
+    std::lock_guard lock(mutex_);
+    return {{messages_.begin(), messages_.end()}, omitted_};
+}
+
+void Job::log_locked(std::string_view message) {
+    constexpr std::size_t max_entries = 512;
+    if (messages_.size() == max_entries) {
+        messages_.pop_front();
+        ++omitted_;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    const auto elapsed = std::chrono::duration<double>(now - data_.started).count();
+    messages_.push_back({elapsed, std::string(message.substr(0, 4096))});
+}
 
 void Job::start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format) {
     if (worker_.joinable()) worker_.join();
     {
         std::lock_guard lock(mutex_);
         data_ = {};
+        messages_.clear();
+        omitted_ = 0;
         data_.state = RunState::running;
         data_.format = format;
         data_.stage = "scan";
         data_.started = std::chrono::steady_clock::now();
+        log_locked("Selected " + path_text(input));
     }
     try {
         worker_ = std::jthread([this, input = std::move(input), base_dir = std::move(base_dir), folder, format](std::stop_token stop) {
@@ -96,6 +140,7 @@ void Job::start(std::filesystem::path input, std::filesystem::path base_dir, boo
     } catch (const std::exception& error) {
         std::lock_guard lock(mutex_);
         data_.error = error.what();
+        log_locked(data_.error);
         data_.state = RunState::failed;
         data_.ended = std::chrono::steady_clock::now();
     }
@@ -110,9 +155,6 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         options.runtime.base_dir = base_dir;
         options.recursive = folder;
         options.format = format;
-        if (!folder && !std::filesystem::is_regular_file(input))
-            throw std::invalid_argument("The selected media file is unavailable: " + path_text(input));
-
         BatchObserver observer;
         observer.files_found = [this](std::size_t count) {
             std::lock_guard lock(mutex_); data_.found = count;
@@ -139,7 +181,9 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             data_.spectrum.reset();
         };
         observer.stage = [this](auto name) {
-            std::lock_guard lock(mutex_); data_.stage = name;
+            std::lock_guard lock(mutex_);
+            if (data_.stage != name) data_.activity.clear();
+            data_.stage = name;
         };
         observer.device = [this](auto name) {
             std::lock_guard lock(mutex_); data_.device = name;
@@ -155,6 +199,20 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         observer.cue_written = [this] {
             std::lock_guard lock(mutex_); ++data_.pending_cues;
         };
+        observer.runtime_message = [this](const std::string& message) {
+            std::lock_guard lock(mutex_);
+            if (data_.stage == "model" || data_.stage == "compile") data_.activity = message;
+            log_locked(message);
+        };
+        observer.probe_input = [this](const auto& path) {
+            {
+                std::lock_guard lock(mutex_);
+                data_.activity = "Checking " + path_text(path.filename());
+            }
+            AudioReader reader(path);
+            AudioFrame first;
+            if (!reader.next(first)) throw std::runtime_error("The audio stream contains no samples.");
+        };
         const auto factory = native_runtime_factory([this](const PreparedWindow& window) {
             const auto& pcm = window.processed.audio;
             auto frames = pcm.empty() ? nullptr : std::make_shared<const Spectrum>(analyze_spectrum(pcm));
@@ -167,16 +225,21 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             data_.spectrum = std::move(frames);
         }, stop);
         std::istringstream input_stream;
-        DiscardLog sink;
+        DiagnosticLog sink([this](std::string_view message) {
+            std::lock_guard lock(mutex_);
+            log_locked(message);
+        });
         std::ostream diagnostics(&sink);
         status = run_batch(std::move(options), factory, input_stream, diagnostics, false, false, observer, stop, true);
     } catch (const std::exception& error) {
         std::lock_guard lock(mutex_);
         data_.error = error.what();
+        log_locked(data_.error);
     }
     std::lock_guard lock(mutex_);
     data_.ended = std::chrono::steady_clock::now();
     data_.state = status == 0 ? RunState::finished : status == 130 ? RunState::stopped : RunState::failed;
+    log_locked(status == 0 ? "Run complete" : status == 130 ? "Run stopped" : "Run finished with errors");
     data_.pending_cues = 0;
     data_.spectrum.reset();
 }

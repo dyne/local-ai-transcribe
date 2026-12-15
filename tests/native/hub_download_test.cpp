@@ -261,6 +261,15 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
         return Reply{200,content[name],{},false};
     });
     auto settings=options(hub.endpoint());
+    bool saw_weight_progress = false;
+    if (scenario == "cold") {
+        settings.observe_progress = [&](std::string_view file, std::uint64_t received, std::uint64_t total) {
+            if (file != "openvino_encoder_model.bin") return;
+            require(total == content.at(std::string(file)).size(), "progress uses the manifest size");
+            require(received <= total, "downloaded bytes stay within the file size");
+            saw_weight_progress |= received > 8; // Larger than the redirect response body.
+        };
+    }
     const bool fail=scenario=="unsafe_path"||scenario=="windows_path"||scenario=="reserved_path"||scenario=="duplicate"||
         scenario=="mutable_revision"||scenario=="missing_required"||scenario=="bad_digest"||scenario=="bad_length"||scenario=="partial_failure"||scenario=="unauthorized"||
         scenario=="case_collision"||scenario=="invalid_auxiliary"||scenario=="strict_repo_ids"||(scenario=="unicode_case_collision"&&unicode_aliases);
@@ -297,6 +306,7 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
     if(scenario=="case_collision")require(failure.find("Duplicate file")!=std::string::npos,"ASCII case collision rejected before transfer");
     if(scenario=="unicode_case_collision"&&unicode_aliases)require(failure.find("Colliding file paths")!=std::string::npos,"actual Unicode namespace collision rejected before overwrite");
     if(result) {
+        if (scenario == "cold") require(saw_weight_progress, "progress reported bytes from the model download");
         require(result->path==repo_cache/"snapshots"/revision&&result->repo_id==repo,"published identity");
         for(const auto&[name,bytes]:content) {
             std::ifstream input(result->path/path_utf8(name),std::ios::binary);std::ostringstream actual;actual<<input.rdbuf();
