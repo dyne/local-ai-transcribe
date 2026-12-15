@@ -99,6 +99,8 @@ RuntimeSetup prepare_whisper_runtime(const RuntimeRequest& request,const DeviceQ
     const ModelEnvironment& environment,const CachePreparation& prepare_cache,
     const RuntimeLogger& logger,const PipelineObserver& observer) {
     const auto selection=resolve_device_selection(request.device_preference,query);
+    if (request.on_model_selected)
+        request.on_model_selected(selection.selected, request.model_arg.value_or("OpenVINO/" + default_whisper_model_name(selection.selected)));
     const auto model=resolve_model({request.model_arg,selection.selected,request.base_dir,request.offline});
     const auto cache=compiled_model_cache_dir(selection.selected,environment);
     try {

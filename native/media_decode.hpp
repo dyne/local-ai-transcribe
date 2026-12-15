@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include <string>
 #include <string_view>
 
 struct AVFrame;
@@ -38,6 +39,7 @@ public:
     AudioReader(const AudioReader&) = delete;
     AudioReader& operator=(const AudioReader&) = delete;
     bool next(AudioFrame& output);
+    std::string source_description() const;
     double origin_seconds() const;
     std::optional<double> duration_seconds() const;
 

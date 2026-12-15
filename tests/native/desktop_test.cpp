@@ -262,6 +262,23 @@ void preview_contract(const fs::path& root) {
     const auto media = root / "preview.wav", other = root / "existing.wav";
     write_media(media);
     write_media(other);
+    const auto source = AudioReader(media).source_description();
+    for (const auto* detail : {"wav", "pcm_s16le", "1 channel", "16000 Hz", "16-bit"})
+        require(source.find(detail) != std::string::npos, "source waveform lacks native PCM metadata");
+    // Make valid ADTS framing with invalid AAC payloads. The probe must stop
+    // after a bounded run and identify the actual rejected packet in the log.
+    const auto invalid = root / "invalid.aac";
+    {
+        std::ofstream out(invalid, std::ios::binary);
+        const std::array<unsigned char, 32> packet{0xff, 0xf1, 0x50, 0x80, 4, 0x1f, 0xfc};
+        for (int i = 0; i < 10; ++i)
+            out.write(reinterpret_cast<const char*>(packet.data()), packet.size());
+    }
+    std::string diagnostic;
+    try { probe_native_media(invalid); }
+    catch (const std::runtime_error& error) { diagnostic = error.what(); }
+    for (const auto* detail : {"8 consecutive rejected", "codec aac", "stream 0", "byte 224", "32 bytes"})
+        require(diagnostic.find(detail) != std::string::npos, "rejected AAC lacks packet context");
     std::ofstream(root / "existing.txt") << "keep this";
     std::size_t windows = 0, previewed = 0;
     double processed = 0;

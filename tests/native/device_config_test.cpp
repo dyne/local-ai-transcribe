@@ -27,11 +27,20 @@ json observe(const json& input) {
     RuntimeRequest request;request.device_preference=input.value("preference",std::string(default_device_preference));
     request.base_dir=utf8_path(input.at("base"));request.offline=input.value("offline",false);
     if(input.contains("model")&&!input["model"].is_null())request.model_arg=input["model"].get<std::string>();
+    std::string announced_device, announced_model;
+    request.on_model_selected = [&](auto device, auto model) {
+        announced_device = device;
+        announced_model = model;
+    };
     std::size_t pipeline_calls=0;
     try {
         const auto setup=prepare_whisper_runtime(request,[&] {
             output["events"].push_back({{"kind","query"}});return input.at("available").get<std::vector<std::string>>();
         },[&](const ModelRequest& model) {
+            require(announced_device == model.selected_device &&
+                    announced_model == model.model_arg.value_or(announced_device == "NPU" ?
+                        "OpenVINO/whisper-large-v3-turbo-int8-ov" : "OpenVINO/whisper-tiny-fp16-ov"),
+                    "device and full model name must be announced before model resolution");
             output["events"].push_back({{"kind","model"},{"selected",model.selected_device},{"base",text(model.base_dir)},
                 {"model",model.model_arg?json(*model.model_arg):json(nullptr)},{"offline",model.offline}});
             if(input.contains("model_error"))throw ModelSetupError(input.at("model_error").get<std::string>());

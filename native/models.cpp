@@ -207,12 +207,16 @@ std::optional<fs::path> cached_whisper_export(const std::string& repo_id, const 
     return std::nullopt;
 }
 
+std::string default_whisper_model_name(std::string_view device) {
+    return device == "NPU" ? "whisper-large-v3-turbo-int8-ov" : "whisper-tiny-fp16-ov";
+}
+
 ModelArtifact resolve_model_artifact(const ModelRequest& request, const ModelEnvironment& env,
                                      const ModelDownload& download) {
     const auto& device = request.selected_device;
     if (device != "CPU" && device != "GPU" && device != "NPU")
         throw ModelSetupError("Unsupported model device: " + device);
-    const std::string name = device == "NPU" ? "whisper-large-v3-turbo-int8-ov" : "whisper-tiny-fp16-ov";
+    const auto name = default_whisper_model_name(device);
     const std::string default_repo = "OpenVINO/" + name;
     std::string repo = default_repo;
     const auto bundled = request.base_dir / name;

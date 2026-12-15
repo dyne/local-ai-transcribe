@@ -6,12 +6,18 @@ if(NOT IS_ABSOLUTE "${DESTINATION}")
     message(FATAL_ERROR "Pass an absolute DESTINATION for the native FFmpeg SDK")
 endif()
 file(MAKE_DIRECTORY "${DESTINATION}")
+file(SHA256 "${CMAKE_CURRENT_LIST_FILE}" recipe_hash)
 if(EXISTS "${DESTINATION}/install/.ffmpeg-sha256")
     file(READ "${DESTINATION}/install/.ffmpeg-sha256" installed)
     if(NOT installed STREQUAL hash)
         message(FATAL_ERROR "Existing FFmpeg SDK has a different identity")
     endif()
-    return()
+    if(EXISTS "${DESTINATION}/install/.ffmpeg-recipe-sha256")
+        file(READ "${DESTINATION}/install/.ffmpeg-recipe-sha256" installed_recipe)
+        if(installed_recipe STREQUAL recipe_hash)
+            return()
+        endif()
+    endif()
 endif()
 set(archive "${DESTINATION}/ffmpeg-${version}.tar.xz")
 if(NOT EXISTS "${archive}")
@@ -36,9 +42,9 @@ set(options --prefix=${prefix} --disable-programs --disable-doc --disable-debug
     --disable-gpl --disable-nonfree --disable-version3 --disable-everything
     --disable-avdevice --disable-avfilter --disable-swscale --enable-swresample
     --enable-protocol=file
-    --enable-demuxer=wav,matroska,mov,mp3,flac,ogg,aac,avi,aiff,asf,mpegps,mpegts,ac3,eac3
+    --enable-demuxer=wav,matroska,mov,mp3,flac,ogg,aac,loas,avi,aiff,asf,mpegps,mpegts,ac3,eac3
     --enable-parser=aac,aac_latm,ac3,dca,flac,mpegaudio,opus,vorbis
-    --enable-decoder=pcm_u8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_s64le,pcm_f32le,pcm_f64le,pcm_alaw,pcm_mulaw,mp3,mp3float,aac,aac_fixed,flac,opus,vorbis,alac,ac3,eac3,dca,wmav1,wmav2,wmapro,wmavoice,amrnb,amrwb)
+    --enable-decoder=pcm_u8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_s64le,pcm_f32le,pcm_f64le,pcm_alaw,pcm_mulaw,mp3,mp3float,aac,aac_fixed,aac_latm,flac,opus,vorbis,alac,ac3,eac3,dca,wmav1,wmav2,wmapro,wmavoice,amrnb,amrwb)
 if(WIN32)
     # Native MSVC ABI; bash/make only orchestrate the C compiler. No interpreter
     # generation steps, external codecs, assembler or Python are required.
@@ -60,10 +66,12 @@ execute_process(COMMAND "${shell}" ./configure ${options} WORKING_DIRECTORY "${s
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "FFmpeg configure failed: ${result}; see ${source}/ffbuild/config.log")
 endif()
-file(STRINGS "${source}/config_components.h" opus REGEX "^#define CONFIG_OPUS_DECODER 1$")
-if(NOT opus)
-    message(FATAL_ERROR "Pinned FFmpeg must provide the Opus decoder")
-endif()
+foreach(component OPUS_DECODER AAC_DECODER AAC_DEMUXER AAC_PARSER LOAS_DEMUXER AAC_LATM_PARSER AAC_LATM_DECODER)
+    file(STRINGS "${source}/config_components.h" enabled REGEX "^#define CONFIG_${component} 1$")
+    if(NOT enabled)
+        message(FATAL_ERROR "Pinned FFmpeg is missing ${component}")
+    endif()
+endforeach()
 execute_process(COMMAND "${make}" -j2 WORKING_DIRECTORY "${source}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "FFmpeg build failed: ${result}")
@@ -75,3 +83,4 @@ endif()
 file(WRITE "${prefix}/.ffmpeg-sha256" "${hash}")
 file(COPY "${source}/COPYING.LGPLv2.1" "${source}/LICENSE.md" DESTINATION "${prefix}/licenses")
 file(WRITE "${prefix}/build-options.txt" "FFmpeg ${version}\narchive SHA256 ${hash}\n${options}\n")
+file(WRITE "${prefix}/.ffmpeg-recipe-sha256" "${recipe_hash}")

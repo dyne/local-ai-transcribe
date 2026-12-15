@@ -43,7 +43,9 @@ On Windows, choose **SRT subtitles** (the default) or **TXT text**, then select
 **Start transcription**. The app remembers the format and writes each transcript beside
 its input. Click the output filename to open it in its associated application. The waveform shows the source audio across the file,
 with completed audio in green and the active window highlighted. A background
-reader builds the overview as soon as a file is selected. **Overall speed**
+reader builds the overview and shows the container, audio codec, channels, sample rate,
+and available bit depth and bitrate as soon as a file is selected. The selected device
+and full model name appear before model loading. **Overall speed**
 divides completed audio seconds by elapsed run time, including setup.
 **Audio settings** remembers the maximum window length (1–30 seconds) and
 the silence detection switch, which also controls denoising. The batch view shows media time and
@@ -110,7 +112,10 @@ Recursive mode requires directories and searches their subdirectories in stable
 order. It selects common media extensions case-insensitively (including MP4,
 MKV, MOV, AVI, WebM, WAV, MP3, M4A, AAC, FLAC, Ogg, and Opus), ignoring subtitles,
 images, and other files. Codec support and the presence of an audio track are
-checked during decoding. Symbolic links within input directories are not followed, and
+checked during decoding. AAC supports ADTS, LOAS/LATM, and MPEG-4 audio. The run log
+identifies rejected packets by stream and available byte offset and timestamp.
+The decoder can skip isolated invalid packets and stops after eight consecutive rejections.
+Symbolic links within input directories are not followed, and
 overlapping roots do not transcribe the same path twice. An unreadable directory
 or a scan with no eligible files is reported before loading a model. Direct file
 inputs remain supported without `-R`, regardless of their extension.

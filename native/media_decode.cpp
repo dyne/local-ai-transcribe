@@ -4,6 +4,7 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/error.h>
+#include <libavutil/log.h>
 #include <libavutil/parseutils.h>
 #include <libavutil/samplefmt.h>
 }
@@ -12,16 +13,45 @@ extern "C" {
 #include <array>
 #include <cerrno>
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
 
 namespace transcribe {
 namespace {
+
+// FFmpeg has one process-wide log callback. Retain stderr and copy only errors
+// from this synchronous decoder call (the waveform and transcription run concurrently).
+struct DecoderLog {
+    const AVCodecContext* codec = nullptr;
+    std::array<char, 512> reason{};
+};
+thread_local DecoderLog* capturing = nullptr;
+
+void capture_decoder_log(void* context, int level, const char* format, va_list args) {
+    if (capturing && context == capturing->codec && level <= AV_LOG_ERROR) {
+        va_list copy;
+        va_copy(copy, args);
+        std::vsnprintf(capturing->reason.data(), capturing->reason.size(), format, copy);
+        va_end(copy);
+    }
+    av_log_default_callback(context, level, format, args);
+}
+
+struct CaptureDecoderLog {
+    DecoderLog* previous;
+    explicit CaptureDecoderLog(DecoderLog& log) : previous(capturing) {
+        capturing = &log;
+    }
+    ~CaptureDecoderLog() { capturing = previous; }
+};
 
 void check(int result, const char* operation) {
     if (result < 0) {
@@ -150,9 +180,33 @@ struct AudioReader::Impl {
     bool finished = false;
     bool decoded = false;
 
+    DecoderLog log;
+    std::int64_t packet_offset = -1, packet_pts = AV_NOPTS_VALUE;
+    int packet_size = 0;
+    unsigned invalid_run = 0;
+    std::string last_invalid;
     Warning warning;
     bool damage_reported = false;
     std::optional<double> expected_end, decoded_end;
+
+    std::string packet_error(const char* operation, int code) const {
+        char message[AV_ERROR_MAX_STRING_SIZE]{};
+        av_strerror(code, message, sizeof(message));
+        std::ostringstream out;
+        out << operation << ": " << message << " (format " << format->iformat->name << ", codec "
+            << avcodec_get_name(codec->codec_id) << ", stream " << stream_index;
+        if (packet_offset >= 0) out << ", byte " << packet_offset;
+        out << ", " << packet_size << " bytes";
+        if (packet_pts != AV_NOPTS_VALUE)
+            out << ", PTS " << timestamp_seconds(packet_pts, format->streams[stream_index]->time_base) << " s";
+        out << ")";
+        std::string detail(log.reason.data());
+        if (!detail.empty()) {
+            detail.erase(detail.find_last_not_of("\r\n ") + 1);
+            out << ": " << detail;
+        }
+        return out.str();
+    }
 
     void report_damage() {
         if (warning && !damage_reported) {
@@ -170,6 +224,8 @@ struct AudioReader::Impl {
 };
 
 AudioReader::AudioReader(const std::filesystem::path& path, Warning warning) : impl_(std::make_unique<Impl>()) {
+    static const bool installed = [] { av_log_set_callback(capture_decoder_log); return true; }();
+    (void)installed;
     auto& state = *impl_;
     state.warning = std::move(warning);
     const auto utf8 = path.u8string();
@@ -199,17 +255,49 @@ AudioReader::AudioReader(const std::filesystem::path& path, Warning warning) : i
     }
     const auto* parameters = stream->codecpar;
     const auto* decoder = avcodec_find_decoder(parameters->codec_id);
-    if (!decoder) throw std::runtime_error("No decoder for first audio stream");
+    if (!decoder) throw std::runtime_error("No decoder for " + std::string(avcodec_get_name(parameters->codec_id)) +
+                                           " in " + state.format->iformat->name + " (stream " + std::to_string(state.stream_index) + ")");
     state.codec = avcodec_alloc_context3(decoder);
     state.packet = av_packet_alloc();
     state.frame = av_frame_alloc();
     if (!state.codec || !state.packet || !state.frame) throw std::bad_alloc();
     check(avcodec_parameters_to_context(state.codec, parameters), "Copy audio parameters");
+    state.log.codec = state.codec;
     state.codec->pkt_timebase = state.format->streams[state.stream_index]->time_base;
     check(avcodec_open2(state.codec, decoder, nullptr), "Open audio decoder");
 }
 
 AudioReader::~AudioReader() = default;
+
+std::string AudioReader::source_description() const {
+    const auto& state = *impl_;
+    const auto* params = state.format->streams[state.stream_index]->codecpar;
+    std::string_view format = state.format->iformat->name;
+    if (format == "mov,mp4,m4a,3gp,3g2,mj2") format = "MP4 / QuickTime";
+    else if (format == "matroska,webm") format = "Matroska / WebM";
+    else if (format == "aac") format = "ADTS";
+    else if (format == "loas") format = "LOAS";
+    const auto codec_id = params->codec_id;
+    std::ostringstream out;
+    const char* codec_name = codec_id == AV_CODEC_ID_AAC || codec_id == AV_CODEC_ID_AAC_LATM ?
+        "AAC" : avcodec_get_name(codec_id);
+    out << format << " · " << codec_name;
+    if (const char* profile = avcodec_profile_name(codec_id, state.codec->profile)) out << " " << profile;
+    const auto& layout = state.codec->ch_layout;
+    if (layout.nb_channels > 0) {
+        out << " · " << layout.nb_channels << (layout.nb_channels == 1 ? " channel" : " channels");
+        if (layout.order != AV_CHANNEL_ORDER_UNSPEC) {
+            char name[96]{};
+            const int size = av_channel_layout_describe(&layout, name, sizeof(name));
+            if (size >= 0 && static_cast<size_t>(size) < sizeof(name)) out << " (" << name << ")";
+        }
+    }
+    if (state.codec->sample_rate > 0) out << " · " << state.codec->sample_rate << " Hz";
+    const int bits = params->bits_per_raw_sample > 0 ? params->bits_per_raw_sample : av_get_exact_bits_per_sample(codec_id);
+    if (bits > 0) out << " · " << bits << "-bit";
+    if (params->bit_rate > 0) out << " · " << params->bit_rate / 1000 << " kb/s";
+    return out.str();
+}
 
 double AudioReader::origin_seconds() const {
     const auto start = impl_->format->start_time;
@@ -245,6 +333,7 @@ std::optional<double> AudioReader::duration_seconds() const {
 bool AudioReader::next(AudioFrame& output) {
     auto& state = *impl_;
     if (state.finished) return false;
+    CaptureDecoderLog capture(state.log);
     while (true) {
         const int received = avcodec_receive_frame(state.codec, state.frame);
         if (received >= 0) {
@@ -271,6 +360,7 @@ bool AudioReader::next(AudioFrame& output) {
                 state.decoded_end = std::max(state.decoded_end.value_or(end), end);
             }
             state.decoded = true;
+            state.invalid_run = 0;
             return true;
         }
         if (received == AVERROR_EOF) {
@@ -278,10 +368,11 @@ bool AudioReader::next(AudioFrame& output) {
             if (state.expected_end && state.decoded_end &&
                 *state.expected_end - *state.decoded_end > std::max(2., .01 * *state.expected_end))
                 state.warning("Audio ended before its declared duration. Check the file or its metadata.");
+            if (!state.decoded && !state.last_invalid.empty()) throw std::runtime_error(state.last_invalid);
             if (!state.decoded) throw std::runtime_error("No decodable audio stream found");
             return false;
         }
-        if (received != AVERROR(EAGAIN)) check(received, "Decode audio frame");
+        if (received != AVERROR(EAGAIN)) throw std::runtime_error(state.packet_error("Decode audio frame", received));
         if (state.draining) throw std::runtime_error("Audio decoder requested input after drain");
 
         int read;
@@ -297,10 +388,23 @@ bool AudioReader::next(AudioFrame& output) {
         } else {
             check(read, "Read media packet");
             if (state.packet->flags & AV_PKT_FLAG_CORRUPT) state.report_damage();
+            state.packet_offset = state.packet->pos;
+            state.packet_pts = state.packet->pts;
+            state.packet_size = state.packet->size;
+            state.log.reason.front() = 0;
             const int sent = avcodec_send_packet(state.codec, state.packet);
             av_packet_unref(state.packet);
             // receive_frame already requested input, so send cannot return EAGAIN.
-            check(sent, "Submit audio packet");
+            if (sent == AVERROR_INVALIDDATA) {
+                const bool first_rejection = state.last_invalid.empty();
+                state.last_invalid = state.packet_error("Submit audio packet", sent);
+                // A damaged packet at the start must not hide valid speech after it.
+                // Bound recovery so a bad file fails during the early probe.
+                if (++state.invalid_run >= 8)
+                    throw std::runtime_error("8 consecutive rejected audio packets. " + state.last_invalid);
+                if (state.warning && first_rejection)
+                    state.warning("Skipping a rejected audio packet. " + state.last_invalid);
+            } else if (sent < 0) throw std::runtime_error(state.packet_error("Submit audio packet", sent));
         }
     }
 }

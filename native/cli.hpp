@@ -39,7 +39,7 @@ struct CliRuntime {
 };
 using PreparationStarted = std::function<void(const std::string&)>;
 using CliRuntimeFactory = std::function<CliRuntime(const CliOptions&, const RuntimeLogger&, const PreparationStarted&)>;
-inline constexpr std::string_view media_extensions = "3g2;3gp;aac;ac3;aif;aiff;amr;ape;asf;au;avi;caf;flac;flv;m2ts;m4a;m4b;m4v;mka;mkv;mov;mp2;mp3;mp4;mpeg;mpg;mts;mxf;oga;ogg;ogv;opus;ts;vob;wav;wave;weba;webm;wma;wmv";
+inline constexpr std::string_view media_extensions = "3g2;3gp;aac;ac3;adts;aif;aiff;amr;ape;asf;au;avi;caf;flac;flv;latm;loas;m2ts;m4a;m4b;m4v;mka;mkv;mov;mp2;mp3;mp4;mpeg;mpg;mts;mxf;oga;ogg;ogv;opus;ts;vob;wav;wave;weba;webm;wma;wmv";
 enum class BatchFileResult { saved, previewed, skipped, failed };
 // All notifications are synchronous on the calling thread. Arguments are borrowed.
 struct BatchObserver {

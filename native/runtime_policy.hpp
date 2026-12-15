@@ -51,6 +51,7 @@ struct RuntimeRequest {
     std::optional<std::string> model_arg;
     std::filesystem::path base_dir;
     bool offline = false;
+    std::function<void(std::string_view device, std::string_view model)> on_model_selected{};
 };
 struct RuntimeSetup {
     DeviceSelection device;
