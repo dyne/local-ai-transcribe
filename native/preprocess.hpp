@@ -47,6 +47,10 @@ using WindowSource = std::function<bool(MediaChunk&)>;
 using WindowInference = std::function<void(const PreparedWindow&)>;
 using WindowProgress = std::function<void(double, std::optional<double>)>;
 
+// Zero-pad short 16 kHz windows only for the Whisper feature extractor.
+// The returned audio borrows either the original samples or caller-owned padding.
+const std::vector<float>& whisper_input(const std::vector<float>& audio, std::vector<float>& padding);
+
 // Call once per file with a lazy source, e.g. [&reader](auto& c) { return
 // reader.next(c); }. The inference callback borrows the result for this call
 // only. Decoder, inference and progress errors retain their own exception types.
