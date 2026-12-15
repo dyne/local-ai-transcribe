@@ -100,14 +100,21 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
     const auto base_dir = path_from_utf8(path);
     const auto preferences = preferences_path();
     int format = 0;
+    AudioSettings settings;
     if (!preferences.empty()) {
         std::ifstream saved(preferences);
         std::string value;
         if (saved >> value && value == "txt") format = 1;
+        AudioSettings loaded;
+        if (saved >> loaded.chunk_seconds >> loaded.silence_detect &&
+            loaded.chunk_seconds >= 1 && loaded.chunk_seconds <= 30) settings = loaded;
     }
 
     Workspace workspace(base_dir);
     Job job;
+    WaveformLoader waveform;
+    fs::path waveform_path;
+    bool show_run = false;
     NativePicker picker;
     fs::path selection;
     std::string dialog_error;
@@ -119,6 +126,7 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
             dialog_error = "Choose an existing media file or folder.";
             return;
         }
+        show_run = false;
         selection = path;
         folder = fs::is_directory(status);
     };
@@ -138,7 +146,13 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
             dialog_error = std::move(result->error);
             if (!result->path.empty()) select(path_from_utf8(result->path));
         }
-        const auto snapshot = job.snapshot();
+        const auto snapshot = show_run ? job.snapshot() : JobSnapshot{};
+        const auto desired = folder ? path_from_utf8(snapshot.waveform_file) : selection;
+        if (desired != waveform_path) {
+            waveform_path = desired;
+            waveform.select(desired);
+        }
+        const auto wave = waveform.snapshot();
         if (closing && !picker.pending() && snapshot.state != RunState::running) break;
         if (snapshot.state != RunState::running) stopping = false;
 
@@ -151,11 +165,12 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+        const auto previous_settings = settings;
         const int previous_format = format;
-        const auto command = workspace.draw(snapshot, job, selection, folder, format, picker.pending(), stopping, dialog_error, scale);
-        if (format != previous_format && !preferences.empty()) {
+        const auto command = workspace.draw(snapshot, job, selection, folder, format, settings, wave.get(), picker.pending(), stopping, dialog_error, scale);
+        if ((format != previous_format || settings != previous_settings) && !preferences.empty()) {
             std::ofstream saved(preferences, std::ios::trunc);
-            saved << (format == 0 ? "srt\n" : "txt\n");
+            saved << (format == 0 ? "srt\n" : "txt\n") << settings.chunk_seconds << ' ' << settings.silence_detect << '\n';
         }
         if (!closing) {
             switch (command) {
@@ -175,7 +190,8 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
                     picker.show(window, command == Command::folder, selection, folder);
                     break;
                 case Command::start:
-                    job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt);
+                    show_run = true;
+                    job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt, settings);
                     break;
                 case Command::stop: stopping = true; job.stop(); break;
                 case Command::none: break;

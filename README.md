@@ -41,8 +41,12 @@ in subfolders. On Linux, select **Media file** or **Folder** to open its picker.
 
 On Windows, choose **SRT subtitles** (the default) or **TXT text**, then select
 **Start transcription**. The app remembers the format and writes each transcript beside
-its input. It keeps existing non-empty transcripts. The spectrum shows denoised
-speech windows as they reach Whisper. The batch view shows media time and
+its input. It keeps existing non-empty transcripts. The waveform shows the source audio across the file,
+with completed audio in green and the active window highlighted. A background
+reader builds the overview as soon as a file is selected. **Overall speed**
+divides completed audio seconds by elapsed run time, including setup.
+**Audio settings** remembers the maximum window length (1–30 seconds) and
+the silence detection switch, which also controls denoising. The batch view shows media time and
 counts for completed, skipped, and failed files as the work progresses.
 Before preparing Whisper, the desktop checks that each pending file yields
 audio and that the transcript can be written beside it. The status line shows
@@ -53,7 +57,7 @@ partial transcript. If OpenVINO is compiling a model, stopping takes effect
 when that operation returns.
 
 On Linux, **Start preview** checks media and output locations, decodes and
-denoises audio, and shows the spectrum, progress, and run log. Preview leaves
+denoises audio, and shows the waveform, progress, and run log. Preview leaves
 transcripts untouched and runs without a model SDK.
 
 ### Command line

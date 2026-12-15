@@ -42,7 +42,7 @@ target_link_libraries(transcribe-imgui PUBLIC SDL3::SDL3-static)
 set(IMKIT_IMGUI_TARGET transcribe-imgui)
 add_subdirectory("${desktop_imkit_SOURCE_DIR}" "${desktop_imkit_BINARY_DIR}" EXCLUDE_FROM_ALL)
 
-target_sources(local-ai-transcribe PRIVATE native/desktop/app.cpp native/desktop/workspace.cpp native/desktop/job.cpp)
+target_sources(local-ai-transcribe PRIVATE native/desktop/app.cpp native/desktop/workspace.cpp native/desktop/job.cpp native/desktop/waveform.cpp)
 target_include_directories(local-ai-transcribe SYSTEM PRIVATE "${desktop_clay_SOURCE_DIR}")
 target_compile_definitions(local-ai-transcribe PRIVATE TRANSCRIBE_BUILD_GUI)
 target_link_libraries(local-ai-transcribe PRIVATE imkit::imkit)
@@ -77,9 +77,9 @@ ImKit 4.1.0 and its Inter font assets https://github.com/AokiMotohide/imgui-mode
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/desktop-sources.txt" DESTINATION ${desktop_doc} COMPONENT native-app)
 
 if(BUILD_TESTING)
-    add_executable(transcribe-desktop-test tests/native/desktop_test.cpp native/desktop/job.cpp)
+    add_executable(transcribe-desktop-test tests/native/desktop_test.cpp native/desktop/job.cpp native/desktop/waveform.cpp)
     target_link_libraries(transcribe-desktop-test PRIVATE transcribe-native-job)
-    add_test(NAME desktop_pcm_spectrum COMMAND transcribe-desktop-test)
+    add_test(NAME desktop_pcm_waveform COMMAND transcribe-desktop-test)
     add_test(NAME desktop_batch_notifications COMMAND transcribe-desktop-test
         "${CMAKE_CURRENT_BINARY_DIR}/desktop-test-files")
 endif()

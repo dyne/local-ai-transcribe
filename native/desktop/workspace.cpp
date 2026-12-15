@@ -38,7 +38,7 @@ const char* status_text(const JobSnapshot& job, bool stopping) {
     if (job.stage == "model") return "Resolving Whisper model";
     if (job.stage == "compile") return "Preparing Whisper";
     if (job.stage == "decode") return "Decoding audio";
-    if (job.stage == "preprocess") return "Denoising and detecting speech";
+    if (job.stage == "preprocess") return job.silence_detect ? "Denoising and detecting speech" : "Preparing audio";
     if (job.stage == "inference") return "Transcribing speech";
     return "Writing transcript";
 }
@@ -117,53 +117,38 @@ void Workspace::draw_progress(float percent, bool indeterminate) {
     ImGui::Dummy({width, height});
 }
 
-void Workspace::draw_spectrum(const JobSnapshot& job, ImVec2 size) {
-    if (displayed_ != job.spectrum) {
-        displayed_ = job.spectrum;
-        spectrum_started_ = ImGui::GetTime();
-    }
-    Bands target{};
-    if (displayed_ && !displayed_->empty()) {
-        const double elapsed = (ImGui::GetTime() - spectrum_started_) * 22;
-        const auto frame = static_cast<std::size_t>(elapsed);
-        if (frame < displayed_->size()) target = (*displayed_)[frame];
-    }
-    const float dt = ImGui::GetIO().DeltaTime;
-    const float follow = 1 - std::exp(-dt * 22.f);
+void Workspace::draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVec2 size) {
     const auto a = ImGui::GetCursorScreenPos();
     const ImVec2 b{a.x + size.x, a.y + size.y};
     auto* draw = ImGui::GetWindowDrawList();
-    const float left = a.x + unit(16), right = b.x - unit(16);
-    const float top = a.y + unit(16), bottom = b.y - unit(31);
-    const float step = (right - left) / frequency_bands;
+    const float left = a.x + unit(14), right = b.x - unit(14);
+    const float top = a.y + unit(12), bottom = b.y - unit(30);
+    const float center = (top + bottom) * .5f;
+    const double duration = std::max(job.duration.value_or(0.), wave ? wave->duration : 0.);
+    const auto position = [&](double seconds) {
+        return std::lerp(left, right, duration > 0 ? float(std::clamp(seconds / duration, 0., 1.)) : 0.f);
+    };
+    const float cursor = position(job.seconds);
     draw->AddRectFilled(a, b, IM_COL32(8, 19, 33, 255), unit(10));
-    for (int line = 0; line <= 4; ++line) {
-        const float y = std::lerp(top, bottom, line / 4.f);
-        draw->AddLine({left, y}, {right, y}, grid);
-    }
-    for (std::size_t i = 0; i < frequency_bands; ++i) {
-        levels_[i] = std::lerp(levels_[i], target[i], follow);
-        peaks_[i] = std::max(levels_[i], peaks_[i] - dt * .7f);
-        const float x = left + i * step;
-        const float bar = std::max(unit(1), step * .69f);
-        const float height = std::max(unit(2), levels_[i] * (bottom - top));
-        const auto color = ImGui::GetColorU32({.19f + .18f * levels_[i], .38f + .52f * levels_[i],
-                                             .60f + .19f * levels_[i], 1});
-        draw->AddRectFilled({x, bottom - height}, {x + bar, bottom}, color, unit(2));
-        if (peaks_[i] > .025f) {
-            const float y = bottom - peaks_[i] * (bottom - top);
-            draw->AddLine({x, y}, {x + bar, y}, ImGui::GetColorU32(mint));
+    draw->AddRectFilled({left, top}, {cursor, bottom}, IM_COL32(16, 44, 49, 255));
+    if (job.active_end > job.seconds)
+        draw->AddRectFilled({cursor, top}, {position(job.active_end), bottom}, IM_COL32(45, 59, 81, 255));
+    draw->AddLine({left, center}, {right, center}, grid);
+    if (wave && duration > 0) {
+        const float amplitude = (bottom - top) * .48f;
+        for (std::size_t i = 0; i < wave->peaks.size() && i * wave->bin_seconds < duration; ++i) {
+            const auto peak = wave->peaks[i];
+            const float x = position((i + .5) * wave->bin_seconds);
+            const float width = std::max(1.f, position((i + 1) * wave->bin_seconds) - position(i * wave->bin_seconds));
+            draw->AddLine({x, center - peak.high * amplitude}, {x, center - peak.low * amplitude + 1},
+                          x <= cursor ? ImGui::GetColorU32(mint) : IM_COL32(104, 151, 185, 255), width);
         }
     }
-    constexpr std::array ticks{62.5f, 250.f, 1000.f, 4000.f, 8000.f};
-    constexpr std::array labels{"63 Hz", "250", "1 kHz", "4 kHz", "8 kHz"};
-    const float last_start = right - ImGui::CalcTextSize(labels.back()).x;
-    for (std::size_t i = 0; i < ticks.size(); ++i) {
-        const float ratio = std::log(ticks[i] / lowest_frequency) / std::log(highest_frequency / lowest_frequency);
-        const auto width = ImGui::CalcTextSize(labels[i]).x;
-        const float x = std::clamp(std::lerp(left, right, ratio) - width * .5f, left, right - width);
-        if (i + 1 < ticks.size() && x + width + unit(8) > last_start) continue;
-        draw->AddText({x, bottom + unit(7)}, ImGui::GetColorU32(muted), labels[i]);
+    if (!job.waveform_file.empty()) draw->AddLine({cursor, top}, {cursor, bottom}, ImGui::GetColorU32(mint), unit(2));
+    draw->AddText({left, bottom + unit(4)}, ImGui::GetColorU32(muted), "00:00");
+    if (duration > 0) {
+        const auto label = time_label(duration);
+        draw->AddText({right - ImGui::CalcTextSize(label.c_str()).x, bottom + unit(4)}, ImGui::GetColorU32(muted), label.c_str());
     }
     ImGui::Dummy(size);
 }
@@ -236,7 +221,7 @@ void Workspace::draw_status(const JobSnapshot& job, const Job& run, bool stoppin
 }
 
 Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::filesystem::path& selection, bool folder,
-                        int& format, bool choosing, bool stopping, std::string_view dialog_error, float scale) {
+                        int& format, AudioSettings& settings, const Waveform* wave, bool choosing, bool stopping, std::string_view dialog_error, float scale) {
     if (scale_ != scale) {
         scale_ = scale;
         imkit::ApplyTheme(theme_, scale_);
@@ -274,7 +259,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
                 .layoutDirection = wide ? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM}}) {
             CLAY({.id = CLAY_ID("Source"), .layout = {.sizing = {
                 wide ? CLAY_SIZING_FIXED(unit(296)) : grow, wide ? grow : CLAY_SIZING_FIXED(controls_height)}}}) {}
-            CLAY({.id = CLAY_ID("Spectrum"), .layout = {.sizing = {grow, wide ? grow : CLAY_SIZING_FIXED(signal_height)}}}) {}
+            CLAY({.id = CLAY_ID("Timeline"), .layout = {.sizing = {grow, wide ? grow : CLAY_SIZING_FIXED(signal_height)}}}) {}
         }
         CLAY({.id = CLAY_ID("Batch"), .layout = {.sizing = {grow, CLAY_SIZING_FIXED(summary_height)}}}) {}
     }
@@ -380,17 +365,45 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         ImGui::EndDisabled();
     });
 
-    pane("Signal", CLAY_ID("Spectrum"), true, [&] {
-        heading("Audio spectrum");
-        if (running && job.spectrum) info(native_media_preview ? "Denoised audio after speech detection" : "Denoised audio sent to Whisper");
-        else if (running && job.windows && job.stage == "preprocess") info("Detecting speech");
-        else info(native_media_preview ? "Spectrum appears when speech is detected" : "Spectrum appears when speech reaches Whisper");
+    pane("Signal", CLAY_ID("Timeline"), true, [&] {
+        heading("Audio waveform");
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - unit(122)));
+        ImGui::BeginDisabled(running || choosing);
+        if (imkit::ActionButton("Audio settings", imkit::ActionVariant::Secondary,
+                                {unit(122), unit(33)}, button_style)) ImGui::OpenPopup("Audio settings");
+        ImGui::EndDisabled();
+        ImGui::SetNextWindowSize({std::min(unit(365), viewport->Size.x - unit(32)), 0});
+        if (ImGui::BeginPopupModal("Audio settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            heading("Audio processing", 18);
+            imkit::Toggle("Silence detection", &settings.silence_detect, button_style);
+            ImGui::TextWrapped("Denoises audio and skips windows without detected speech.");
+            spacer(3);
+            ImGui::Separator();
+            heading("Maximum chunk length", 17);
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##ChunkSeconds", &settings.chunk_seconds, 1, 30, "%d seconds", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::TextWrapped("Shorter chunks update progress more often. Longer chunks give Whisper more context.");
+            if (imkit::ActionButton("Done", imkit::ActionVariant::Primary, {-1, 0}, button_style)) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+
+        if (wave && !wave->error.empty()) text_clipped("Waveform unavailable", amber, wave->error);
+        else if (wave && !wave->complete) info("Reading waveform…");
+        else if (wave) info(job.active_end > job.seconds ? "Highlighted window in progress" : "Source audio");
+        else info(selection.empty() ? "Choose media to view its waveform" : "Waiting for audio");
         const auto avail = ImGui::GetContentRegionAvail();
-        draw_spectrum(job, {avail.x, std::max(unit(115), avail.y - unit(116))});
+        draw_waveform(job, wave, {avail.x, std::max(unit(115), avail.y - unit(116))});
         if (ImGui::BeginTable("Live metrics", 3, ImGuiTableFlags_SizingStretchSame)) {
             const std::string speech = job.vad_frames
                 ? std::to_string(std::lround(100. * job.speech_frames / job.vad_frames)) + "%" : "—";
-            metric("Audio analyzed", time_label(job.analyzed_seconds));
+            const auto now = running ? std::chrono::steady_clock::now() : job.ended;
+            const double wall = std::chrono::duration<double>(now - job.started).count();
+            char speed[48] = "—";
+            if (wall > 0 && job.completed_seconds > 0)
+                std::snprintf(speed, sizeof(speed), "%.1fx", job.completed_seconds / wall);
+            metric("Overall speed", speed);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Completed audio seconds per elapsed second, including setup.");
             metric("Speech frames", speech);
             metric("Silent windows", std::to_string(job.quiet) + " / " + std::to_string(job.windows));
             ImGui::EndTable();

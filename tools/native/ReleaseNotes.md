@@ -1,8 +1,8 @@
-## Whisper audio windows
+## Waveform and audio settings
 
-The transcriber looks for a quiet place to split long recordings. A short tail
-receives adjacent real audio when available. The split preserves each source
-sample once and keeps subtitles on the original timeline.
+The desktop now shows the whole audio waveform with a progress marker, highlights
+the active window, and reports processing speed. Audio settings remember the
+chunk length and silence detection preference. The run log includes stage timings.
 
 This release includes the Windows x64 ZIP and its SHA-256 checksum. Extract the
 ZIP before running the executable. Linux source builds provide model-free media
