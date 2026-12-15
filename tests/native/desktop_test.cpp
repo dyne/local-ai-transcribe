@@ -1,5 +1,6 @@
 #include "cli.hpp"
 #include "desktop/job.hpp"
+#include "desktop/waveform.hpp"
 #include "native_job.hpp"
 
 #include <algorithm>
@@ -18,23 +19,12 @@ void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
-void spectrum_contract() {
-    require(analyze_spectrum({}).empty(), "a gated window should have no spectrum");
-    std::vector<float> signal(16000);
-    const auto quiet = analyze_spectrum(signal);
-    require(!quiet.empty(), "PCM should yield at least one display frame");
-    for (const auto& frame : quiet)
-        require(std::ranges::all_of(frame, [](float level) { return level == 0; }), "silence produced energy");
-    constexpr float tone = 1000;
-    for (std::size_t i = 0; i < signal.size(); ++i)
-        signal[i] = .25f * std::sin(2 * std::numbers::pi_v<float> * tone * i / 16000);
-    const int expected = static_cast<int>(frequency_bands * std::log(tone / lowest_frequency) /
-                                         std::log(highest_frequency / lowest_frequency));
-    for (const auto& frame : analyze_spectrum(signal)) {
-        const auto peak = std::ranges::max_element(frame);
-        require(std::abs(static_cast<int>(peak - frame.begin()) - expected) <= 1 && *peak > .7f,
-                "the spectrum missed the 1 kHz PCM tone");
-    }
+void waveform_contract() {
+    Waveform wave;
+    wave.append({{.5f, -.75f}, 1000, {}}, 1.);
+    require(wave.peaks[100].low == -.75f && wave.peaks[100].high == .5f, "signed source peaks");
+    wave.append({{.8f}, 1000, {}}, 12.);
+    require(wave.peaks[50].low == -.75f && wave.peaks[600].high == .8f, "adaptive bins preserve time gaps");
 }
 
 void batch_contract(const fs::path& root) {
@@ -174,6 +164,16 @@ void preview_contract(const fs::path& root) {
     std::string existing;
     require(std::getline(std::ifstream(root / "existing.txt"), existing) && existing == "keep this",
             "preview altered an existing transcript");
+    Job job;
+    job.start(media, root, false, TranscriptFormat::srt, AudioSettings{1, false});
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (job.snapshot().state == RunState::running && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    const auto result = job.snapshot();
+    require(result.state == RunState::finished && !result.silence_detect && result.windows == 1 &&
+            result.quiet == 0 && std::abs(result.completed_seconds - .02) < 1e-8 &&
+            result.active_end == 0 && result.waveform_file == path_text(media),
+            "settings, completed audio or retained timeline differ");
     options.runtime.model_arg = "OpenVINO/whisper-tiny-fp16-ov";
     require(run_batch(options, factory, input, errors, false, false, observer) == 2 &&
             windows == 2 && errors.str().find("selection require the Windows transcriber") != std::string::npos,
@@ -183,7 +183,7 @@ void preview_contract(const fs::path& root) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc == 1) spectrum_contract();
+        if (argc == 1) waveform_contract();
         else {
             const auto root = fs::path(argv[1]);
             fs::remove_all(root);

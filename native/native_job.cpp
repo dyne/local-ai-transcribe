@@ -1,6 +1,7 @@
 #include "native_job.hpp"
 #ifdef _WIN32
 #include "openvino_runtime.hpp"
+#include <openvino/genai/streamer_base.hpp>
 #endif
 
 #include <algorithm>
@@ -8,6 +9,23 @@
 
 namespace transcribe {
 namespace {
+#ifdef _WIN32
+// Whisper already returns the final decoded text. Its streamer is needed only
+// to notice cancellation, so consume token IDs without detokenizing them again.
+class CancellationStreamer final : public ov::genai::StreamerBase {
+public:
+    explicit CancellationStreamer(std::stop_token stop) : stop_(stop) {}
+    ov::genai::StreamingStatus write(std::int64_t) override { return status(); }
+    ov::genai::StreamingStatus write(const std::vector<std::int64_t>&) override { return status(); }
+    void end() override {}
+private:
+    ov::genai::StreamingStatus status() const {
+        return stop_.stop_requested() || interruption_requested() ? ov::genai::StreamingStatus::CANCEL :
+                                                                    ov::genai::StreamingStatus::RUNNING;
+    }
+    std::stop_token stop_;
+};
+#endif
 FileResponse transcribe_file(const std::filesystem::path& path,
     const CliOptions& options, FilePreprocessor& preprocessor,
 #ifdef _WIN32
@@ -19,6 +37,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
     const auto check = [&] { if (cancelled()) throw Interrupted(); };
 #ifdef _WIN32
     bool emitted = false;
+    ov::genai::StreamerVariant cancellation = std::make_shared<CancellationStreamer>(stop);
 #endif
     int code = 2;
     std::string reason = "Audio decode failed.";
@@ -42,9 +61,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
                 if (options.language && !options.language->empty()) settings.language = *options.language;
                 std::vector<float> padding;
                 const auto decoded = pipe.generate(whisper_input(window.processed.audio, padding, runtime.fft_size), settings,
-                    std::function<ov::genai::StreamingStatus(std::string)>([&](const std::string&) {
-                        return cancelled() ? ov::genai::StreamingStatus::CANCEL : ov::genai::StreamingStatus::RUNNING;
-                    }));
+                    cancellation);
                 check();
                 TranscriptResult result;
                 if (!decoded.texts.empty()) result.text = decoded.texts.front();

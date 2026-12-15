@@ -11,12 +11,11 @@
 #include <thread>
 
 namespace transcribe::desktop {
-constexpr std::size_t frequency_bands = 36;
-constexpr float lowest_frequency = 62.5f;
-constexpr float highest_frequency = 8000.f;
-using Bands = std::array<float, frequency_bands>;
-using Spectrum = std::vector<Bands>;
-Spectrum analyze_spectrum(std::span<const float> audio);
+struct AudioSettings {
+    int chunk_seconds = 30;
+    bool silence_detect = true;
+    bool operator==(const AudioSettings&) const = default;
+};
 
 enum class RunState { idle, running, stopped, finished, failed };
 struct LogEntry {
@@ -28,6 +27,7 @@ struct RunLog {
     std::size_t omitted = 0;
 };
 struct JobSnapshot {
+    bool silence_detect = true;
     RunState state = RunState::idle;
     TranscriptFormat format = TranscriptFormat::srt;
     std::string stage, activity, device, current_file, latest_file, error;
@@ -36,20 +36,21 @@ struct JobSnapshot {
     std::size_t speech_frames = 0, vad_frames = 0;
     double seconds = 0, analyzed_seconds = 0;
     std::optional<double> duration;
-    std::shared_ptr<const Spectrum> spectrum;
+    std::string waveform_file;
+    double completed_seconds = 0, active_end = 0;
     std::chrono::steady_clock::time_point started, ended;
 };
 
 class Job {
 public:
-    void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format);
+    void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings);
     void stop() { worker_.request_stop(); }
     JobSnapshot snapshot() const;
     RunLog log() const;
 
 private:
     void run(std::stop_token stop, const std::filesystem::path& input,
-             const std::filesystem::path& base_dir, bool folder, TranscriptFormat format);
+             const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings);
     void log_locked(std::string_view message);
     mutable std::mutex mutex_;
     JobSnapshot data_;

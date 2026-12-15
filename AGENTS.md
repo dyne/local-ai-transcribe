@@ -9,7 +9,7 @@ Validate real transcripts and device behavior on Windows with user-supplied medi
 
 Linux is a model-free development preview. It exercises the GUI and CLI entry
 points, file discovery, early audio and destination checks, FFmpeg decoding,
-SSG denoising and speech detection, the spectrum, progress, and the run log.
+SSG denoising and speech detection, the waveform, progress, and the run log.
 Preview checks destination access with a temporary file, cleans it up, and
 leaves existing or prospective transcripts untouched. The standalone
 `srt2txt` converter still works on both platforms.
@@ -35,7 +35,7 @@ adding infrastructure or abstractions without a concrete need.
 
 - `native/main.cpp`: no arguments open the desktop, arguments use the CLI.
 - `native/cli.*`, `native/native_job.*`: batch discovery and execution, early probe callbacks, and the shared native audio pipeline.
-- `native/desktop/`: SDL3 rendering, Clay layout, ImKit controls, native source pickers, and the waveform icon. The job worker sends stage, progress, and spectrum data to the UI thread.
+- `native/desktop/`: SDL3 rendering, Clay layout, ImKit controls, native source pickers, and the waveform icon. The job worker sends stage, progress, and completed-window data to the UI thread.
 - `native/runtime_policy.*`, `native/openvino_runtime.*`: device/setup boundaries.
 - `native/models.*`, `native/hub_download.*`: native cache and HTTPS download.
 - `native/media_decode.*`, `native/preprocess.*`: FFmpeg and SSG adapters.
@@ -98,7 +98,7 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
 - OpenVINO Whisper reflect padding needs more than half the configured FFT
   length in 16 kHz samples. The default minimum is 201 samples.
   Zero-pad shorter non-empty windows at the inference call. Preserve the decoded
-  samples, spectrum, progress, and cue bounds on the source timeline.
+  samples, waveform, progress, and cue bounds on the source timeline.
 - Remove incomplete subtitles on failure or interruption. Diagnostics go to stderr.
 - Render native terminal progress on stderr, disabled for redirected output;
   keep progress callbacks independent of terminal presentation in the service.
