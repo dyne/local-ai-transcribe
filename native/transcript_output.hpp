@@ -10,6 +10,8 @@ namespace transcribe {
 // until a complete successful transcript is closed. Destruction removes partials.
 class TranscriptOutput {
 public:
+    // Verify same-directory creation, writing and cleanup without publishing.
+    static void probe(const std::filesystem::path& path);
     static std::unique_ptr<TranscriptOutput> open(const std::filesystem::path& path,
         bool assume_yes, bool recursive, const std::function<bool()>& confirm,
         const std::function<void(const std::string&)>& cleanup_error = {});

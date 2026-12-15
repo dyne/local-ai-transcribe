@@ -3,6 +3,7 @@
 
 #include <array>
 #include <chrono>
+#include <deque>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -18,10 +19,18 @@ using Spectrum = std::vector<Bands>;
 Spectrum analyze_spectrum(std::span<const float> audio);
 
 enum class RunState { idle, running, stopped, finished, failed };
+struct LogEntry {
+    double elapsed;
+    std::string text;
+};
+struct RunLog {
+    std::vector<LogEntry> entries;
+    std::size_t omitted = 0;
+};
 struct JobSnapshot {
     RunState state = RunState::idle;
     TranscriptFormat format = TranscriptFormat::srt;
-    std::string stage, device, current_file, latest_saved, error;
+    std::string stage, activity, device, current_file, latest_saved, error;
     std::size_t found = 0, saved = 0, skipped = 0, failed = 0;
     std::size_t cues = 0, pending_cues = 0, windows = 0, quiet = 0;
     std::size_t speech_frames = 0, vad_frames = 0;
@@ -36,12 +45,16 @@ public:
     void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format);
     void stop() { worker_.request_stop(); }
     JobSnapshot snapshot() const;
+    RunLog log() const;
 
 private:
     void run(std::stop_token stop, const std::filesystem::path& input,
              const std::filesystem::path& base_dir, bool folder, TranscriptFormat format);
+    void log_locked(std::string_view message);
     mutable std::mutex mutex_;
     JobSnapshot data_;
+    std::deque<LogEntry> messages_;
+    std::size_t omitted_ = 0;
     // Destroy first so the worker finishes before its state is released.
     std::jthread worker_;
 };

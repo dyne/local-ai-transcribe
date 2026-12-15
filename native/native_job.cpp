@@ -68,8 +68,18 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
         };
         check();
         auto runtime = std::make_shared<NativeWhisperRuntime>(create_native_whisper_runtime(
-            options.runtime, model_process_environment, logger,
-            [&](const PipelineEvent& event) { check(); if (!event.error) preparing(event.attempt.device); }));
+            options.runtime, model_process_environment,
+            [&](const std::string& message) { check(); if (logger) logger(message); },
+            [&](const PipelineEvent& event) {
+                check();
+                if (event.error) {
+                    if (logger) logger("OpenVINO setup attempt failed: " + *event.error);
+                } else {
+                    preparing(event.attempt.device);
+                    if (logger) logger("Loading or compiling Whisper on " + event.attempt.device +
+                                       (event.attempt.static_pipeline ? "" : " (fallback)"));
+                }
+            }));
         check();
         return CliRuntime{runtime->setup.device.selected, runtime->setup.model.path,
             [runtime, observe_window, stop](const auto& path, const auto& opts, auto& pp,

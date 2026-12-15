@@ -1,6 +1,8 @@
 #include "openvino_runtime.hpp"
 #include "hub_download.hpp"
 #include <openvino/openvino.hpp>
+#include <iomanip>
+#include <sstream>
 
 namespace transcribe {
 namespace {
@@ -29,9 +31,29 @@ NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request
     NativeWhisperRuntime result;
     result.setup=prepare_whisper_runtime(request,query_openvino_devices,
         [&](const ModelRequest& model) {
-            return resolve_model_artifact(model,environment,[&](const std::string& repo,const std::optional<std::string>& token){
-                return download_hub_export(repo,hf_cache_root(environment),token);
+            if (logger) logger("Checking local model files and the Hugging Face cache for " + model.selected_device);
+            auto artifact = resolve_model_artifact(model,environment,[&](const std::string& repo,const std::optional<std::string>& token){
+                HubDownloadOptions options;
+                if (logger) {
+                    logger("Model missing from cache. Downloading "+repo);
+                    options.observe_activity = [&](std::string_view message) { logger(std::string(message)); };
+                    options.observe_progress = [&](std::string_view file, std::uint64_t bytes, std::uint64_t total) {
+                        constexpr double mib = 1024. * 1024.;
+                        std::ostringstream line;
+                        line << "Downloading " << file << " · " << std::fixed << std::setprecision(1)
+                             << bytes / mib << " / " << total / mib << " MiB";
+                        logger(line.str());
+                    };
+                }
+                return download_hub_export(repo,hf_cache_root(environment),token,options);
             });
+            if (logger) {
+                const auto path = artifact.path.u8string();
+                const char* source = artifact.source == "hf-cache" ? "Using model from the Hugging Face cache: " :
+                    artifact.source == "bundled" ? "Using model beside the application: " : "Using local model: ";
+                logger(source + std::string(path.begin(), path.end()));
+            }
+            return artifact;
         },[&](const PipelineAttempt& attempt){result.pipe=construct(attempt);},environment,{},logger,observer);
     return result;
 }

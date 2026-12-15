@@ -219,7 +219,9 @@ bool paths_alias(const fs::path& left, const fs::path& right) {
 }
 std::vector<fs::path> discover(const std::vector<fs::path>& roots,
                              const std::function<void()>& check, const BatchObserver& observer) {
-    const std::set<std::string> extensions{".3g2", ".3gp", ".aac", ".ac3", ".aif", ".aiff", ".amr", ".ape", ".asf", ".au", ".avi", ".caf", ".flac", ".flv", ".m2ts", ".m4a", ".m4b", ".m4v", ".mka", ".mkv", ".mov", ".mp2", ".mp3", ".mp4", ".mpeg", ".mpg", ".mts", ".mxf", ".oga", ".ogg", ".ogv", ".opus", ".ts", ".vob", ".wav", ".wave", ".weba", ".webm", ".wma", ".wmv"};
+    std::set<std::string> extensions;
+    std::istringstream patterns{std::string(media_extensions)};
+    for (std::string extension; std::getline(patterns, extension, ';');) extensions.insert("." + extension);
     for (const auto& root : roots) if (!fs::is_directory(root)) throw std::invalid_argument("Recursive input is not a directory: " + path_text(root));
     std::vector<fs::path> files;
     std::set<fs::path> visited;
@@ -360,6 +362,32 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             if (observer.error) observer.error(error.what());
             errors << usage << "local-ai-transcribe: error: " << error.what() << '\n'; return 2;
         }
+        int status = 0;
+        if (observer.probe_input && !listing(options)) {
+            std::vector<fs::path> pending;
+            if (observer.stage) observer.stage("validate");
+            for (const auto& path : options.inputs) {
+                check();
+                const auto target = output_path(path, options);
+                std::string operation = "Cannot read media: " + path_text(path);
+                try {
+                    if (!fs::is_regular_file(path)) throw std::invalid_argument("File does not exist or is not a regular file.");
+                    errors << "Checking media: " << path_text(path) << '\n';
+                    observer.probe_input(path);
+                    check();
+                    operation = "Cannot write transcript: " + path_text(target);
+                    if (paths_alias(path, target)) throw std::invalid_argument("The transcript would replace the input.");
+                    TranscriptOutput::probe(target);
+                    pending.push_back(path);
+                } catch (const Interrupted&) { throw; }
+                catch (const std::exception& error) {
+                    status = report(operation, {error.what()}, 2);
+                    finished(BatchFileResult::failed, path);
+                }
+            }
+            options.inputs = std::move(pending);
+            if (options.inputs.empty()) return status;
+        }
         const auto safe_profile_output = [&](const fs::path& profile_path) {
             for (const auto& path : protected_inputs) {
                 if (paths_alias(profile_path, path) || paths_alias(profile_path, output_path(path, options))) {
@@ -373,6 +401,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         const StageObserver stage = [&](const char* name) { profile.stage(name); if (observer.stage) observer.stage(name); };
         const auto start = std::chrono::steady_clock::now();
         const auto logger = [&](const std::string& message) {
+            if (observer.runtime_message) observer.runtime_message(message);
             if (options.verbose) {
                 const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
                 std::ostringstream line; line << "[transcribe t+" << std::fixed << std::setprecision(2) << elapsed << "s] " << message << '\n'; errors << line.str();
@@ -402,7 +431,6 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             try { fs::create_directories(*options.output_dir); }
             catch (const fs::filesystem_error& error) { return report("Cannot create output directory.", {error.what()}, 2); }
         }
-        int status = 0;
         for (std::size_t index = 0; index < options.inputs.size(); ++index) {
             check(); const auto& path = options.inputs[index];
             if (observer.file_started) observer.file_started(path);

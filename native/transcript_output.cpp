@@ -39,6 +39,22 @@ int close_fd(int fd) {
     return ::close(fd);
 #endif
 }
+std::pair<std::filesystem::path, int> create_temporary(const std::filesystem::path& directory) {
+    static std::atomic<unsigned long long> serial{0};
+#ifdef _WIN32
+    const auto pid = GetCurrentProcessId();
+#else
+    const auto pid = getpid();
+#endif
+    int fd;
+    std::filesystem::path working;
+    do {
+        working = directory / (".transcribe-" + std::to_string(pid) + "-" + std::to_string(++serial) + ".tmp");
+        fd = exclusive(working);
+    } while (fd < 0 && errno == EEXIST);
+    if (fd < 0) throw std::system_error(errno, std::generic_category(), "Cannot create a temporary file beside the transcript");
+    return {std::move(working), fd};
+}
 class FileBuffer : public std::streambuf {
 public:
     explicit FileBuffer(int descriptor) : fd(descriptor) {}
@@ -90,6 +106,37 @@ struct TranscriptOutput::Impl {
 TranscriptOutput::TranscriptOutput(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 TranscriptOutput::~TranscriptOutput() = default;
 std::ostream& TranscriptOutput::stream() { return impl_->output; }
+void TranscriptOutput::probe(const std::filesystem::path& path) {
+    const auto status = std::filesystem::symlink_status(path);
+    if (std::filesystem::exists(status)) {
+        if (!std::filesystem::is_regular_file(status))
+            throw std::runtime_error("The destination is occupied by a folder, link, or special file.");
+#ifdef _WIN32
+        const auto attributes = GetFileAttributesW(path.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES)
+            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot inspect existing transcript");
+        if ((attributes & FILE_ATTRIBUTE_READONLY) != 0)
+            throw std::runtime_error("The existing transcript is read-only.");
+        const auto handle = CreateFileW(path.c_str(), DELETE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (handle == INVALID_HANDLE_VALUE)
+            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot replace existing transcript");
+        CloseHandle(handle);
+#endif
+    }
+    const auto [temporary, fd] = create_temporary(path.parent_path());
+    FileBuffer buffer(fd);
+    std::ostream output(&buffer);
+    output.put(' ');
+    const int write_error = output ? 0 : errno;
+    const int result = buffer.close();
+    const int close_error = result == 0 ? 0 : errno;
+    std::error_code cleanup_error;
+    std::filesystem::remove(temporary, cleanup_error);
+    if (!output) throw std::system_error(write_error ? write_error : EIO, std::generic_category(), "Cannot write beside the transcript");
+    if (result != 0) throw std::system_error(close_error, std::generic_category(), "Cannot close the test file");
+    if (cleanup_error) throw std::system_error(cleanup_error, "Cannot remove the test file");
+}
 std::unique_ptr<TranscriptOutput> TranscriptOutput::open(const std::filesystem::path& path,
     bool assume_yes, bool recursive, const std::function<bool()>& confirm,
     const std::function<void(const std::string&)>& cleanup_error) {
@@ -100,17 +147,9 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::open(const std::filesystem::
         if (error != EEXIST || !std::filesystem::is_regular_file(path))
             throw std::system_error(error, std::generic_category(), "Cannot create output");
         if (std::filesystem::file_size(path) > 0 && (recursive || (!assume_yes && !confirm()))) return {};
-        static std::atomic<unsigned long long> serial{0};
-#ifdef _WIN32
-        const auto pid = GetCurrentProcessId();
-#else
-        const auto pid = getpid();
-#endif
-        do {
-            working = path.parent_path() / (".transcribe-" + std::to_string(pid) + "-" + std::to_string(++serial) + ".tmp");
-            fd = exclusive(working);
-        } while (fd < 0 && errno == EEXIST);
-        if (fd < 0) throw std::system_error(errno, std::generic_category(), "Cannot create temporary output");
+        auto temporary = create_temporary(path.parent_path());
+        working = std::move(temporary.first);
+        fd = temporary.second;
     }
     try { return std::unique_ptr<TranscriptOutput>(new TranscriptOutput(std::make_unique<Impl>(path, working, fd, cleanup_error))); }
     catch (...) { close_fd(fd); std::error_code ignored; std::filesystem::remove(working, ignored); throw; }

@@ -46,6 +46,14 @@ target_sources(local-ai-transcribe PRIVATE native/desktop/app.cpp native/desktop
 target_include_directories(local-ai-transcribe SYSTEM PRIVATE "${desktop_clay_SOURCE_DIR}")
 target_compile_definitions(local-ai-transcribe PRIVATE TRANSCRIBE_BUILD_GUI)
 target_link_libraries(local-ai-transcribe PRIVATE imkit::imkit)
+if(WIN32)
+    enable_language(RC)
+    target_sources(local-ai-transcribe PRIVATE native/desktop/windows_picker.cpp native/desktop/transcribe.rc)
+    target_include_directories(local-ai-transcribe PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/native/desktop")
+    target_link_libraries(local-ai-transcribe PRIVATE ole32 shell32 uuid)
+    set_source_files_properties(native/desktop/transcribe.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/native/desktop/transcribe.ico")
+endif()
 set(desktop_fonts
     "${desktop_imkit_SOURCE_DIR}/assets/fonts/Inter-Regular.ttf"
     "${desktop_imkit_SOURCE_DIR}/assets/fonts/Inter-SemiBold.ttf"

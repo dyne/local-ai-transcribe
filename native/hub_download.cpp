@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <exception>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -219,6 +220,26 @@ struct Sink {
     std::uint64_t limit;
     std::uint64_t bytes{};
 };
+struct TransferProgress {
+    const HubDownloadOptions& options;
+    std::string_view file;
+    std::uint64_t total;
+    std::chrono::steady_clock::time_point next;
+    std::exception_ptr error;
+    CURL* handle = nullptr;
+};
+int transfer_progress(void* context, curl_off_t, curl_off_t downloaded, curl_off_t, curl_off_t) noexcept {
+    auto& progress = *static_cast<TransferProgress*>(context);
+    const auto now = std::chrono::steady_clock::now();
+    if (downloaded > 0 && now >= progress.next) {
+        long response = 0;
+        if (curl_easy_getinfo(progress.handle, CURLINFO_RESPONSE_CODE, &response) != CURLE_OK || response != 200) return 0;
+        progress.next = now + std::chrono::seconds(1);
+        try { progress.options.observe_progress(progress.file, static_cast<std::uint64_t>(downloaded), progress.total); }
+        catch (...) { progress.error = std::current_exception(); return 1; }
+    }
+    return 0;
+}
 size_t receive(char* data, size_t size, size_t count, void* context) noexcept {
     auto& sink = *static_cast<Sink*>(context);
     if (size && count > std::numeric_limits<size_t>::max() / size) return 0;
@@ -233,7 +254,8 @@ size_t receive(char* data, size_t size, size_t count, void* context) noexcept {
 // only to the exact Hub origin, including its scheme and effective port.
 template<class Open> void transfer(const std::string& initial, const std::string& hub_origin,
     const std::optional<std::string>& token, const HubDownloadOptions& options,
-    std::uint64_t limit, Open open) {
+    std::uint64_t limit, Open open, std::string_view file = {}, std::uint64_t total = 0) {
+    TransferProgress progress{options, file, total, std::chrono::steady_clock::now(), {}};
     for (unsigned attempt = 0; attempt < options.attempts; ++attempt) {
         auto current = address(initial, options);
         bool retry = false;
@@ -260,7 +282,14 @@ template<class Open> void transfer(const std::string& initial, const std::string
             option(handle.get(), CURLOPT_WRITEFUNCTION, &receive);
             option(handle.get(), CURLOPT_WRITEDATA, &sink);
             option(handle.get(), CURLOPT_USERAGENT, "local-ai-transcribe/native");
+            if (!file.empty() && options.observe_progress) {
+                progress.handle = handle.get();
+                option(handle.get(), CURLOPT_NOPROGRESS, 0L);
+                option(handle.get(), CURLOPT_XFERINFOFUNCTION, &transfer_progress);
+                option(handle.get(), CURLOPT_XFERINFODATA, &progress);
+            }
             const auto result = curl_easy_perform(handle.get());
+            if (progress.error) std::rethrow_exception(progress.error);
             long status{}; curl_easy_getinfo(handle.get(), CURLINFO_RESPONSE_CODE, &status);
             if (options.observe_response) options.observe_response({current.origin, status, sink.bytes, static_cast<int>(result)});
             char* redirect{}; curl_easy_getinfo(handle.get(), CURLINFO_REDIRECT_URL, &redirect);
@@ -277,6 +306,7 @@ template<class Open> void transfer(const std::string& initial, const std::string
             if (!retry || attempt + 1 == options.attempts)
                 throw ModelSetupError("Model transfer failed (HTTP " + std::to_string(status) +
                                       ", curl " + std::to_string(result) + ").");
+            if (options.observe_activity) options.observe_activity("Model connection interrupted. Retrying…");
             break;
         }
         if (retry) std::this_thread::sleep_for(options.retry_delay * (attempt + 1));
@@ -344,6 +374,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     fs::create_directories(root);
     const auto cache = root / path_utf8(repo_name);
     real_directory(cache);
+    if (options.observe_activity) options.observe_activity("Waiting for the shared model cache");
     CacheLock lock(cache / ".native-download.lock");
     if (const auto cached = cached_whisper_export(repo, root)) return {*cached, "hf-cache", repo};
     real_directory(cache / "snapshots"); real_directory(cache / "refs"); real_directory(cache / "blobs");
@@ -353,6 +384,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     auto endpoint_url = endpoint.url;
     while (endpoint_url.ends_with('/')) endpoint_url.pop_back();
     std::string manifest;
+    if (options.observe_activity) options.observe_activity("Fetching the Whisper model manifest");
     transfer(endpoint_url + "/api/models/" + escaped_path(repo) + "/revision/main?blobs=true",
         endpoint.origin, token, options, 16 * 1024 * 1024, [&manifest] {
             manifest.clear();
@@ -375,6 +407,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     Staging staging(cache);
     const auto snapshot = staging.path / "snapshot";
     fs::create_directory(snapshot);
+    std::size_t downloaded_files = 0;
     for (const auto& file : files) {
         const auto destination = snapshot / file.relative;
         fs::create_directories(destination.parent_path());
@@ -383,15 +416,19 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
         // was already verified in this private staging directory.
         if (fs::exists(fs::symlink_status(destination)))
             throw ModelSetupError("Colliding file paths in Hub manifest.");
+        if (options.observe_activity) options.observe_activity("Downloading model file "
+            + std::to_string(downloaded_files + 1) + "/" + std::to_string(files.size()) + " · " + file.name);
         transfer(endpoint_url + "/" + escaped_path(repo) + "/resolve/" + revision + "/" + escaped_path(file.name),
             endpoint.origin, token, options, std::max<std::uint64_t>(file.size, 65536), [&destination] {
                 return std::make_unique<std::ofstream>(destination, std::ios::binary | std::ios::trunc);
-            });
+            }, file.name, file.size);
         if (fs::file_size(destination) != file.size) throw ModelSetupError("Downloaded model file length mismatch: " + file.name);
         if (!file.digest.empty() && model_file_digest(destination, file.git_blob) != file.digest)
             throw ModelSetupError("Downloaded model file digest mismatch: " + file.name);
         sync_file(destination);
+        ++downloaded_files;
     }
+    if (options.observe_activity) options.observe_activity("Saving the verified model to the shared cache");
     if (!is_whisper_export(snapshot)) throw ModelSetupError("Downloaded snapshot is not a complete OpenVINO export.");
     const auto published = cache / "snapshots" / revision;
     if (!is_whisper_export(published)) {

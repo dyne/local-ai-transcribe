@@ -38,14 +38,19 @@ downloaded separately or reused from an existing cache.
 ### Desktop
 
 Double-click `local-ai-transcribe.exe` on Windows or run `./local-ai-transcribe`
-without arguments. **Choose file** opens the system file picker. **Choose folder**
-opens the system folder picker and includes media in subfolders.
+without arguments. Select **Choose media** to open the system picker. Open an
+audio or video file, or use **Use folder** in the Windows picker to include media
+in subfolders. On Linux, select **Media file** or **Folder** to open its picker.
 
 Choose **SRT subtitles** (the default) or **TXT text**, then select **Start
 transcription**. The app remembers the format and writes each transcript beside
 its input. It keeps existing non-empty transcripts. The spectrum shows denoised
 speech windows as they reach Whisper. The batch view shows media time and
 counts for completed, skipped, and failed files as the work progresses.
+Before preparing Whisper, the desktop checks that each pending file yields
+audio and that the transcript can be written beside it. The status line shows
+the current activity and elapsed time. Click it to open the current run log,
+including the model source, download activity, preparation, and error details.
 **Stop transcription** preserves completed outputs and discards the active
 partial transcript. If OpenVINO is compiling a model, stopping takes effect
 when that operation returns.
