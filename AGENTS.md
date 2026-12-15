@@ -85,10 +85,10 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
 - Write UTF-8 output beside each input: `--format srt` (default) produces `.srt`
   subtitles; `--format txt` produces plain `.txt` speech segments without timestamps.
   `--output-dir` is an optional location override. Replace 0-byte outputs without
-  asking. Recursive mode always skips non-empty outputs, even with `--yes`, and
-  avoids loading the model if all outputs exist. Explicit file inputs ask
-  `Overwrite? (Y/n)` for non-empty output; Enter means yes, No skips without error.
-  `-y` / `--yes` bypasses those prompts. Preserve originals until replacement succeeds.
+  asking. Desktop and recursive transcription resume verified partial outputs and
+  skip completed checkpoints. Explicit CLI overwrites retain the confirmation and
+  `--yes` behavior. Use validated chronological SRT or verified TXT text for
+  legacy imports. Bound parser inputs and skip only within actual decoded PCM.
 - Decode only the first audio stream in bounded windows of at most 30 seconds.
   Allow up to one second of lookahead for quiet cuts and short tails. Preserve
   every source sample once and flush at timestamp or sample-rate discontinuities.
@@ -99,7 +99,7 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   length in 16 kHz samples. The default minimum is 201 samples.
   Zero-pad shorter non-empty windows at the inference call. Preserve the decoded
   samples, waveform, progress, and cue bounds on the source timeline.
-- Remove incomplete subtitles on failure or interruption. Diagnostics go to stderr.
+- Save emitted cues and an adjacent checkpoint on intentional interruption. Diagnostics go to stderr.
 - Render native terminal progress on stderr, disabled for redirected output;
   keep progress callbacks independent of terminal presentation in the service.
 - Ship the standard-library-only native `srt2txt` companion in release archives.

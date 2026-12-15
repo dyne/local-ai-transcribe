@@ -15,6 +15,8 @@
 #else
 #include <fcntl.h>
 #include <unistd.h>
+#include <sys/file.h>
+#include <sys/stat.h>
 #endif
 
 namespace transcribe {
@@ -23,13 +25,21 @@ int exclusive(const std::filesystem::path& path) {
 #ifdef _WIN32
     int fd = -1;
     const int flags = _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY | _O_NOINHERIT;
-    if (const auto error = _wsopen_s(&fd, path.c_str(), flags, _SH_DENYNO, _S_IREAD | _S_IWRITE)) {
+    if (const auto error = _wsopen_s(&fd, path.c_str(), flags, _SH_DENYWR, _S_IREAD | _S_IWRITE)) {
         errno = error;
         return -1;
     }
     return fd;
 #else
-    return ::open(path.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0666);
+    const int fd = ::open(path.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0666);
+    if (fd >= 0 && flock(fd, LOCK_EX | LOCK_NB)) {
+        const auto error = errno;
+        ::close(fd);
+        ::unlink(path.c_str());
+        errno = error;
+        return -1;
+    }
+    return fd;
 #endif
 }
 int close_fd(int fd) {
@@ -153,6 +163,37 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::open(const std::filesystem::
     }
     try { return std::unique_ptr<TranscriptOutput>(new TranscriptOutput(std::make_unique<Impl>(path, working, fd, cleanup_error))); }
     catch (...) { close_fd(fd); std::error_code ignored; std::filesystem::remove(working, ignored); throw; }
+}
+std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem::path& path) {
+#ifdef _WIN32
+    HANDLE handle = CreateFileW(path.c_str(), FILE_APPEND_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+        nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        throw std::system_error(GetLastError(), std::system_category(), "Cannot resume transcript");
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle, &info) || info.nNumberOfLinks != 1 ||
+        GetFileType(handle) != FILE_TYPE_DISK || (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
+        CloseHandle(handle);
+        throw std::runtime_error("Resume requires an ordinary, unlinked transcript.");
+    }
+    const int fd = _open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_BINARY | _O_WRONLY);
+    if (fd < 0) CloseHandle(handle);
+#else
+    const int fd = ::open(path.c_str(), O_WRONLY | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd >= 0) {
+        struct stat info{};
+        if (fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_nlink != 1 || flock(fd, LOCK_EX | LOCK_NB)) {
+            close_fd(fd);
+            throw std::runtime_error("Transcript is linked, busy or not a regular file.");
+        }
+    }
+#endif
+    if (fd < 0) throw std::system_error(errno, std::generic_category(), "Cannot append transcript");
+    std::unique_ptr<Impl> impl;
+    try { impl = std::make_unique<Impl>(path,path,fd,nullptr); }
+    catch (...) { close_fd(fd); throw; }
+    impl->completed = true; // An existing prefix belongs to the user on every exit path.
+    return std::unique_ptr<TranscriptOutput>(new TranscriptOutput(std::move(impl)));
 }
 void TranscriptOutput::commit() {
     impl_->output.flush();

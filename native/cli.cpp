@@ -5,6 +5,8 @@
 #include "native_profile.hpp"
 #include "path_casefold.hpp"
 #include "transcript_output.hpp"
+#include "resume.hpp"
+#include <fstream>
 
 #include <algorithm>
 #include <chrono>
@@ -353,6 +355,9 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                               path_text(*options.output_dir), {}, 2);
         }
         std::vector<fs::path> protected_inputs;
+        struct ResumeCandidate { ResumePoint point; TranscriptStamp output, source; };
+        std::map<fs::path, ResumeCandidate> candidates;
+        const bool resumable = !options.preview && bool(observer.resume_duration);
         try {
             check();
             protected_inputs = options.inputs;
@@ -361,12 +366,29 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 if (options.inputs.empty()) throw std::invalid_argument("no eligible audio or video files found in the input directories");
                 protected_inputs = options.inputs;
             } else if (observer.files_found) observer.files_found(options.inputs.size());
-            if (!options.preview && (options.recursive || keep_existing) && !listing(options)) {
+            if (!options.preview && (options.recursive || keep_existing || resumable) && !listing(options)) {
                 std::vector<fs::path> pending;
                 for (const auto& path : options.inputs) {
                     check();
                     const auto target = output_path(path, options);
-                    if (fs::is_regular_file(target) && fs::file_size(target) > 0 &&
+                    const bool existing = fs::is_regular_file(fs::symlink_status(target));
+                    // Explicit CLI overwrite choices retain precedence over importing an adjacent file.
+                    if (resumable && existing && !paths_alias(path,target) &&
+                        ((keep_existing || options.recursive) || (!options.yes && fs::exists(checkpoint_path(target))))) {
+                        try {
+                            const auto before = stamp(target);
+                            const auto source = stamp(path);
+                            const auto point = find_resume(path,target,options.format,observer.resume_duration(path),check);
+                            if (!point && before.bytes) errors << "Could not verify resume information for " << path_text(target) << '\n';
+                            if (point && !point->complete && before == stamp(target) && source == stamp(path)) {
+                                candidates.emplace(path, ResumeCandidate{*point,before,source});
+                                pending.push_back(path);
+                                continue;
+                            }
+                        } catch (const Interrupted&) { throw; }
+                        catch (const std::exception& e) { errors << "Resume check: " << e.what() << '\n'; }
+                    }
+                    if ((keep_existing || options.recursive) && existing && fs::file_size(target) > 0 &&
                         (!keep_existing || !paths_alias(path, target))) {
                         errors << "Skipped: " << path_text(path) << " (existing output: " << path_text(target) << ")\n";
                         finished(BatchFileResult::skipped, target);
@@ -473,17 +495,54 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             try {
                 std::unique_ptr<TranscriptOutput> destination;
                 std::optional<TranscriptWriter> writer;
-                if (!options.preview) {
+                options.resume_seconds = 0;
+                ResumePoint point;
+                std::string separator;
+                std::ifstream old_text;
+                std::string expected_text;
+                const auto candidate = candidates.find(path);
+                const auto source = resumable ? std::optional(stamp(path)) : std::nullopt;
+                if (candidate != candidates.end()) {
+                    destination = TranscriptOutput::append(target);
+                    if (stamp(target) != candidate->second.output || source != candidate->second.source)
+                        throw std::runtime_error("Media or transcript changed since the resume check.");
+                    point = candidate->second.point;
+                    options.resume_seconds = point.seconds;
+                    separator = append_separator(target,options.format);
+                    if (point.replay_text) {
+                        old_text.open(target,std::ios::binary);
+                        if (!next_transcript_line(old_text,expected_text))
+                            throw std::runtime_error("Cannot verify the existing TXT prefix.");
+                        errors << "Matching existing TXT against newly transcribed speech.\n";
+                    }
+                    errors << "Resuming " << path_text(target) << " at " << point.seconds << " s\n";
+                } else if (resumable && keep_existing && fs::is_regular_file(fs::symlink_status(target)) && fs::file_size(target) == 0) {
+                    destination = TranscriptOutput::append(target);
+                    if (fs::file_size(target) != 0) throw std::runtime_error("Transcript changed during setup.");
+                } else if (!options.preview) {
                     destination = TranscriptOutput::open(target, options.yes, options.recursive || keep_existing,
                         [&] { return confirm(target, input, errors); },
                         [&](const std::string& message) { report("Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
                     if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; finished(BatchFileResult::skipped, target); continue; }
-                    writer.emplace(destination->stream(), options.format);
+                }
+                if (destination) {
+                    writer.emplace(destination->stream(), options.format, point.cues, point.last_end_ms);
+                    if (observer.output_opened) observer.output_opened(target);
                 }
                 errors << (options.preview ? "Analyzing: " : "Transcribing: ") << path_text(path) << '\n' << std::flush;
                 bool rendered = false;
+                const auto checkpoint = [&](bool complete) {
+                    if (!source) return;
+                    if (*source != stamp(path)) errors << "Source changed during transcription. Checkpoint belongs to the original media.\n";
+                    point.cues = writer->count();
+                    point.last_end_ms = writer->last_end_ms();
+                    point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
+                    point.complete = complete;
+                    save_resume(*source,target,point);
+                };
                 const auto progress = [&](double seconds, std::optional<double> total) {
                     check();
+                    point.seconds = std::max(point.seconds,seconds);
                     if (observer.progress) observer.progress(seconds, total);
                     if (!terminal) return;
                     std::ostringstream line; line.imbue(std::locale::classic());
@@ -495,16 +554,40 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) {
                     if (!writer) throw std::logic_error("Preview attempted to emit a transcript cue.");
                     check(); stage("output");
+                    if (point.replay_text) {
+                        if (normalize_transcript_text(cue.text) != expected_text)
+                            throw std::runtime_error("Existing TXT differs from transcription. Original kept.");
+                        if (!next_transcript_line(old_text,expected_text)) {
+                            point.replay_text = false;
+                            point.seconds = std::max(point.seconds,cue.end_seconds);
+                            old_text.close();
+                        }
+                        return;
+                    }
                     const auto previous = writer->count();
+                    if (!separator.empty()) {
+                        destination->stream() << separator;
+                        separator.clear();
+                    }
                     writer->write(cue);
                     if (observer.cue_written && writer->count() != previous) observer.cue_written();
-                }, progress, stage); }
+                }, progress, stage);
+                    check();
+                } catch (const Interrupted&) {
+                    if (resumable && destination && !point.replay_text && (writer->count() > 0 || point.seconds > 0)) {
+                        destination->commit();
+                        checkpoint(false);
+                        errors << "Partial transcript saved: " << path_text(target) << '\n';
+                    }
+                    throw;
+                }
                 catch (...) { if (rendered) errors << '\n'; throw; }
                 if (rendered) errors << '\n';
-                check();
                 if (response.exit_code) { file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code); continue; }
+                if (point.replay_text) { file_failed("Existing TXT extends beyond verified speech. Original kept.", {}, 2); continue; }
                 if (destination) {
                     stage("output"); destination->commit();
+                    if (keep_existing || options.recursive || candidate != candidates.end() || fs::exists(checkpoint_path(target))) checkpoint(true);
                     errors << (options.format == TranscriptFormat::srt ? "Saved subtitles: " : "Saved text: ") << path_text(target) << " (" << writer->count() << (options.format == TranscriptFormat::srt ? " cues)\n" : " segments)\n");
                     finished(BatchFileResult::saved, target);
                 } else {

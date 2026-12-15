@@ -16,6 +16,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #endif
 
 namespace transcribe::desktop {
@@ -87,6 +88,27 @@ void set_window_icon(SDL_Window* window) {
     }
     SDL_UnlockSurface(icon.get());
     SDL_SetWindowIcon(window, icon.get());
+}
+
+void open_transcript(const fs::path& output) {
+    const auto path = fs::absolute(output);
+    if ((path.extension() != ".srt" && path.extension() != ".txt") ||
+        !fs::is_regular_file(fs::symlink_status(path))) throw std::runtime_error("Transcript is unavailable.");
+#ifdef _WIN32
+    if (GetFileAttributesW(path.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT)
+        throw std::runtime_error("Cannot open a linked transcript.");
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+        throw std::runtime_error("Could not open the transcript in its associated application.");
+#else
+    std::string url = "file://";
+    constexpr char hex[] = "0123456789ABCDEF";
+    for (const unsigned char c : path_text(path)) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '/' || c == '.' || c == '-' || c == '_') url += static_cast<char>(c);
+        else { url += '%'; url += hex[c >> 4]; url += hex[c & 15]; }
+    }
+    if (!SDL_OpenURL(url.c_str())) throw std::runtime_error(SDL_GetError());
+#endif
 }
 
 fs::path preferences_path() {
@@ -194,6 +216,10 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
                     job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt, settings);
                     break;
                 case Command::stop: stopping = true; job.stop(); break;
+                case Command::open_output:
+                    try { open_transcript(path_from_utf8(snapshot.output_path)); }
+                    catch (const std::exception& e) { dialog_error = e.what(); }
+                    break;
                 case Command::none: break;
             }
         }
