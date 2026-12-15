@@ -1,0 +1,107 @@
+name: Native model-free preview checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, port/whisper-cpp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/native-preprocessing.yml
+    with:
+      package: false
+  linux:
+    name: Linux model-free (GUI ${{ matrix.gui }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        gui: ['ON', 'OFF']
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache pkg-config libssl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libgl-dev libegl-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+      - name: Validate model-free oracle and gate
+        shell: pwsh
+        run: |
+          ./tests/native/ReferenceQuality.ps1
+          ./tests/native/ReferenceFixtures.ps1 -Work "$env:RUNNER_TEMP/reference-fixtures"
+          ./tests/native/CTestGate.ps1 -Work "$env:RUNNER_TEMP/ctest-negative"
+      - name: Build pinned native dependencies and preview
+        run: |
+          set -euo pipefail
+          cmake -DDESTINATION="$RUNNER_TEMP/ffmpeg" -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
+          cmake -S . -B "$RUNNER_TEMP/preview" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DTRANSCRIBE_BUILD_GUI=${{ matrix.gui }} -DTRANSCRIBE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
+          cmake --build "$RUNNER_TEMP/preview" --parallel 2 --verbose
+      - name: Require exact executed inventory and JUnit results
+        shell: pwsh
+        run: |
+          ./tools/native/InvokeModelFreeTests.ps1 -Build "$env:RUNNER_TEMP/preview" -Evidence "$env:RUNNER_TEMP/model-free-results" -Gui '${{ matrix.gui }}' -Revision (git rev-parse HEAD)
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: linux-model-free-gui-${{ matrix.gui }}-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/model-free-results/*.json
+            ${{ runner.temp }}/model-free-results/*.xml
+            ${{ runner.temp }}/model-free-results/*.log
+            ${{ runner.temp }}/model-free-results/*.stdout
+            ${{ runner.temp }}/model-free-results/*.stderr
+            ${{ runner.temp }}/model-free-results/*.txt
+            ${{ runner.temp }}/model-free-results/*.cmake
+            ${{ runner.temp }}/preview/CMakeCache.txt
+            ${{ runner.temp }}/preview/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ runner.temp }}/ffmpeg/install/build-options.txt
+            ${{ runner.temp }}/ctest-negative/*.log
+            ${{ runner.temp }}/ctest-negative/*.xml
+  macos-diagnostics:
+    name: macOS baseline dependency diagnostics
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Capture current tools and application blockers
+        shell: pwsh
+        run: |
+          ./tools/native/MacBaselineDiagnostics.ps1 -Evidence "$env:RUNNER_TEMP/macos-diagnostics"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: macos-baseline-diagnostics-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/macos-diagnostics/*.json
+            ${{ runner.temp }}/macos-diagnostics/*.log
+            ${{ runner.temp }}/macos-diagnostics/*.version
+            ${{ runner.temp }}/macos-diagnostics/*.stdout
+            ${{ runner.temp }}/macos-diagnostics/*.stderr
+  required:
+    name: Model-free required
+    needs: [windows, linux, macos-diagnostics]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every test lane and the diagnostic lane
+        env:
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+          MACOS_RESULT: ${{ needs.macos-diagnostics.result }}
+        run: |
+          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT"; do
+            if [ "$result" != success ]; then
+              echo "Required model-free lane did not succeed: $result"
+              exit 1
+            fi
+          done

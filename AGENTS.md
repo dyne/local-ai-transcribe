@@ -5,7 +5,8 @@
 This repository builds **local-ai-transcribe**, a C++20 desktop and command-line
 application, and its native `srt2txt` companion. **Windows x64 is the production
 target and the only platform that runs Whisper inference or downloads models.**
-Validate real transcripts and device behavior on Windows with user-supplied media.
+The human validates real transcripts and device behavior after terminal review,
+against the reviewed SHA and exact artifacts.
 
 Linux is a model-free development preview. It exercises the GUI and CLI entry
 points, file discovery, early audio and destination checks, FFmpeg decoding,
@@ -124,7 +125,11 @@ without SDL3, Dear ImGui, ImKit, or Clay.
 Use a fresh preview build directory when working from an older Linux build
 that previously included inference binaries.
 Do not add or regenerate committed media, binary or frozen-transcript fixtures.
-Functional transcription is tested locally with user-supplied audio.
+All supervised validation, locally and in CI, is model-free. Never acquire,
+initialize or run real weights for testing, installed checks or accelerator smoke.
+Use injected outputs and synthetic fixtures. Real-model quality/performance
+qualification is pending human validation after terminal review; it is not an
+automatic test gate or a passing inference/parity claim.
 
 Packaging changes require `native-package` and `tests/native/InstalledPackage.cmake`
 against the extracted archive outside the source tree, with Python absent from
@@ -134,16 +139,35 @@ notices and source identities. Hardware drivers are system prerequisites.
 Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packages.
 
 GitHub Actions may acquire the pinned OpenVINO SDK and FFmpeg/source build
-dependencies to compile the Windows x64 app and companion. Use
-`tools/native/BuildAndPackage.ps1 -BuildOnly` with `BUILD_TESTING=OFF` for PRs.
+dependencies to compile the Windows x64 app and companion. PRs run
+`model-free.yml`, which requires Windows and Linux GUI-on/CLI-only suites and
+macOS baseline diagnostics. Windows reuses `native-preprocessing.yml` with
+`BuildAndPackage.ps1 -TestOnly`, `BUILD_TESTING=ON` and the selected `-Gui`.
+`-TestOnly` returns after the model-free gate, before packaging or NPU validation.
+`-BuildOnly` remains an explicit compile-only tool, not a passing test result.
 On pushes to main and manual release-workflow dispatch, reuse the Windows build
 with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
 checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow
 artifact. Package-only mode skips CTest, installed checks and smoke.
-Do not download models or run inference in hosted CI. Keep PR checks compile-only.
+No workflow may acquire real model weights or execute transcription. Keep
+`CaptureReference.ps1` and `SmokeNpu.ps1` outside all automatic workflows and
+supervised test commands. The human-owned post-review procedure is recorded
+in `tests/reference/behavior-v1.md`, with immutable model/corpus identities and
+quality thresholds in `corpus-v1.json`. The tools require explicit
+`-HumanQualification` and reject CI and supervised sessions before acquisition
+or executable launch. Never bypass these guards from an assistant.
+`InvokeModelFreeTests.ps1` verifies the exact platform/GUI inventory before
+CTest and checks JUnit identities, failures, skips and skipped subcases afterward.
+Zero tests, missing fixtures or any unexpected inventory cannot pass. Read
+`tests/reference/ci-baseline.md` for counts, diagnostic limits and evidence.
+The `Model-free required` status fails unless all required lanes succeed.
+Pending human results remain separate from supervised review. Hold public
+release and inference/parity claims requiring those results until the human
+qualifies the reviewed source and exact artifacts on the required hardware.
 
-Run the Windows-only `BuildAndPackage.ps1` locally
-with its Work directory outside the source tree. Its default NPU smoke requires
+The human may run the Windows-only `BuildAndPackage.ps1` after terminal review,
+outside automation with `-HumanQualification` and Work outside the source tree.
+Its default NPU smoke requires
 explicit `-InputFile`, the extracted executable and a cached NPU snapshot.
 `-ExpectedTranscriptFile` is optional for manual smoke runs; when supplied,
 enforce exact UTF-8 bytes. Record offline and warm cache reuse, package-only
@@ -157,7 +181,9 @@ skip releases. Only the main publisher has contents:write. Before any writes,
 verify the ZIP checksum and embedded source SHA. Create an exact lightweight
 tag, upload to a draft, verify both assets, then publish. Never overwrite tags
 or assets. Matching drafts may resume; an existing public release is read-only.
-User-supplied local NPU validation precedes the user's merge; CI does not run it.
+The human CPU reference does not establish NPU behavior. NPU validation
+requires a Windows machine and driver; absent hardware stays pending human
+validation. Manual smoke tooling is never part of supervised execution.
 Keep GNUmakefile and README aligned with Windows releases and Linux preview.
 Historical reference
 recapture belongs to the archived `old/python-prototype` branch in a separate

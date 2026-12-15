@@ -1,0 +1,33 @@
+#Requires -Version 7.0
+Set-StrictMode -Version Latest
+
+function Assert-CTestInventory([string[]]$Expected, [string[]]$Actual) {
+    if ($Expected.Count -eq 0 -or $Actual.Count -eq 0) { throw 'CTest inventory must be nonempty.' }
+    foreach ($names in @($Expected, $Actual)) {
+        if (@($names | Group-Object -CaseSensitive | Where-Object Count -GT 1).Count) { throw 'Duplicate CTest identity.' }
+    }
+    $different = @(Compare-Object -ReferenceObject $Expected -DifferenceObject $Actual -CaseSensitive)
+    if ($different.Count) { throw "CTest inventory mismatch: $($different | ForEach-Object { "$($_.SideIndicator)$($_.InputObject)" } | Join-String -Separator ', ')" }
+}
+
+function Assert-CTestReport {
+    param([Parameter(Mandatory)][string]$Path, [string[]]$Expected, [Parameter(Mandatory)][int]$CTestExit)
+    [xml]$xml = [IO.File]::ReadAllText($Path)
+    if ($xml.DocumentElement.LocalName -ne 'testsuite') { throw 'Unsupported CTest JUnit root.' }
+    $cases = @($xml.SelectNodes('/testsuite/testcase'))
+    Assert-CTestInventory $Expected @($cases | ForEach-Object { $_.GetAttribute('name') })
+    $failed = @($xml.SelectNodes('/testsuite/testcase/failure | /testsuite/testcase/error')).Count
+    $skipped = @($xml.SelectNodes('/testsuite/testcase/skipped')).Count
+    if ($CTestExit -ne 0) { throw "CTest failed with exit $CTestExit ($failed failure elements)." }
+    if ($failed -gt 0 -or $skipped -gt 0) { throw "CTest report has $failed failed and $skipped skipped tests." }
+    foreach ($case in $cases) {
+        if ($case.GetAttribute('status') -ne 'run') { throw "CTest identity was not executed: $($case.GetAttribute('name'))" }
+        if ($case.InnerText -match '(?m)^(?:-- )?SKIP[: ]') { throw "Unexpected skipped subcase: $($case.GetAttribute('name'))" }
+    }
+    $suite = $xml.DocumentElement
+    if ($suite.GetAttribute('tests') -ne [string]$cases.Count -or $suite.GetAttribute('failures') -ne '0' -or $suite.GetAttribute('skipped') -ne '0' -or $suite.GetAttribute('disabled') -ne '0') {
+        throw 'CTest JUnit counts contradict executed identities.'
+    }
+    return [pscustomobject]@{executed = $cases.Count; passed = $cases.Count; failed = 0; skipped = 0}
+}
+Export-ModuleMember -Function Assert-CTestInventory, Assert-CTestReport

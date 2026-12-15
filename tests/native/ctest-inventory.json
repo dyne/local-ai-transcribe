@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "baselineSource": "75aec4ff47d1b99c8aff63d0b0a407c395ab05fa",
+  "groups": {
+    "common": [
+      "cli_batch", "cli_executable_location", "cli_help", "cli_lifecycle", "cli_option_values", "cli_overwrite", "cli_parse", "cli_profile", "cli_profile_alias", "cli_recursive", "cli_unicode_casefold",
+      "device_cache_failure", "device_cache_layouts", "device_cache_unicode", "device_cpu_both_fail", "device_cpu_retry", "device_cpu_static", "device_default_cpu", "device_default_gpu", "device_default_npu", "device_duplicates", "device_gpu_no_retry", "device_list", "device_list_empty", "device_model_failure", "device_no_devices", "device_npu_bounds", "device_npu_no_retry", "device_offline_model_miss", "device_order", "device_parse_empty", "device_parse_invalid", "device_parse_qualified", "device_prepare_order", "device_qualified_cpu", "device_qualified_gpu", "device_qualified_npu", "device_unavailable",
+      "ffmpeg_pinned_sdk_layout",
+      "hub_aux_combined", "hub_aux_spaces", "hub_aux_utf8", "hub_bad_digest", "hub_bad_length", "hub_case_collision", "hub_cold", "hub_concurrent", "hub_corrupt_blob", "hub_duplicate", "hub_https_required", "hub_invalid_auxiliary", "hub_missing_required", "hub_mutable_revision", "hub_no_digests", "hub_partial_failure", "hub_partial_snapshot", "hub_ref_replacement", "hub_reserved_path", "hub_retry_partial", "hub_retry_status", "hub_strict_repo_ids", "hub_token_injection", "hub_unauthorized", "hub_unicode_cache", "hub_unicode_case_collision", "hub_unsafe_path", "hub_windows_path",
+      "installed_process_observation", "media_clock_contracts", "media_normalization",
+      "models_bundled_CPU", "models_bundled_GPU", "models_bundled_NPU", "models_cache_roots", "models_default_cache", "models_download_invalid", "models_download_wrong_identity", "models_empty_local", "models_explicit_cache", "models_invalid_repos", "models_local_file", "models_local_incomplete", "models_local_repo_collision", "models_local_valid", "models_missing_local", "models_newest_partial", "models_no_downloader", "models_normalized_repos", "models_npu_cache", "models_npu_no_old_fallback", "models_offline_default_miss", "models_offline_environment", "models_offline_repo_miss", "models_online_default_miss", "models_online_explicit_miss", "models_online_npu_miss", "models_partial_ref", "models_refs_main", "models_required_files", "models_snapshot_copies", "models_stale_ref", "models_tokens", "models_unicode_paths", "models_unsafe_ref",
+      "native_sdk_rejects_invalid_inputs", "preprocess_contracts", "python_audio_parity",
+      "srt2txt_arguments", "srt2txt_empty", "srt2txt_file_errors", "srt2txt_invalid", "srt2txt_invalid_cleanup", "srt2txt_invalid_utf8", "srt2txt_later_cleanup", "srt2txt_long", "srt2txt_numeric_captions", "srt2txt_output", "srt2txt_output_override", "srt2txt_placeholder", "srt2txt_recursive", "srt2txt_recursive_errors", "srt2txt_replace_empty", "srt2txt_same_input", "srt2txt_stdout", "srt2txt_streaming", "srt2txt_styles_entities", "srt2txt_symlinks", "srt2txt_timing", "srt2txt_unicode_paths",
+      "ssg_public_consumer", "transcript_incremental_writer"
+    ],
+    "posix": ["models_blob_links", "models_broken_blob_links"],
+    "linux": ["cli_external_signals_and_tty"],
+    "gui": ["desktop_batch_notifications", "desktop_pcm_waveform"]
+  }
+}

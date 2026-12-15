@@ -1,0 +1,96 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Build,
+    [Parameter(Mandatory)][string]$Evidence,
+    [Parameter(Mandatory)][ValidateSet('ON', 'OFF')][string]$Gui,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+Set-StrictMode -Version Latest
+if (-not ($IsWindows -or $IsLinux)) { throw 'Full-suite gate currently supports Windows and Linux; use macOS dependency diagnostics.' }
+Import-Module "$PSScriptRoot/CTestGate.psm1" -Force
+$source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$Build = (Resolve-Path -LiteralPath $Build).Path
+$cache = [IO.File]::ReadAllText((Join-Path $Build 'CMakeCache.txt'))
+foreach ($required in @('BUILD_TESTING:BOOL=ON', "TRANSCRIBE_BUILD_GUI:BOOL=$Gui", "TRANSCRIBE_SOURCE_REVISION:STRING=$Revision")) {
+    if ($cache -notmatch "(?m)^$([regex]::Escape($required))`r?`$") { throw "Build profile mismatch: $required" }
+}
+$homeMatch = [regex]::Match($cache, '(?m)^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)\r?$')
+if (-not $homeMatch.Success -or [IO.Path]::GetFullPath($homeMatch.Groups[1].Value.Trim()) -ne [IO.Path]::GetFullPath($source)) { throw 'Build belongs to a different source tree.' }
+$Evidence = [IO.Path]::GetFullPath($Evidence)
+if (Test-Path -LiteralPath $Evidence) { throw 'Evidence must be a new directory.' }
+New-Item -ItemType Directory -Path $Evidence | Out-Null
+$ctest = Get-Command ctest -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source
+$manifestPath = Join-Path $source 'tests/native/ctest-inventory.json'
+$manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+if ($manifest.schemaVersion -ne 1) { throw 'Unsupported test inventory schema.' }
+[string[]]$expected = @($manifest.groups.common)
+if ($IsLinux) { $expected += $manifest.groups.posix; $expected += $manifest.groups.linux }
+if ($Gui -eq 'ON') { $expected += $manifest.groups.gui }
+$expected = @($expected | Sort-Object -CaseSensitive)
+$record = [ordered]@{
+    sourceRevision = $Revision; source = $source; build = $Build; gui = $Gui
+    os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
+    architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+    cmakeVersion = (& cmake --version | Select-Object -First 1)
+    ctestVersion = (& $ctest --version | Select-Object -First 1)
+    ctest = $ctest; inventorySHA256 = (Get-FileHash -LiteralPath $manifestPath).Hash.ToLowerInvariant()
+    startedAt = [DateTime]::UtcNow.ToString('o'); completedAt = $null
+    expectedCount = $expected.Count; inventoryExit = $null; ctestExit = $null
+    counts = $null; status = 'failed'; failure = $null
+    applicationChecks = 0
+    inference = 'None; injected runtime, synthetic media/Hub files and pinned SSG PCM fixtures only.'
+}
+try {
+    & $ctest --test-dir $Build --show-only=json-v1 1> "$Evidence/inventory.json" 2> "$Evidence/inventory.stderr"
+    $record.inventoryExit = $LASTEXITCODE
+    if ($record.inventoryExit -ne 0) { throw "CTest inventory command failed: $($record.inventoryExit)" }
+    $inventory = Get-Content -Raw "$Evidence/inventory.json" | ConvertFrom-Json
+    Assert-CTestInventory $expected @($inventory.tests | ForEach-Object name)
+    $expected | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/expected.json"
+    & $ctest --test-dir $Build --no-tests=error --output-on-failure --output-junit "$Evidence/ctest.xml" 1> "$Evidence/ctest.log" 2> "$Evidence/ctest.stderr"
+    $record.ctestExit = $LASTEXITCODE
+    $record.counts = Assert-CTestReport -Path "$Evidence/ctest.xml" -Expected $expected -CTestExit $record.ctestExit
+    # Execute installed entrypoints without supplying any model input. Windows
+    # transcription is never invoked; Linux additionally exercises its preview.
+    $extension = if ($IsWindows) { '.exe' } else { '' }
+    $cli = Join-Path $Build "local-ai-transcribe$extension"
+    $converter = Join-Path $Build "srt2txt$extension"
+    & $cli --help 1> "$Evidence/application-help.stdout" 2> "$Evidence/application-help.stderr"
+    if ($LASTEXITCODE -ne 0 -or (Get-Content -Raw "$Evidence/application-help.stdout") -notmatch 'usage: local-ai-transcribe') { throw 'Built application help contract failed.' }
+    $record.applicationChecks++
+    & $converter --help 1> "$Evidence/converter-help.stdout" 2> "$Evidence/converter-help.stderr"
+    if ($LASTEXITCODE -ne 0) { throw 'Built converter help contract failed.' }
+    $record.applicationChecks++
+    "1`n00:00:00,000 --> 00:00:01,000`ncaffè 世界`n`n" | Set-Content -Encoding utf8NoBOM -NoNewline "$Evidence/entrypoint.srt"
+    & $converter "$Evidence/entrypoint.srt" --output "$Evidence/entrypoint.txt" 1> "$Evidence/converter.stdout" 2> "$Evidence/converter.stderr"
+    if ($LASTEXITCODE -ne 0 -or [IO.File]::ReadAllText("$Evidence/entrypoint.txt") -cne "caffè 世界`n") { throw 'Built converter exact UTF-8 output failed.' }
+    $record.applicationChecks++
+    if ($IsLinux) {
+        & "$PSScriptRoot/PrepareReferenceCorpus.ps1" -Destination "$Evidence/synthetic" -GeneratedOnly | Out-Null
+        & $cli "$Evidence/synthetic/silence.wav" --format txt --output-dir "$Evidence/synthetic" 1> "$Evidence/preview.stdout" 2> "$Evidence/preview.stderr"
+        if ($LASTEXITCODE -ne 0 -or (Test-Path "$Evidence/synthetic/silence.txt") -or (Get-Item "$Evidence/preview.stdout").Length -ne 0) { throw 'Built Linux preview failed or emitted a transcript.' }
+        $record.applicationChecks++
+    }
+    $record.status = 'passed'
+    Write-Output "Model-free CTest: $($record.counts.executed) executed, 0 failed, 0 skipped; GUI=$Gui."
+} catch {
+    $record.failure = $_.Exception.Message
+    # Keep complete diagnostics in artifacts; print only the first useful tail.
+    if (Test-Path "$Evidence/ctest.log") { Get-Content "$Evidence/ctest.log" -Tail 35 | Write-Output }
+    throw
+} finally {
+    $record.completedAt = [DateTime]::UtcNow.ToString('o')
+    $record | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM "$Evidence/summary.json"
+    foreach ($file in @('CMakeCache.txt', 'preprocessing-versions.txt', 'hub-download-versions.txt', 'desktop-sources.txt')) {
+        $path = Join-Path $Build $file
+        if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $Evidence }
+    }
+    foreach ($compilerFile in Get-ChildItem "$Build/CMakeFiles/*/CMakeCXXCompiler.cmake" -File) {
+        Copy-Item -LiteralPath $compilerFile.FullName -Destination "$Evidence/$($compilerFile.Directory.Name)-CMakeCXXCompiler.cmake"
+    }
+    if (Test-Path "$Build/Testing/Temporary/LastTest.log") { Copy-Item "$Build/Testing/Temporary/LastTest.log" $Evidence }
+    if (Test-Path "$Build/Testing/Temporary/LastTestsFailed.log") { Copy-Item "$Build/Testing/Temporary/LastTestsFailed.log" $Evidence }
+}

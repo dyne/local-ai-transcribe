@@ -320,10 +320,13 @@ To compile the full CLI and companion without tests or packaging:
 
 The script acquires SHA-256-pinned native GenAI/runtime/tokenizer archives and
 builds pinned FFmpeg, SSG/FFTW, curl and JSON sources. Its build PATH excludes
-Python. `-BuildOnly` produces `local-ai-transcribe` and `srt2txt`, then returns
+Python. `-TestOnly` builds with `BUILD_TESTING=ON`, runs the exact model-free
+CTest inventory and application/converter checks, then returns before packaging
+or real-model validation. Select `-Gui ON` or `-Gui OFF` for the desktop or
+CLI-only configuration. `-BuildOnly` produces `local-ai-transcribe` and `srt2txt`, then returns
 before tests, inference or packaging. `-PackageOnly` instead builds the native
 archive and checksum, then returns before tests, installed checks or inference.
-These two modes are mutually exclusive. Reuse an SDK archive with
+These three modes are mutually exclusive. Reuse an SDK archive with
 `-SdkArchive <absolute-path>`; select MSYS2 with `-MsysRoot <directory>`.
 `-Work` must be outside the source tree.
 
@@ -361,16 +364,36 @@ terminal-only build.
 
 ### Windows release validation
 
-The repository contains source only. Test transcription with your own local
-audio/video files. Existing independent contract checks remain optional through
-`BUILD_TESTING=ON` and `ctest --test-dir <build> --no-tests=error
---output-on-failure`; the former media and frozen-transcript corpus checks have
-been retired.
+The repository contains source only. The versioned
+[behavior and quality oracle](tests/reference/behavior-v1.md) records the
+v3.3.3 CLI, desktop, output and resume contracts. Its
+[corpus manifest](tests/reference/corpus-v1.json) pins licensed fetched/generated
+fixtures, an original-engine model snapshot and numeric quality/timing bounds;
+media and model weights are not committed. Real transcription reference and
+candidate qualification belong to the human after terminal review, against the
+reviewed SHA and exact artifacts. Quality, timing, memory, hardware and inference
+parity remain **pending human validation**. No automatic workflow runs the
+reference, acquires weights or performs actual transcription.
 
-Local packaging and manual NPU validation use your audio:
+All supervised local and CI checks are model-free. Use
+`BUILD_TESTING=ON` and `ctest --test-dir <build> --no-tests=error
+--output-on-failure` for independent contracts. The quality comparator can be
+checked without media or models with
+`pwsh -NoProfile -File tests/native/ReferenceQuality.ps1`; deterministic
+silence/noise generation uses `tools/native/PrepareReferenceCorpus.ps1
+-Destination <new-directory> -GeneratedOnly`. Guard/fixture checks use
+`pwsh -NoProfile -File tests/native/ReferenceFixtures.ps1 -Work <new-directory>`.
+`CaptureReference.ps1` preserves the human Windows CPU reference procedure;
+see the [human handoff](tests/reference/behavior-v1.md#human-qualification-after-terminal-review).
+Real-model tools require `-HumanQualification` and reject CI and assistant
+sessions before acquisition or execution. Assistants must never invoke their
+real-model paths or bypass these guards.
+
+Only the human, after terminal review and outside automation, may use the
+following NPU procedure with their audio:
 
 ```powershell
-./tools/native/BuildAndPackage.ps1 -Work C:/temp/transcribe-validation -Revision (git rev-parse HEAD) -InputFile C:/audio/speech.wav -HubCache C:/models/huggingface/hub
+./tools/native/BuildAndPackage.ps1 -Work C:/temp/transcribe-validation -Revision (git rev-parse HEAD) -InputFile C:/audio/speech.wav -HubCache C:/models/huggingface/hub -HumanQualification
 ```
 
 This runs the independent checks, creates the archive, verifies extracted
@@ -380,14 +403,15 @@ integrity/help/device enumeration, and runs the extracted CLI on NPU with
 `-ExpectedTranscriptFile C:/audio/verified.txt` optionally enforces exact UTF-8
 output bytes. Without expected text, a successful smoke records execution and
 output for your review; it does not establish transcript accuracy.
-`-Validation ModelIndependent` skips NPU inference. GitHub Actions accepts `-BuildOnly` and `-PackageOnly`; validation runs remain
-local. A release archive requires a clean checkout of its declared
+`-Validation ModelIndependent` skips NPU inference. GitHub Actions accepts
+`-TestOnly`, `-BuildOnly` and `-PackageOnly`; real-model validation stays human-owned.
+A release archive requires a clean checkout of its declared
 `-Revision`; retain the diff when validating an uncommitted change.
 
-For a standalone NPU smoke with an extracted executable:
+For human-only NPU qualification with the exact reviewed extracted executable:
 
 ```powershell
-./tools/native/SmokeNpu.ps1 -Executable C:/apps/transcribe/local-ai-transcribe.exe -InputFile C:/audio/speech.wav -Evidence C:/temp/npu-evidence -HubCache C:/models/huggingface/hub -ValidateCacheReuse
+./tools/native/SmokeNpu.ps1 -Executable C:/apps/transcribe/local-ai-transcribe.exe -InputFile C:/audio/speech.wav -Evidence C:/temp/npu-evidence -HubCache C:/models/huggingface/hub -ValidateCacheReuse -HumanQualification
 ```
 
 The Intel NPU driver and a complete cached/local export are prerequisites.
@@ -409,13 +433,15 @@ libraries. Models are acquired separately on Windows.
 
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
 
-GitHub Actions compiles the Windows x64 app and companion with pinned
-native dependencies for PR checks. On pushes to `main`, including merges,
+GitHub Actions runs the complete model-independent Windows and Linux test
+inventories in GUI-on/CLI-only configurations, plus macOS baseline dependency
+diagnostics. The [CI baseline](tests/reference/ci-baseline.md) documents exact
+counts, evidence and the `Model-free required` status. On pushes to `main`, including merges,
 `.github/workflows/build-and-release.yaml` reuses that build with `-PackageOnly`
 and retains `local-ai-transcribe-windows-x64.zip` and its `.sha256` in one artifact
 named `local-ai-transcribe-windows-x64-<checkout-SHA>`. The archive source stamp
 uses that exact checkout SHA. Manual dispatch of that workflow also builds the
-archive. PR checks remain compile-only. CI never downloads models or runs
+archive. CI never downloads models or runs
 inference; package creation skips CTest, installed checks and NPU smoke.
 The release workflow previews the version read-only on PRs with pinned
 `ietf-tools/semver-action`, using full tag history and the exact event SHA.
@@ -431,8 +457,10 @@ publishes. Only that main-only job has write permission. Existing tags and asset
 are never overwritten. Rerun a failed publisher job to reuse its retained
 SHA-named artifact: matching draft uploads resume; a published release is checked
 without modification. Conflicting tags or asset hashes fail safely.
-Test NPU transcription locally with your own audio before merging; CI does not
-establish transcript accuracy.
+During supervised migration, real-model testing is deferred to the human after
+terminal review. Hold public release and transcript/parity claims until the
+human qualifies the reviewed SHA and exact artifacts; CI does not establish
+transcript accuracy.
 
 `--profile --profile-output path.svg` uses the optional native in-process
 sampler; no profiler process or Python package is required.

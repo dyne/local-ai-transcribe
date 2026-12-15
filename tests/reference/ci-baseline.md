@@ -1,0 +1,101 @@
+# Model-free CI baseline
+
+`model-free.yml` runs for pull requests, pushes to main/port/whisper-cpp, and
+manual dispatch. It calls the reusable Windows workflow and requires Linux
+GUI-on/CLI-only suites plus macOS dependency diagnostics. The final **Model-free
+required** status rejects failed, skipped or cancelled lanes. Repository branch
+protection must require that status to enforce it on merges; this implementation
+does not modify repository settings. The old Windows compile-only PR trigger is
+replaced by the model-free caller; release package-only behavior stays separate.
+
+All repository permissions are `contents: read`; checkout does not retain Git
+credentials. Each matrix job uses its own runner-temp build/cache/fixture and
+evidence directories; no shared workflow cache can import another candidate's
+test results. Only pinned source/SDK dependencies are acquired. No workflow
+fetches model weights or calls human qualification tools.
+
+## Exact inventory
+
+`tests/native/ctest-inventory.json` lists every existing test identity. Changes
+to that file require an explicit coverage decision. The baseline is application
+v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
+
+| Target/profile | CTest identities required | Built entrypoint checks | Coverage |
+| --- | ---: | ---: | --- |
+| Linux x64, GUI ON | 136 | 4 | Full original preview suite, injected desktop jobs, actual CLI help/preview and converter. |
+| Linux x64, GUI OFF | 134 | 4 | Same suite excluding two desktop tests; actual CLI help/preview and converter. |
+| Windows x64/MSVC, GUI ON | 133 | 3 | Original model-independent suite including injected desktop jobs; actual CLI help and converter, no transcription. |
+| Windows x64/MSVC, GUI OFF | 131 | 3 | Same suite excluding two desktop tests; actual CLI help and converter, no transcription. |
+| macOS hosted runner | 0 application-suite tests | Diagnostic probe only | Tool/dependency versions and native executable-location failure reproduced; application coverage remains unsupported at this baseline. |
+
+The common set has 131 identities: 22 srt2txt, 34 model-resolution, 28 synthetic
+loopback Hub, 27 injected device-policy, 11 CLI contracts, plus nine decoder,
+preprocessing, transcript, process-observation and dependency checks. POSIX adds
+two model-cache symlink tests; Linux adds the real signal/TTY process test.
+GUI-on adds `desktop_pcm_waveform` and `desktop_batch_notifications`. Windows
+does not register the POSIX model-link tests or Linux-only TTY test; those are
+explicit platform inventory differences, not skipped passes. The existing
+`srt2txt_symlinks` and symlink subcases must actually execute: unavailable link
+privileges produce a failing gate, not a silent coverage waiver.
+
+`python_audio_parity` is the pinned SSG dependency's **native** `audio_parity`
+executable over its bundled PCM input/output fixtures. Its historical name
+does not mean Python executes, and it does not test the application's preview.
+The source archive pin covers the fixture manifest and data. A missing fixture
+fails this test; no media or reference regeneration is needed. Application
+preview coverage comes from `desktop_batch_notifications` and the Linux built
+entrypoint check. Model-resolution/Hub files contain synthetic data, not weights.
+
+## Gate and evidence
+
+`InvokeModelFreeTests.ps1` verifies BUILD_TESTING=ON, GUI setting, source root and
+source revision from the CMake cache. It compares `ctest --show-only=json-v1`
+with the exact expected identities before executing the unfiltered suite:
+
+```text
+ctest --test-dir <build> --no-tests=error --output-on-failure --output-junit <evidence>/ctest.xml
+```
+
+The gate compares JUnit names/counts with the same inventory, rejects duplicates,
+missing/extra identities, nonzero CTest exit, failures, disabled/not-run/skipped
+tests, and explicit SKIP subcase markers. It then executes the built app's help,
+converter help and an exact UTF-8 conversion fixture. Linux also decodes and
+preprocesses generated silence through the actual preview CLI and asserts that
+it leaves transcripts absent. Windows receives no media/model argument.
+These are model-free application checks, not inference or desktop rendering.
+
+Each profile retains summary.json, full inventory, expected identities, JUnit,
+CTest stdout/stderr, LastTest/LastTestsFailed logs, CMake cache/compiler metadata,
+dependency identities, and entrypoint outputs. The workflow retains configure
+diagnostics and pinned FFmpeg build options too. Build/setup failures remain job
+failures even when no JUnit exists; no zero-execution pass is inferred. Artifact
+names contain platform/GUI, checkout SHA and attempt; GitHub run/job identity
+and original result times must accompany any acceptance report.
+
+Additional model-free checks run before each Windows/Linux build:
+
+- `ReferenceQuality.ps1`: synthetic SRT quality/timing/comparator regressions.
+- `ReferenceFixtures.ps1`: deterministic silence/noise hashes, integrity errors,
+  human-tool refusal before side effects, and workflow entrypoint inspection.
+- `CTestGate.ps1`: exact/zero/missing/duplicate inventories, exits, failures,
+  skips/subcase skips and contradictory counts. Its real negative CMake project
+  runs a deliberately missing fixture and verifies that the failed CTest/JUnit
+  cannot pass the gate even if a caller reports exit zero. That one intentional
+  failure is regression evidence for the gate, not a production-suite pass.
+
+## macOS diagnostics and qualification limits
+
+`MacBaselineDiagnostics.ps1` records OS/architecture, clang/CMake/Ninja/pkg-config
+versions and available system FFmpeg/OpenSSL versions. It compiles the original
+executable-location probe and verifies the actual unsupported-platform result.
+The report binds source-file hashes: `native/executable_path.cpp` has only
+Windows/Linux implementations, while the POSIX process observer uses Linux
+`/proc`. Pinned FFmpeg, GUI, process observation, packaging and actual macOS
+application tests remain work for the portability milestone (L6). A successful
+diagnostic job means the diagnostic completed, not that zero application tests
+constitute a passing macOS application suite.
+
+Hosted CPU compilation and synthetic checks establish no real ASR quality,
+performance, GPU/NPU execution, physical acceleration or real-window behavior.
+All real-model results remain pending human qualification after terminal review;
+the procedure and unchanged thresholds are in `behavior-v1.md`/`corpus-v1.json`.
