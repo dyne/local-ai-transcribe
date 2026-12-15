@@ -41,8 +41,37 @@ private:
 };
 } // namespace
 
-JobSnapshot Job::snapshot() const {
+void NpuPace::begin(double audio_seconds, Clock::time_point now) {
+    if (!first_) first_ = now;
+    active_ = now;
+    input_seconds_ += audio_seconds;
+}
+
+bool NpuPace::slow(Clock::time_point now) const {
+    if (!active_) return false;
+    const double wall = std::chrono::duration<double>(now - *first_).count();
+    const double busy = busy_seconds_ + std::chrono::duration<double>(now - *active_).count();
+    // Credit all audio in flight, so an ordinary first window cannot appear stalled.
+    return wall >= 20 && busy >= .8 * wall && input_seconds_ < .4 * wall;
+}
+
+void NpuPace::end(Clock::time_point now) {
+    if (!active_) return;
+    busy_seconds_ += std::chrono::duration<double>(now - *active_).count();
+    active_.reset();
+    if (now - *first_ >= std::chrono::seconds(20)) *this = {};
+}
+
+void Job::check_pace_locked(std::chrono::steady_clock::time_point now) {
+    if (warned_slow_ || !pace_.slow(now)) return;
+    warned_slow_ = true;
+    data_.warning = "NPU transcription below 0.4x. Check the media and generation timings.";
+    log_locked("Warning: " + data_.current_file + " — " + data_.warning);
+}
+
+JobSnapshot Job::snapshot() {
     std::lock_guard lock(mutex_);
+    check_pace_locked(std::chrono::steady_clock::now());
     return data_;
 }
 RunLog Job::log() const {
@@ -66,6 +95,8 @@ void Job::start(std::filesystem::path input, std::filesystem::path base_dir, boo
     {
         std::lock_guard lock(mutex_);
         data_ = {};
+        pace_ = {};
+        warned_slow_ = false;
         messages_.clear();
         omitted_ = 0;
         data_.state = RunState::running;
@@ -121,6 +152,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         observer.file_started = [&](const auto& path) {
             std::lock_guard lock(mutex_);
             data_.current_file = path_text(path);
+            pace_ = {};
+            warned_slow_ = false;
             data_.output_path.clear();
             data_.spectrum.reset();
             previous_audio_seconds = 0;
@@ -132,6 +165,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         observer.file_finished = [&](auto result, const auto& path) {
             std::lock_guard lock(mutex_);
+            check_pace_locked(std::chrono::steady_clock::now());
+            pace_ = {};
             switch (result) {
                 case BatchFileResult::saved:
                     ++data_.saved; data_.latest_file = path_text(path); data_.cues += data_.pending_cues; break;
@@ -148,6 +183,10 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             timed_stage = name;
             if (timed_stage == "inference") ++inference_calls;
             std::lock_guard lock(mutex_);
+            const auto now = std::chrono::steady_clock::now();
+            check_pace_locked(now);
+            pace_.end(now);
+            if (name == "inference" && data_.device == "NPU") pace_.begin(pending_seconds, now);
             if (data_.stage != name) data_.activity.clear();
             data_.stage = name;
         };
@@ -171,6 +210,9 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             std::lock_guard lock(mutex_);
             if (data_.stage == "model" || data_.stage == "compile") data_.activity = message;
             log_locked(message);
+        };
+        observer.warning = [this](auto message) {
+            std::lock_guard lock(mutex_); data_.warning = message;
         };
         observer.output_opened = [&](const auto& target) {
             std::lock_guard lock(mutex_);
@@ -240,6 +282,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
     }
     std::lock_guard lock(mutex_);
     data_.ended = std::chrono::steady_clock::now();
+    check_pace_locked(data_.ended);
+    pace_ = {};
     data_.state = status == 0 ? RunState::finished : status == 130 ? RunState::stopped : RunState::failed;
     log_locked(status == 0 ? "Run complete" : status == 130 ? "Run stopped" : "Run finished with errors");
     if (status == 130) data_.cues += data_.pending_cues;

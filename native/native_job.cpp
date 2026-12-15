@@ -33,9 +33,9 @@ private:
 FileResponse transcribe_file(const std::filesystem::path& path,
     const CliOptions& options, FilePreprocessor& preprocessor,
 #ifdef _WIN32
-    const NativeWhisperRuntime& runtime, const CueConsumer& emit, const RuntimeLogger& logger,
+    const NativeWhisperRuntime& runtime, const CueConsumer& emit,
 #endif
-    const WindowProgress& progress, const StageObserver& stage,
+    const RuntimeLogger& logger, const WindowProgress& progress, const StageObserver& stage,
     const WindowInference& observe_window, std::stop_token stop) {
     const auto cancelled = [&] { return interruption_requested() || stop.stop_requested(); };
     const auto check = [&] { if (cancelled()) throw Interrupted(); };
@@ -46,7 +46,10 @@ FileResponse transcribe_file(const std::filesystem::path& path,
     int code = 2;
     std::string reason = "Audio decode failed.";
     try {
-        stage("decode"); MediaReader reader(path, options.chunk_seconds);
+        stage("decode");
+        MediaReader reader(path, options.chunk_seconds, [&](std::string_view detail) {
+            if (logger) logger("Warning: " + path_text(path.filename()) + ": " + std::string(detail));
+        });
         MediaChunk chunk;
         while (true) {
             check(); stage("decode");
@@ -152,11 +155,11 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
     };
 #else
     return [observe_window = std::move(observe_window), stop](const CliOptions& options,
-                    const RuntimeLogger&, const PreparationStarted&) {
+                    const RuntimeLogger& logger, const PreparationStarted&) {
         if (!options.preview) throw std::invalid_argument("This build requires model-free media preview.");
-        return CliRuntime{{}, {}, [observe_window, stop](const auto& path, const auto& opts,
+        return CliRuntime{{}, {}, [observe_window, stop, logger](const auto& path, const auto& opts,
                     auto& preprocessor, const auto&, const auto& progress, const auto& stage) {
-            return transcribe_file(path, opts, preprocessor, progress, stage, observe_window, stop);
+            return transcribe_file(path, opts, preprocessor, logger, progress, stage, observe_window, stop);
         }};
     };
 #endif

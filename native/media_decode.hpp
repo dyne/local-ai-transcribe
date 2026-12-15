@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include <string_view>
 
 struct AVFrame;
 
@@ -31,7 +32,8 @@ std::optional<double> media_duration_seconds(const MediaTiming& timing);
 // Owns one demuxer, decoder, packet and frame. next() never reads the whole file.
 class AudioReader {
 public:
-    explicit AudioReader(const std::filesystem::path& path);
+    using Warning = std::function<void(std::string_view)>;
+    explicit AudioReader(const std::filesystem::path& path, Warning warning = {});
     ~AudioReader();
     AudioReader(const AudioReader&) = delete;
     AudioReader& operator=(const AudioReader&) = delete;
@@ -56,7 +58,7 @@ struct MediaChunk {
 class MediaReader {
 public:
     using FrameSource = std::function<bool(AudioFrame&)>;
-    explicit MediaReader(const std::filesystem::path& path, double chunk_seconds = 30);
+    explicit MediaReader(const std::filesystem::path& path, double chunk_seconds = 30, AudioReader::Warning warning = {});
     // Adapter seam for decoded streams, including timestamp/rate transitions.
     MediaReader(FrameSource source, MediaTiming timing, double chunk_seconds = 30);
     ~MediaReader();

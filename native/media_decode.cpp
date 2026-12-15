@@ -149,6 +149,17 @@ struct AudioReader::Impl {
     bool finished = false;
     bool decoded = false;
 
+    Warning warning;
+    bool damage_reported = false;
+    std::optional<double> expected_end, decoded_end;
+
+    void report_damage() {
+        if (warning && !damage_reported) {
+            damage_reported = true;
+            warning("FFmpeg flagged damaged audio. Continuing with decodable samples.");
+        }
+    }
+
     ~Impl() {
         av_frame_free(&frame);
         av_packet_free(&packet);
@@ -157,8 +168,9 @@ struct AudioReader::Impl {
     }
 };
 
-AudioReader::AudioReader(const std::filesystem::path& path) : impl_(std::make_unique<Impl>()) {
+AudioReader::AudioReader(const std::filesystem::path& path, Warning warning) : impl_(std::make_unique<Impl>()) {
     auto& state = *impl_;
+    state.warning = std::move(warning);
     const auto utf8 = path.u8string();
     const std::string filename(utf8.begin(), utf8.end());
     check(avformat_open_input(&state.format, filename.c_str(), nullptr, nullptr), "Open media");
@@ -170,7 +182,11 @@ AudioReader::AudioReader(const std::filesystem::path& path) : impl_(std::make_un
         }
     }
     if (state.stream_index < 0) throw std::runtime_error("No decodable audio stream found");
-    const auto* parameters = state.format->streams[state.stream_index]->codecpar;
+    const auto* stream = state.format->streams[state.stream_index];
+    // A longer video track can legitimately outlast the first audio stream.
+    if (state.warning && (stream->duration != AV_NOPTS_VALUE || state.format->nb_streams == 1))
+        state.expected_end = duration_seconds();
+    const auto* parameters = stream->codecpar;
     const auto* decoder = avcodec_find_decoder(parameters->codec_id);
     if (!decoder) throw std::runtime_error("No decoder for first audio stream");
     state.codec = avcodec_alloc_context3(decoder);
@@ -226,6 +242,8 @@ bool AudioReader::next(AudioFrame& output) {
                 AVFrame* frame;
                 ~FrameRelease() { av_frame_unref(frame); }
             } release{state.frame};
+            if ((state.frame->flags & AV_FRAME_FLAG_CORRUPT) || state.frame->decode_error_flags)
+                state.report_damage();
             auto audio = decode_audio_frame(*state.frame);
             if (audio.empty()) continue;
             if (state.frame->sample_rate <= 0) throw std::runtime_error("Invalid audio sample rate");
@@ -236,11 +254,19 @@ bool AudioReader::next(AudioFrame& output) {
                 output.time_seconds = timestamp_seconds(state.frame->pts,
                     state.format->streams[state.stream_index]->time_base);
             }
+            if (state.expected_end && output.time_seconds) {
+                const double end = *output.time_seconds - origin_seconds() +
+                    static_cast<double>(output.audio.size()) / output.sample_rate;
+                state.decoded_end = std::max(state.decoded_end.value_or(end), end);
+            }
             state.decoded = true;
             return true;
         }
         if (received == AVERROR_EOF) {
             state.finished = true;
+            if (state.expected_end && state.decoded_end &&
+                *state.expected_end - *state.decoded_end > std::max(2., .01 * *state.expected_end))
+                state.warning("Audio ended before its declared duration. Check the file or its metadata.");
             if (!state.decoded) throw std::runtime_error("No decodable audio stream found");
             return false;
         }
@@ -253,10 +279,13 @@ bool AudioReader::next(AudioFrame& output) {
             read = av_read_frame(state.format, state.packet);
         } while (read >= 0 && state.packet->stream_index != state.stream_index);
         if (read == AVERROR_EOF) {
+            if (state.format->pb && state.format->pb->error < 0 && state.format->pb->error != AVERROR_EOF)
+                check(state.format->pb->error, "Read media");
             check(avcodec_send_packet(state.codec, nullptr), "Drain audio decoder");
             state.draining = true;
         } else {
             check(read, "Read media packet");
+            if (state.packet->flags & AV_PKT_FLAG_CORRUPT) state.report_damage();
             const int sent = avcodec_send_packet(state.codec, state.packet);
             av_packet_unref(state.packet);
             // receive_frame already requested input, so send cannot return EAGAIN.
@@ -339,12 +368,12 @@ struct MediaReader::Impl {
     }
 };
 
-MediaReader::MediaReader(const std::filesystem::path& path, double chunk_seconds)
+MediaReader::MediaReader(const std::filesystem::path& path, double chunk_seconds, AudioReader::Warning warning)
     : impl_(std::make_unique<Impl>()) {
     validate_chunk_seconds(chunk_seconds);
     auto& state = *impl_;
     state.chunk_seconds = chunk_seconds;
-    state.reader = std::make_unique<AudioReader>(path);
+    state.reader = std::make_unique<AudioReader>(path, std::move(warning));
     state.origin = state.reader->origin_seconds();
     state.duration = state.reader->duration_seconds();
     state.source = [reader = state.reader.get()](AudioFrame& frame) { return reader->next(frame); };

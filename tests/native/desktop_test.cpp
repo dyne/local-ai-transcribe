@@ -21,6 +21,22 @@ void require(bool condition, const char* message) {
 }
 
 void waveform_contract() {
+    using namespace std::chrono_literals;
+    const NpuPace::Clock::time_point start{};
+    NpuPace pace;
+    pace.begin(30., start);
+    require(!pace.slow(start + 75s) && pace.slow(start + 76s), "in-flight audio is credited at the 0.4x boundary");
+    pace.end(start + 76s);
+    require(!pace.slow(start + 5min), "idle time counted as generation");
+    pace.begin(3., start);
+    pace.end(start + 8s);
+    pace.begin(3., start + 9s);
+    require(!pace.slow(start + 19s) && pace.slow(start + 20s), "short calls accumulate after the grace period");
+    pace.end(start + 20s);
+    pace.begin(1., start);
+    pace.end(start + 1s);
+    pace.begin(1., start + 30s);
+    require(!pace.slow(start + 35s), "waiting for input reported as high generation duty");
     Waveform wave;
     wave.append({{.5f, -.75f}, 1000, {}}, 1.);
     require(wave.peaks[100].low == -.75f && wave.peaks[100].high == .5f, "signed source peaks");

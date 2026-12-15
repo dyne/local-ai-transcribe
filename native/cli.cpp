@@ -444,6 +444,12 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         const StageObserver stage = [&](const char* name) { profile.stage(name); if (observer.stage) observer.stage(name); };
         const auto start = std::chrono::steady_clock::now();
         const auto logger = [&](const std::string& message) {
+            constexpr std::string_view warning_prefix = "Warning: ";
+            if (message.starts_with(warning_prefix)) {
+                if (observer.warning) observer.warning(std::string_view(message).substr(warning_prefix.size()));
+                errors << message << '\n';
+                return;
+            }
             if (observer.runtime_message) observer.runtime_message(message);
             if (options.verbose) {
                 const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -547,7 +553,8 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     } catch (const std::exception& e) {
                         const std::string warning = std::string("Transcript saved, but checkpoint could not be written: ") + e.what();
                         errors << warning << '\n';
-                        if (observer.error) observer.error(warning);
+                        if (observer.warning) observer.warning(warning);
+                        else if (observer.error) observer.error(warning);
                     }
                 };
                 const auto progress = [&](double seconds, std::optional<double> total) {
