@@ -4,6 +4,7 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/error.h>
+#include <libavutil/parseutils.h>
 #include <libavutil/samplefmt.h>
 }
 
@@ -184,8 +185,18 @@ AudioReader::AudioReader(const std::filesystem::path& path, Warning warning) : i
     if (state.stream_index < 0) throw std::runtime_error("No decodable audio stream found");
     const auto* stream = state.format->streams[state.stream_index];
     // A longer video track can legitimately outlast the first audio stream.
-    if (state.warning && (stream->duration != AV_NOPTS_VALUE || state.format->nb_streams == 1))
-        state.expected_end = duration_seconds();
+    if (state.warning) {
+        if (stream->duration != AV_NOPTS_VALUE || state.format->nb_streams == 1)
+            state.expected_end = duration_seconds();
+        // Matroska often stores the track end as a tag instead of AVStream duration.
+        // Use it only for diagnostics, never for a seek, allocation or resume point.
+        if (stream->duration == AV_NOPTS_VALUE && std::string_view(state.format->iformat->name) == "matroska,webm") {
+            const auto* tag = av_dict_get(stream->metadata, "DURATION", nullptr, 0);
+            std::int64_t micros = 0;
+            if (tag && av_parse_time(&micros, tag->value, 1) == 0 && micros > 0)
+                state.expected_end = static_cast<double>(micros) / AV_TIME_BASE - origin_seconds();
+        }
+    }
     const auto* parameters = stream->codecpar;
     const auto* decoder = avcodec_find_decoder(parameters->codec_id);
     if (!decoder) throw std::runtime_error("No decoder for first audio stream");
