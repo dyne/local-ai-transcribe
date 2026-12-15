@@ -7,6 +7,11 @@
 #include <thread>
 
 namespace transcribe::desktop {
+struct WaveformMotion {
+    double cursor = 0, section_end = 0, opacity = 0;
+    void advance(double confirmed, double active_end, double delta_seconds, bool animate);
+};
+
 struct Peak { float low = 0, high = 0; };
 struct Waveform {
     std::array<Peak, 1024> peaks{};

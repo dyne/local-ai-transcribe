@@ -194,11 +194,23 @@ void Workspace::draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVe
     const auto position = [&](double seconds) {
         return std::lerp(left, right, duration > 0 ? float(std::clamp(seconds / duration, 0., 1.)) : 0.f);
     };
-    const float cursor = position(job.seconds);
+    if (waveform_run_ != job.started || waveform_file_ != job.waveform_file) {
+        waveform_run_ = job.started;
+        waveform_file_ = job.waveform_file;
+        waveform_motion_ = {};
+    }
+    // A resumed file opens on its saved position even if several worker updates
+    // arrive before the first frame. Keep motion in media seconds across resizes.
+    waveform_motion_.cursor = std::max(waveform_motion_.cursor, job.first_position.value_or(0.));
+    waveform_motion_.advance(job.seconds, job.active_end, ImGui::GetIO().DeltaTime,
+                             theme_.motion.enabled && !theme_.motion.reducedMotion);
+    const float cursor = position(waveform_motion_.cursor);
     draw->AddRectFilled(a, b, IM_COL32(8, 19, 33, 255), unit(10));
     draw->AddRectFilled({left, top}, {cursor, bottom}, IM_COL32(16, 44, 49, 255));
-    if (job.active_end > job.seconds)
-        draw->AddRectFilled({cursor, top}, {position(job.active_end), bottom}, IM_COL32(45, 59, 81, 255));
+    const int section_alpha = static_cast<int>(std::lround(255 * waveform_motion_.opacity));
+    if (section_alpha > 0 && waveform_motion_.section_end > waveform_motion_.cursor)
+        draw->AddRectFilled({cursor, top}, {position(waveform_motion_.section_end), bottom},
+                            IM_COL32(45, 59, 81, section_alpha));
     draw->AddLine({left, center}, {right, center}, grid);
     if (wave && duration > 0) {
         const float amplitude = (bottom - top) * .48f;

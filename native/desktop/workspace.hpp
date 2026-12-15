@@ -17,6 +17,9 @@ public:
 
 private:
     void draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVec2 size);
+    WaveformMotion waveform_motion_;
+    std::string waveform_file_;
+    std::chrono::steady_clock::time_point waveform_run_{};
     void draw_spectrum(const JobSnapshot& job);
     std::shared_ptr<const SpectrumSlices> spectrum_source_;
     std::optional<std::size_t> spectrum_frame_;

@@ -37,6 +37,23 @@ void waveform_contract() {
     pace.end(start + 1s);
     pace.begin(1., start + 30s);
     require(!pace.slow(start + 35s), "waiting for input reported as high generation duty");
+    WaveformMotion motion;
+    motion.advance(30., 60., .05, true);
+    require(motion.cursor > 0 && motion.cursor < 30 && motion.section_end > motion.cursor &&
+            motion.section_end < 60 && motion.opacity > 0 && motion.opacity < 1, "smooth confirmed boundaries");
+    WaveformMotion slower_frames;
+    slower_frames.advance(30., 60., .10, true);
+    motion.advance(30., 60., .05, true);
+    require(std::abs(motion.cursor - slower_frames.cursor) < 1e-8 &&
+            std::abs(motion.section_end - slower_frames.section_end) < 1e-8 &&
+            std::abs(motion.opacity - slower_frames.opacity) < 1e-8, "frame-rate independent waveform motion");
+    const double alpha = motion.opacity;
+    motion.advance(30., 0., .05, true);
+    require(motion.opacity > 0 && motion.opacity < alpha && motion.cursor <= 30, "fade when the active window clears");
+    motion.advance(30., 0., 2., true);
+    require(motion.cursor == 30 && motion.section_end == 30, "settle on confirmed progress");
+    motion.advance(45., 55., 0., false);
+    require(motion.cursor == 45 && motion.section_end == 55 && motion.opacity == 1, "reduced motion is immediate");
     Waveform wave;
     wave.append({{.5f, -.75f}, 1000, {}}, 1.);
     require(wave.peaks[100].low == -.75f && wave.peaks[100].high == .5f, "signed source peaks");
