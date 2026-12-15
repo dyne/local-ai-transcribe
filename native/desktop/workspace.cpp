@@ -197,9 +197,11 @@ void Workspace::draw_status(const JobSnapshot& job, const Job& run, bool stoppin
     draw->PopClipRect();
     draw->AddText({log_x, y}, ImGui::GetColorU32(mint), "Run log");
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", message.c_str());
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, {.5f, .5f});
     ImGui::SetNextWindowSize({std::min(unit(720), viewport->Size.x - unit(32)),
-                             std::min(unit(440), viewport->Size.y - unit(32))}, ImGuiCond_Appearing);
-    if (ImGui::BeginPopupModal("Run log", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+                             std::min(unit(440), viewport->Size.y - unit(32))});
+    if (ImGui::BeginPopupModal("Run log", nullptr, ImGuiWindowFlags_NoSavedSettings |
+                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
         const auto log = run.log();
         const float actions = ImGui::GetFrameHeightWithSpacing();
         if (ImGui::BeginChild("Entries", {0, -actions}, ImGuiChildFlags_Borders)) {
@@ -355,7 +357,6 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         else info(folder || selection.empty() ? "Includes media in subfolders" : "Single media file");
         spacer(5);
         ImGui::Separator();
-        spacer(2);
         heading("Output format", 17);
         ImGui::BeginDisabled(running || choosing);
         constexpr std::array formats{"SRT subtitles", "TXT text"};
@@ -363,7 +364,6 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         ImGui::EndDisabled();
         info("Saves beside each source file.");
         info("Existing transcripts are kept.");
-        spacer(4);
         const auto variant = running ? imkit::ActionVariant::Secondary : imkit::ActionVariant::Primary;
         ImGui::BeginDisabled(choosing || (running ? stopping : selection.empty()));
         if (imkit::ActionButton(running ? (stopping ? "Stopping…" : "Stop transcription") : "Start transcription",

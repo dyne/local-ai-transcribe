@@ -67,6 +67,7 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
             if (stop.stop_requested()) throw Interrupted();
         };
         check();
+        if (logger) logger("Finding available OpenVINO devices");
         auto runtime = std::make_shared<NativeWhisperRuntime>(create_native_whisper_runtime(
             options.runtime, model_process_environment,
             [&](const std::string& message) { check(); if (logger) logger(message); },
