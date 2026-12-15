@@ -526,6 +526,9 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         [&](const std::string& message) { report("Cannot remove incomplete output: " + path_text(target), {message}, 2); if (!status) status = 2; });
                     if (!destination) { errors << "Skipped: " << path_text(path) << '\n'; finished(BatchFileResult::skipped, target); continue; }
                 }
+                std::optional<TxtHeader> header;
+                if (destination && options.format == TranscriptFormat::txt)
+                    header.emplace(*destination,path,target,options,runtime,point.seconds,candidate == candidates.end());
                 if (destination) {
                     writer.emplace(destination->stream(), options.format, point.cues, point.last_end_ms);
                     if (observer.output_opened) observer.output_opened(target);
@@ -550,6 +553,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 const auto progress = [&](double seconds, std::optional<double> total) {
                     check();
                     point.seconds = std::max(point.seconds,seconds);
+                    if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
                     if (observer.progress) observer.progress(seconds, total);
                     if (!terminal) return;
                     std::ostringstream line; line.imbue(std::locale::classic());
@@ -577,6 +581,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         separator.clear();
                     }
                     writer->write(cue);
+                    if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
                     if (observer.cue_written && writer->count() != previous) observer.cue_written();
                 }, progress, stage);
                     check();

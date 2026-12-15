@@ -2,6 +2,20 @@
 #include "transcript.hpp"
 
 namespace transcribe {
+struct CliOptions;
+struct CliRuntime;
+class TranscriptOutput;
+class TxtHeader {
+public:
+    TxtHeader(TranscriptOutput& destination, const std::filesystem::path& path,
+              const std::filesystem::path& target, const CliOptions& options, const CliRuntime& runtime,
+              double seconds, bool create);
+    void advance(double seconds);
+private:
+    TranscriptOutput& output_;
+    std::optional<std::size_t> offset_;
+    std::string last_time_;
+};
 struct ResumePoint {
     double seconds = 0;
     std::uint64_t cues = 0;

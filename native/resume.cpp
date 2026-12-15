@@ -1,4 +1,5 @@
 #include "resume.hpp"
+#include "cli.hpp"
 #include "transcript_output.hpp"
 #include <algorithm>
 #include <array>
@@ -44,6 +45,25 @@ std::string append_separator(const fs::path& path, TranscriptFormat format) {
 fs::path checkpoint_path(fs::path output) { return output += ".local-ai-state"; }
 
 namespace {
+std::string txt_field(std::string text) {
+    for (auto& c : text) if (static_cast<unsigned char>(c) < 32 || c == 127) c = ' ';
+    return text;
+}
+std::string txt_prefix(const fs::path& source) {
+    auto utf8 = source.filename().u8string();
+    return "# Transcription of " + txt_field(std::string(utf8.begin(),utf8.end())) + " - ";
+}
+std::string txt_time(double seconds) {
+    if (!std::isfinite(seconds) || seconds < 0 || seconds > 3599999999.999)
+        throw std::runtime_error("TXT timestamp exceeds the supported range.");
+    const auto ms = std::llround(seconds * 1000);
+    std::ostringstream out;
+    out << std::setfill('0') << std::setw(2) << ms / 3600000 << ':' << std::setw(2) << ms / 60000 % 60
+        << ':' << std::setw(2) << ms / 1000 % 60 << '.' << std::setw(3) << ms % 1000;
+    auto time = out.str();
+    time.resize(16,' '); // Reserve the timestamp field without moving the transcript body.
+    return time;
+}
 constexpr char signature[] = "local-ai-transcribe/1";
 bool plain(const fs::path& path) {
     return fs::is_regular_file(fs::symlink_status(path)) && fs::hard_link_count(path) == 1;
@@ -110,6 +130,44 @@ std::optional<ResumePoint> import_srt(const fs::path& srt, const fs::path* txt,
     return point;
 }
 }
+TxtHeader::TxtHeader(TranscriptOutput& destination, const fs::path& path, const fs::path& target,
+                     const CliOptions& options, const CliRuntime& runtime, double seconds, bool create)
+    : output_(destination) {
+    const auto prefix = txt_prefix(path);
+    last_time_ = txt_time(seconds);
+    if (create) {
+        const auto model = runtime.model_label.empty() ? path_text(runtime.model.filename()) : runtime.model_label;
+        const auto& vad = options.preprocessing.vad;
+        destination.stream() << prefix << last_time_ << '\n'
+            << "# Local AI Transcribe " TRANSCRIBE_APP_VERSION " - Model: " << txt_field(model)
+            << " (" << txt_field(runtime.device) << ")\n# Settings: chunk=" << options.chunk_seconds
+            << "s, silence detection=" << (options.preprocessing.silence_detect ? "on" : "off")
+            << ", language=" << txt_field(options.language.value_or("auto"));
+        if (options.preprocessing.silence_detect)
+            destination.stream() << ", VAD mode=" << vad.mode << ", min frames=" << vad.min_speech_frames
+                << ", min ratio=" << vad.min_speech_ratio << ", min speech=" << vad.min_utterance_ms
+                << "ms, hangover=" << vad.hangover_ms << "ms";
+        destination.stream() << "\n\n" << std::flush;
+        if (!destination.stream()) throw std::runtime_error("Cannot write TXT header.");
+        offset_ = prefix.size();
+    } else {
+        // Only patch the timestamp when the exact, fixed-width header
+        // matches. Imported headerless text keeps its original bytes.
+        const auto expected = prefix + last_time_ + '\n';
+        std::string actual(expected.size(),'\0');
+        std::ifstream input_header(target,std::ios::binary);
+        if (input_header.read(actual.data(),static_cast<std::streamsize>(actual.size())) && actual == expected)
+            offset_ = prefix.size();
+    }
+}
+void TxtHeader::advance(double seconds) {
+    if (!offset_) return;
+    const auto time = txt_time(seconds);
+    if (time != last_time_) {
+        output_.patch_header(*offset_,time);
+        last_time_ = time;
+    }
+}
 bool next_transcript_line(std::istream& input, std::string& value) {
     while (line(input,value)) {
         value = normalize_transcript_text(value);
@@ -145,6 +203,27 @@ std::optional<ResumePoint> find_resume(const fs::path& source, const fs::path& t
         return p;
     }
     if (fs::last_write_time(target) < fs::last_write_time(source)) return {};
+    if (format == TranscriptFormat::txt && fs::file_size(target) <= 64ULL * 1024 * 1024) {
+        std::ifstream in(target,std::ios::binary);
+        std::string row;
+        if (line(in,row) && row.starts_with("# Transcription of ")) {
+            const auto prefix = txt_prefix(source);
+            if (!row.starts_with(prefix) || !duration || !std::isfinite(*duration)) return {};
+            auto stamp_text = row.substr(prefix.size());
+            while (!stamp_text.empty() && stamp_text.back() == ' ') stamp_text.pop_back();
+            if (stamp_text.size() < 4 || stamp_text[stamp_text.size()-4] != '.') return {};
+            stamp_text[stamp_text.size()-4] = ',';
+            const auto ms = timestamp(stamp_text);
+            if (!ms || row.substr(prefix.size()) != txt_time(*ms / 1000.) || *ms / 1000. > *duration + .0005 ||
+                !line(in,row) || !row.starts_with("# Local AI Transcribe ") || row.find(" - Model: ") == std::string::npos ||
+                !line(in,row) || !row.starts_with("# Settings: ") || !line(in,row) || !row.empty()) return {};
+            ResumePoint point;
+            point.seconds = *ms / 1000.;
+            while (next_transcript_line(in,row)) { check(); ++point.cues; }
+            point.complete = point.seconds + .0005 >= *duration;
+            return point;
+        }
+    }
     auto srt = target;
     srt.replace_extension(".srt");
     if (duration && std::isfinite(*duration) && *duration > 0) {

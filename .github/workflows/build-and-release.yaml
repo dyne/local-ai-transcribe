@@ -59,6 +59,7 @@ jobs:
     uses: ./.github/workflows/native-preprocessing.yml
     with:
       package: true
+      release_version: ${{ needs.version.outputs.version }}
 
   publish:
     name: Publish Windows release

@@ -78,7 +78,10 @@ void batch_contract(const fs::path& root) {
     std::ifstream existing(root / "existing.txt");
     require(std::getline(existing, text) && text == "keep this", "existing transcript was changed");
     std::ifstream written(root / "nested" / "new.txt");
-    require(std::getline(written, text) && text == "Text from test audio", "TXT output differs");
+    std::string generated{std::istreambuf_iterator<char>(written),{}};
+    require(generated.starts_with("# Transcription of new.WAV - 00:00:03.000") &&
+            generated.find(" - Model: fixture (CPU)") != std::string::npos &&
+            generated.ends_with("\n\nText from test audio\n"), "TXT header or text differs");
 
     const auto cancelled = root / "cancel.wav";
     std::ofstream(cancelled) << "cancel input";
@@ -162,6 +165,12 @@ void resume_contract(const fs::path& root) {
         require(run() == 130 && fs::is_regular_file(target), "Stop lost the partial transcript");
         const auto partial = find_resume(media,target,format,3.,[]{});
         require(partial && partial->seconds == 1. && partial->cues == 1 && !partial->complete, "invalid checkpoint");
+        if (format == TranscriptFormat::txt) {
+            fs::remove(checkpoint_path(target));
+            const auto imported = find_resume(media,target,format,3.,[]{});
+            require(imported && imported->seconds == 1. && imported->cues == 1, "TXT header resume without a sidecar");
+            require(!find_resume(media,target,format,.5,[]{}), "TXT header beyond media duration");
+        }
         stop = {};
         observer.cue_written = {};
         require(run() == 0 && resumed == 1., "failed to resume saved output");
@@ -171,7 +180,10 @@ void resume_contract(const fs::path& root) {
         };
         const auto expected = format == TranscriptFormat::txt ? "First\nSecond\n" :
             "1\n00:00:00,000 --> 00:00:01,000\nFirst\n\n2\n00:00:01,000 --> 00:00:03,000\nSecond\n\n";
-        require(read() == expected, "resume duplicated or lost transcript data");
+        if (format == TranscriptFormat::txt) {
+            require(read().starts_with("# Transcription of t.wav - 00:00:03.000") &&
+                    read().ends_with(std::string("\n\n") + expected), "TXT resume lost header time or duplicated text");
+        } else require(read() == expected, "resume duplicated or lost transcript data");
         resumed = -1;
         require(run() == 0 && resumed == -1, "completed transcript ran again");
         std::ofstream(media,std::ios::app) << "changed";
