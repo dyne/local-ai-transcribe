@@ -11,13 +11,14 @@ namespace transcribe {
 class TranscriptOutput {
 public:
     // Verify same-directory creation, writing and cleanup without publishing.
-    static void probe(const std::filesystem::path& path);
+    static void probe(const std::filesystem::path& path, bool appending = false);
     static std::unique_ptr<TranscriptOutput> open(const std::filesystem::path& path,
         bool assume_yes, bool recursive, const std::function<bool()>& confirm,
         const std::function<void(const std::string&)>& cleanup_error = {});
     static std::unique_ptr<TranscriptOutput> append(const std::filesystem::path& path);
     ~TranscriptOutput();
     std::ostream& stream();
+    bool replacing() const;
     void commit();
 private:
     struct Impl;

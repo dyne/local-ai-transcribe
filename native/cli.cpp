@@ -419,7 +419,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     check();
                     operation = "Cannot write transcript: " + path_text(target);
                     if (paths_alias(path, target)) throw std::invalid_argument("The transcript would replace the input.");
-                    TranscriptOutput::probe(target);
+                    TranscriptOutput::probe(target,candidates.contains(path));
                     pending.push_back(path);
                 } catch (const Interrupted&) { throw; }
                 catch (const std::exception& error) {
@@ -432,7 +432,8 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         }
         const auto safe_profile_output = [&](const fs::path& profile_path) {
             for (const auto& path : protected_inputs) {
-                if (paths_alias(profile_path, path) || paths_alias(profile_path, output_path(path, options))) {
+                if (paths_alias(profile_path, path) || paths_alias(profile_path, output_path(path, options)) ||
+                    (resumable && paths_alias(profile_path,checkpoint_path(output_path(path,options))))) {
                     errors << "Warning: profile output would replace input or transcript; profiling disabled.\n";
                     return false;
                 }
@@ -533,12 +534,18 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 bool rendered = false;
                 const auto checkpoint = [&](bool complete) {
                     if (!source) return;
-                    if (*source != stamp(path)) errors << "Source changed during transcription. Checkpoint belongs to the original media.\n";
-                    point.cues = writer->count();
-                    point.last_end_ms = writer->last_end_ms();
-                    point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
-                    point.complete = complete;
-                    save_resume(*source,target,point);
+                    try {
+                        if (*source != stamp(path)) errors << "Source changed during transcription. Checkpoint belongs to the original media.\n";
+                        point.cues = writer->count();
+                        point.last_end_ms = writer->last_end_ms();
+                        point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
+                        point.complete = complete;
+                        save_resume(*source,target,point);
+                    } catch (const std::exception& e) {
+                        const std::string warning = std::string("Transcript saved, but checkpoint could not be written: ") + e.what();
+                        errors << warning << '\n';
+                        if (observer.error) observer.error(warning);
+                    }
                 };
                 const auto progress = [&](double seconds, std::optional<double> total) {
                     check();
@@ -574,7 +581,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 }, progress, stage);
                     check();
                 } catch (const Interrupted&) {
-                    if (resumable && destination && !point.replay_text && (writer->count() > 0 || point.seconds > 0)) {
+                    if (resumable && destination && !point.replay_text && (writer->count() > 0 || (point.seconds > 0 && !destination->replacing()))) {
                         destination->commit();
                         checkpoint(false);
                         errors << "Partial transcript saved: " << path_text(target) << '\n';

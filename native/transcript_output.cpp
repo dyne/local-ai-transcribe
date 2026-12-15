@@ -116,7 +116,8 @@ struct TranscriptOutput::Impl {
 TranscriptOutput::TranscriptOutput(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 TranscriptOutput::~TranscriptOutput() = default;
 std::ostream& TranscriptOutput::stream() { return impl_->output; }
-void TranscriptOutput::probe(const std::filesystem::path& path) {
+bool TranscriptOutput::replacing() const { return impl_->working != impl_->target; }
+void TranscriptOutput::probe(const std::filesystem::path& path, [[maybe_unused]] bool appending) {
     const auto status = std::filesystem::symlink_status(path);
     if (std::filesystem::exists(status)) {
         if (!std::filesystem::is_regular_file(status))
@@ -127,10 +128,10 @@ void TranscriptOutput::probe(const std::filesystem::path& path) {
             throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot inspect existing transcript");
         if ((attributes & FILE_ATTRIBUTE_READONLY) != 0)
             throw std::runtime_error("The existing transcript is read-only.");
-        const auto handle = CreateFileW(path.c_str(), DELETE,
+        const auto handle = CreateFileW(path.c_str(), appending ? FILE_APPEND_DATA : DELETE,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (handle == INVALID_HANDLE_VALUE)
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot replace existing transcript");
+            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot update existing transcript");
         CloseHandle(handle);
 #endif
     }
