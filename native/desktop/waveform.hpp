@@ -17,7 +17,7 @@ struct Waveform {
     std::array<Peak, 1024> peaks{};
     double bin_seconds = .01, duration = 0;
     bool complete = false;
-    std::string error;
+    std::string source_description, error;
     void append(const AudioFrame& frame, double start);
 };
 

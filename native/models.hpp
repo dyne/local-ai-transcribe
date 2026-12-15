@@ -51,6 +51,7 @@ std::optional<std::string> huggingface_token(const ModelEnvironment& environment
 bool hub_offline(const ModelEnvironment& environment = model_process_environment);
 std::optional<std::filesystem::path> cached_whisper_export(
     const std::string& repo_id, const std::filesystem::path& cache_root);
+std::string default_whisper_model_name(std::string_view device);
 ModelArtifact resolve_model_artifact(
     const ModelRequest& request,
     const ModelEnvironment& environment = model_process_environment,

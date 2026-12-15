@@ -142,6 +142,11 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         options.inputs = {input};
         options.runtime.base_dir = base_dir;
+        options.runtime.on_model_selected = [this](auto device, auto model) {
+            std::lock_guard lock(mutex_);
+            data_.device = device;
+            data_.model = model;
+        };
         options.recursive = folder;
         options.format = format;
         options.preview = native_media_preview;

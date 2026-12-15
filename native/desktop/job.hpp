@@ -47,7 +47,7 @@ struct JobSnapshot {
     bool silence_detect = true;
     RunState state = RunState::idle;
     TranscriptFormat format = TranscriptFormat::srt;
-    std::string stage, activity, device, current_file, latest_file, error, warning;
+    std::string stage, activity, device, model, current_file, latest_file, error, warning;
     std::size_t found = 0, saved = 0, previewed = 0, skipped = 0, failed = 0;
     std::size_t cues = 0, pending_cues = 0, windows = 0, quiet = 0;
     std::size_t speech_frames = 0, vad_frames = 0;

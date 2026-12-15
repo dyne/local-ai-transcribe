@@ -369,11 +369,6 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         ImGui::PopFont();
     };
     const auto info = [](const char* label) { ImGui::TextColored(muted, "%s", label); };
-    const auto metric = [&](const char* label, const std::string& value) {
-        ImGui::TableNextColumn();
-        heading(value.c_str(), 23);
-        info(label);
-    };
     const auto spacer = [&](float height) { ImGui::Dummy({0, unit(height)}); };
     const imkit::ComponentOptions button_style{.theme = &theme_};
 
@@ -454,7 +449,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     });
 
     pane("Signal", CLAY_ID("Timeline"), true, [&] {
-        heading("Audio waveform");
+        heading("Source Audio waveform");
         constexpr char settings_label[] = "Audio settings";
         const float button_width = std::ceil(ImGui::CalcTextSize(settings_label).x + 2 * ImGui::GetStyle().FramePadding.x);
         const float heading_right = ImGui::GetItemRectMax().x;
@@ -482,13 +477,31 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
             ImGui::EndPopup();
         }
 
+        if (wave && !wave->source_description.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, muted);
+            ImGui::TextWrapped("%s", wave->source_description.c_str());
+            ImGui::PopStyleColor();
+        } else if (!wave || wave->error.empty()) {
+            info(selection.empty() ? "Choose media to view its waveform" : "Reading audio details…");
+        }
         if (wave && !wave->error.empty()) text_clipped("Waveform unavailable", amber, wave->error);
-        else if (wave && !wave->complete) info("Reading waveform…");
-        else if (wave) info("Source audio");
-        else info(selection.empty() ? "Choose media to view its waveform" : "Waiting for audio");
         const auto avail = ImGui::GetContentRegionAvail();
         draw_waveform(job, wave, {avail.x, std::max(unit(115), avail.y - unit(116))});
-        if (ImGui::BeginTable("Live metrics", 3, ImGuiTableFlags_SizingStretchSame)) {
+        {
+            const float row_end = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+            bool first_metric = true;
+            const auto metric = [&](const char* label, const std::string& value) {
+                ImGui::PushFont(theme_.fonts.display, 20);
+                const float value_width = ImGui::CalcTextSize(value.c_str()).x;
+                ImGui::PopFont();
+                const float width = value_width + unit(5) + ImGui::CalcTextSize(label).x;
+                if (!first_metric && ImGui::GetItemRectMax().x + unit(18) + width <= row_end)
+                    ImGui::SameLine(0, unit(18));
+                first_metric = false;
+                heading(value.c_str(), 20);
+                ImGui::SameLine(0, unit(5));
+                info(label);
+            };
             const std::string speech = job.vad_frames
                 ? std::to_string(std::lround(100. * job.speech_frames / job.vad_frames)) + "%" : "—";
             const auto now = running ? std::chrono::steady_clock::now() : job.ended;
@@ -500,17 +513,13 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Completed audio seconds per elapsed second, including setup.");
             metric("Speech frames", speech);
             metric("Silent windows", std::to_string(job.quiet) + " / " + std::to_string(job.windows));
-            ImGui::EndTable();
         }
         const auto time = job.current_file.empty() ? std::string{} : time_label(job.seconds) +
             (job.duration ? " / " + time_label(std::max(*job.duration, job.seconds)) : "");
-        if (!time.empty()) {
-            ImGui::TextColored(muted, "Current file  %s%s%s", time.c_str(),
-                               job.device.empty() ? "" : "   ·   ", job.device.c_str());
-        } else if (job.state != RunState::idle) {
-            const auto now = running ? std::chrono::steady_clock::now() : job.ended;
-            ImGui::TextColored(muted, "Elapsed  %s%s%s", time_label(std::chrono::duration<double>(now - job.started).count()).c_str(),
-                               job.device.empty() ? "" : "   ·   ", job.device.c_str());
+        if (!time.empty()) ImGui::TextColored(muted, "%s  Current file", time.c_str());
+        if (!job.device.empty()) {
+            const auto engine = job.model.empty() ? job.device : job.device + "  ·  " + job.model;
+            ImGui::TextWrapped("%s", engine.c_str());
         }
     });
 
@@ -525,7 +534,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         info(count);
         draw_spectrum(job);
         const auto count_label = [](const char* label, std::size_t value) {
-            ImGui::TextColored(muted, "%s  %zu", label, value);
+            ImGui::TextColored(muted, "%zu  %s", value, label);
         };
         count_label(native_media_preview ? "Previewed" : "Saved", native_media_preview ? job.previewed : job.saved);
         ImGui::SameLine(); count_label("Skipped", job.skipped);
