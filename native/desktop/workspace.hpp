@@ -27,6 +27,7 @@ private:
     std::vector<std::max_align_t> clay_memory_;
     Clay_Context* clay_;
     imkit::Theme theme_;
+    imkit::Theme format_theme_;
     imkit::AnimationState control_motion_;
     float scale_ = 0;
 

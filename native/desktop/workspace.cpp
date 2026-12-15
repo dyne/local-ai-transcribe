@@ -145,6 +145,10 @@ Workspace::Workspace(const std::filesystem::path& base_dir)
     theme_.layout.windowPaddingY = 18;
     theme_.layout.spacingY = 9;
     imkit::ResolveTheme(theme_);
+    format_theme_ = theme_;
+    format_theme_.colors.raised = {.055f, .41f, .37f, 1};
+    format_theme_.motion.controlSeconds = .22f;
+    format_theme_.motion.easing = imkit::Easing::EaseInOut;
 }
 
 void Workspace::draw_spectrum(const JobSnapshot& job) {
@@ -399,7 +403,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         heading("Output format", 17);
         ImGui::BeginDisabled(running || choosing);
         constexpr std::array formats{"SRT subtitles", "TXT text"};
-        imkit::Segmented("Output file type", &format, formats, {.theme = &theme_, .animation = &control_motion_});
+        imkit::Segmented("Output file type", &format, formats, {.theme = &format_theme_, .animation = &control_motion_});
         ImGui::EndDisabled();
         if constexpr (native_media_preview) {
             info("Checks the transcript destination.");
