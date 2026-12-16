@@ -92,8 +92,8 @@ options:
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
 )";
 #else
-    else out << "  --model MODEL         Verify an exact local GGML file or pinned repo@revision/filename.\n"
-                "  --offline             Resolve only local/cached artifacts; acquisition is not yet available.\n"
+    else out << "  --model MODEL         Exact local GGML file or pinned repo@revision/filename; fetch only that file if absent.\n"
+                "  --offline             Resolve only local/shared-cache weights; never fetch.\n"
                 "  Model identity verification is available; inference remains unavailable.\n";
 #endif
     out << R"(
@@ -498,6 +498,10 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             if (options.verbose) {
                 const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
                 std::ostringstream line; line << "[transcribe t+" << std::fixed << std::setprecision(2) << elapsed << "s] " << message << '\n'; errors << line.str();
+            } else if (!observer.runtime_message && (message.starts_with("Model discovery") ||
+                       message.starts_with("Model fetching") || message.starts_with("Model verification") ||
+                       message.starts_with("Model ready") || message.starts_with("Model failure"))) {
+                errors << message << '\n' << std::flush;
             }
         };
         CliRuntime runtime;

@@ -25,7 +25,7 @@ target_compile_definitions(transcribe-cli PUBLIC TRANSCRIBE_NATIVE_PROFILING=$<B
 set_target_properties(transcribe-cli PROPERTIES CXX_EXTENSIONS OFF)
 if(BUILD_TESTING OR TRANSCRIBE_PROFILE STREQUAL "production")
     add_library(transcribe-production-setup STATIC native/production_setup.cpp)
-    target_link_libraries(transcribe-production-setup PUBLIC transcribe-cli transcribe-ggml-models)
+    target_link_libraries(transcribe-production-setup PUBLIC transcribe-cli transcribe-ggml-models PRIVATE transcribe-hub)
     set_target_properties(transcribe-production-setup PROPERTIES CXX_EXTENSIONS OFF)
 endif()
 if(MSVC)

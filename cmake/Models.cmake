@@ -17,7 +17,7 @@ if(TRANSCRIBE_LEGACY_RUNTIME OR BUILD_TESTING OR TRANSCRIBE_PROFILE STREQUAL "pr
     target_link_libraries(transcribe-ggml-models PUBLIC transcribe-models PRIVATE transcribe-model-digest)
     set_target_properties(transcribe-model-digest transcribe-ggml-models PROPERTIES CXX_EXTENSIONS OFF)
 endif()
-if(TRANSCRIBE_LEGACY_RUNTIME OR BUILD_TESTING)
+if(TRANSCRIBE_LEGACY_RUNTIME OR BUILD_TESTING OR TRANSCRIBE_PROFILE STREQUAL "production")
     include(cmake/HubDownload.cmake)
 endif()
 if(MSVC)

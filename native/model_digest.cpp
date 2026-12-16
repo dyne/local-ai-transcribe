@@ -94,14 +94,18 @@ void prefix(Digest& digest, std::uintmax_t size, bool git_blob) {
 }
 } // namespace
 
-std::string model_file_digest(const std::filesystem::path& file, bool git_blob) {
+std::string model_file_digest(const std::filesystem::path& file, bool git_blob,
+    const std::function<void()>& check_cancelled) {
+    if (check_cancelled) check_cancelled();
     Digest digest(git_blob);
     prefix(digest, std::filesystem::file_size(file), git_blob);
     std::ifstream input(file, std::ios::binary);
     if (!input) throw ModelSetupError("Cannot read model file for verification.");
     std::array<char, 65536> buffer{};
-    while (input.read(buffer.data(), buffer.size()) || input.gcount())
+    while (input.read(buffer.data(), buffer.size()) || input.gcount()) {
+        if (check_cancelled) check_cancelled();
         digest.update(std::string_view(buffer.data(), static_cast<std::size_t>(input.gcount())));
+    }
     if (!input.eof()) throw ModelSetupError("Cannot read complete model file for verification.");
     return digest.finish(git_blob);
 }

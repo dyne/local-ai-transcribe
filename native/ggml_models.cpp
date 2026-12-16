@@ -35,7 +35,10 @@ std::string choices(std::span<const GgmlModelIdentity> manifest) {
         + choices(manifest) + "\nNo conversion or replacement was performed.");
 }
 GgmlModelArtifact verify(const fs::path& file, const GgmlModelIdentity& model,
-                        std::string source, const fs::path& cache = {}) {
+                        std::string source, const fs::path& cache,
+                        const GgmlResolutionOptions& options) {
+    if (options.check_cancelled) options.check_cancelled();
+    if (options.observe_activity) options.observe_activity("Model verification: " + std::string(model.name));
     std::error_code ec;
     const auto canonical=fs::canonical(file,ec);
     if (ec || !fs::is_regular_file(canonical,ec) || ec)
@@ -52,8 +55,9 @@ GgmlModelArtifact verify(const fs::path& file, const GgmlModelIdentity& model,
     const auto bytes=fs::file_size(canonical,ec);
     if (ec || bytes!=model.bytes)
         throw ModelSetupError("Selected GGML model has an unexpected size for " + std::string(model.name) + ". Reacquire the exact pinned file.");
-    if (model_file_digest(canonical,false)!=model.sha256)
+    if (model_file_digest(canonical,false,options.check_cancelled)!=model.sha256)
         throw ModelSetupError("Selected GGML model SHA-256 mismatch for " + std::string(model.name) + ". Reacquire the exact pinned file.");
+    if (options.observe_activity) options.observe_activity("Model ready: " + std::string(model.name));
     return {canonical,std::string(model.name),ggml_model_selector(model),std::string(model.sha256),std::move(source)};
 }
 } // namespace
@@ -65,7 +69,10 @@ std::string ggml_model_description(const GgmlModelArtifact& a) {
     return "Selected model: " + a.name + "\nModel file: " + text(a.path);
 }
 GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnvironment& env,
-                                  std::span<const GgmlModelIdentity> manifest) {
+                                  std::span<const GgmlModelIdentity> manifest,
+                                  const GgmlResolutionOptions& options) {
+    if (options.check_cancelled) options.check_cancelled();
+    if (options.observe_activity) options.observe_activity("Model discovery");
     if (manifest.empty()) throw ModelSetupError("No supported GGML models are configured.");
     const GgmlModelIdentity* selected=&manifest.front(); // device-independent multilingual quality tier
     if (request.model_arg) {
@@ -90,7 +97,7 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
             });
             if (found==manifest.end())
                 throw ModelSetupError("Local file does not match a supported GGML identity." + choices(manifest));
-            return verify(local,*found,"local");
+            return verify(local,*found,"local",{},options);
         }
         if (arg.starts_with("OpenVINO/") || arg.starts_with("OpenVINO\\")) legacy(manifest);
         const auto found=std::find_if(manifest.begin(),manifest.end(),[&](const auto& m) {return arg==ggml_model_selector(m);});
@@ -101,15 +108,22 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
     } else {
         const auto bundled=request.base_dir/utf8(selected->filename);
         std::error_code ec;
-        if (fs::exists(fs::symlink_status(bundled,ec))) return verify(bundled,*selected,"bundled");
+        if (fs::exists(fs::symlink_status(bundled,ec))) return verify(bundled,*selected,"bundled",{},options);
     }
     auto repo="models--"+std::string(selected->repo);
     repo.replace(repo.find('/'),1,"--");
     const auto root=hf_cache_root(env)/utf8(repo);
     const auto file=root/"snapshots"/utf8(selected->revision)/utf8(selected->filename);
     std::error_code ec;
-    if (fs::exists(fs::symlink_status(file,ec))) return verify(file,*selected,"hf-cache",root);
+    if (fs::exists(fs::symlink_status(file,ec))) return verify(file,*selected,"hf-cache",root,options);
     const bool offline=request.offline || hub_offline(env);
+    if (!offline && options.download) {
+        const auto downloaded=options.download(*selected);
+        // Never trust a downloader's identity assertion: verify its actual bytes.
+        if (downloaded.selector != ggml_model_selector(*selected))
+            throw ModelSetupError("Downloaded GGML identity does not match the requested model.");
+        return verify(downloaded.path,*selected,"hf-cache",root,options);
+    }
     throw ModelSetupError(std::string(offline ? "Offline GGML cache miss. " : "GGML acquisition required. ")+
         "Required exact identity: " + ggml_model_selector(*selected) +
         "\nPlace the verified file in the pinned Hub snapshot or pass its local filename. No model was substituted or downloaded.");

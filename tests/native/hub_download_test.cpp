@@ -3,6 +3,7 @@
 #endif
 #include "hub_download.hpp"
 #include "model_digest.hpp"
+#include "production_setup.hpp"
 #include <nlohmann/json.hpp>
 #include <array>
 #include <atomic>
@@ -84,7 +85,13 @@ class Server {
     static void send_bytes(Socket client, const std::string& data) {
         std::size_t offset{};
         while (offset<data.size()) {
-            const auto sent=send(client,data.data()+offset,static_cast<int>(data.size()-offset),0);
+            const auto sent=send(client,data.data()+offset,static_cast<int>(data.size()-offset),
+#ifdef MSG_NOSIGNAL
+                MSG_NOSIGNAL
+#else
+                0
+#endif
+            );
             if (sent<=0) return;
             offset+=static_cast<std::size_t>(sent);
         }
@@ -159,10 +166,10 @@ HubDownloadOptions options(const std::string& endpoint) {
     result.retry_delay=std::chrono::milliseconds(1);result.connect_timeout_seconds=2;result.transfer_timeout_seconds=5;
     return result;
 }
-int child(const fs::path& executable,const std::string& endpoint,const fs::path& cache) {
+int child(const fs::path& executable,const std::string& endpoint,const fs::path& cache, bool ggml=false) {
 #ifdef _WIN32
     const auto endpoint_path=path_utf8(endpoint);
-    auto command=L"\""+executable.wstring()+L"\" --client \""+endpoint_path.wstring()+L"\" \""+cache.wstring()+L"\"";
+    auto command=L"\""+executable.wstring()+(ggml ? L"\" --ggml-client \"" : L"\" --client \"")+endpoint_path.wstring()+L"\" \""+cache.wstring()+L"\"";
     STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
     require(CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process),"spawn native client");
     const auto waited=WaitForSingleObject(process.hProcess,30000);
@@ -171,10 +178,185 @@ int child(const fs::path& executable,const std::string& endpoint,const fs::path&
     CloseHandle(process.hThread);CloseHandle(process.hProcess);require(waited==WAIT_OBJECT_0,"client completed within bound");return static_cast<int>(result);
 #else
     const auto exe=executable.string(),root=cache.string();
-    std::array<char*,5> args{const_cast<char*>(exe.c_str()),const_cast<char*>("--client"),const_cast<char*>(endpoint.c_str()),const_cast<char*>(root.c_str()),nullptr};
+    std::array<char*,5> args{const_cast<char*>(exe.c_str()),const_cast<char*>(ggml ? "--ggml-client" : "--client"),const_cast<char*>(endpoint.c_str()),const_cast<char*>(root.c_str()),nullptr};
     pid_t pid{};require(posix_spawn(&pid,exe.c_str(),nullptr,nullptr,args.data(),environ)==0,"spawn native client");
     int status{};require(waitpid(pid,&status,0)==pid,"wait native client");return WIFEXITED(status)?WEXITSTATUS(status):1;
 #endif
+}
+const std::string ggml_bytes="lmgg"+std::string(262144,'g');
+const GgmlModelIdentity& ggml_identity() {
+    static const auto digest=model_bytes_digest(ggml_bytes,false);
+    static const GgmlModelIdentity identity{"tiny","test/model",revision,"ggml-tiny.bin","F16",digest,ggml_bytes.size(),"MIT",273};
+    return identity;
+}
+void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& executable) {
+    const auto& identity=ggml_identity();
+    const auto cache=root/path_utf8("weights-\xc3\xa8-\xe6\x97\xa5\xe6\x9c\xac");
+    const auto repository=cache/"models--test--model";
+    const auto published=repository/"snapshots"/revision/"ggml-tiny.bin";
+    std::atomic<unsigned> hub_requests{},cdn_requests{},hash_checks{};
+    std::atomic<bool> recover{},cancelled{},verifying{};
+    std::promise<void> entered,release; auto released=release.get_future().share();
+    Server cdn([&](const Request& request) {
+        const auto count=++cdn_requests;
+        require(request.auth.empty(),"GGML cross-origin bearer removed");
+        require(request.path=="/weights?signature=synthetic-secret","signed GGML URL retained");
+        if((scenario=="ggml_lock_cancel" || scenario=="ggml_timeout") && count==1) {
+            entered.set_value();
+            require(released.wait_for(std::chrono::seconds(5))==std::future_status::ready,"held fixture released");
+        }
+        if(scenario=="ggml_network_failure" && !recover) return Reply{503,"retry",{},false};
+        auto bytes=ggml_bytes;
+        if(scenario=="ggml_bad_hash" && !recover) bytes.back()='x';
+        if(scenario=="ggml_bad_size" && !recover) bytes.resize(16);
+        return Reply{200,bytes,{},scenario=="ggml_retry" && count==1};
+    });
+    Server hub([&](const Request& request) {
+        ++hub_requests;
+        require(request.path=="/test/model/resolve/"+revision+"/ggml-tiny.bin","GGML exact pinned file; no API/sibling fetch");
+        require(request.auth=="Bearer "+synthetic,"GGML Hub authentication");
+        if(scenario=="ggml_auth_failure") return Reply{401,"rejected",{},false};
+        return Reply{302,"redirect",scenario=="ggml_redirect" ? "http://example.invalid/?signature=synthetic-secret" : cdn.endpoint()+"/weights?signature=synthetic-secret",false};
+    });
+    auto settings=options(hub.endpoint());
+    if(scenario=="ggml_timeout") {settings.transfer_timeout_seconds=1;settings.attempts=1;}
+    std::string activity; bool progress=false;std::mutex events;
+    settings.observe_activity=[&](std::string_view message) {
+        std::lock_guard guard(events);
+        activity+=std::string(message)+'\n';
+        if(message.starts_with("Model verification")) verifying=true;
+        if(message.starts_with("Model ready")) require(fs::is_regular_file(published),"ready follows atomic publication");
+    };
+    settings.observe_response=[&](const HubTransferEvent& e) {
+        require(e.origin.find("signature")==std::string::npos && e.origin.find(synthetic)==std::string::npos,"safe response observer");
+    };
+    settings.observe_progress=[&](auto file,auto received,auto total) {
+        require(file=="ggml-tiny.bin" && total==ggml_bytes.size(),"pinned GGML progress");
+        progress|=received>0;
+        if((scenario=="ggml_cancel" || scenario=="ggml_shared_cancel") && !recover && received>0) cancelled=true;
+    };
+    settings.check_cancelled=[&] {
+        // Entry + first chunk pass; cancel before the second chunk is hashed.
+        if(cancelled || (scenario=="ggml_hash_cancel" && verifying && !recover && ++hash_checks>=3))
+            throw ModelSetupError("Synthetic GGML cancellation.");
+    };
+    const ModelEnvironment env=[&](auto key){return key=="HF_HUB_CACHE" ? utf8(cache) : std::string{};};
+    GgmlResolutionOptions resolution;
+    resolution.download=[&](const auto& model){return download_hub_ggml(model,cache,synthetic,settings);};
+    const auto resolve=[&](bool offline=false) {
+        return resolve_ggml_model({ggml_model_selector(identity),"CPU",root/"bundled",offline},env,std::span(&identity,1),resolution);
+    };
+    const auto clean=[&] {
+        if(fs::exists(repository)) for(const auto& entry:fs::directory_iterator(repository))
+            require(!utf8(entry.path().filename()).starts_with(".native-staging-"),"GGML private staging settled");
+    };
+    write(repository/"snapshots/old"/"sidecar.bin","old sidecar preserved");
+    write(repository/"refs/main","old");
+    if(scenario=="ggml_unsafe_cache") {
+        fs::create_directory(root/"external");
+        fs::create_directory_symlink(root/"external",repository/"snapshots"/revision);
+    }
+    if(scenario=="ggml_shared_setup" || scenario=="ggml_shared_cancel") {
+        // Exercise the same default resolver/downloader composition as the
+        // production native factory; only identity and loopback transport vary.
+        const ModelEnvironment setup_env=[&](auto key){return key=="HF_TOKEN" ? synthetic : env(key);};
+        const auto factory=production_setup_factory("synthetic",{},setup_env,{},settings,std::span(&identity,1));
+        CliOptions request;request.runtime.base_dir=root/"bundled";
+        request.runtime.model_arg=ggml_model_selector(identity);
+        std::string selected,log;unsigned preparations=0;
+        request.runtime.on_model_selected=[&](auto device,auto name){require(device=="CPU","shared CPU selection");selected=name;};
+        bool failed=false;
+        if(scenario=="ggml_shared_setup") {
+            const auto media=root/"setup.wav";write(media,"synthetic setup input");
+            std::istringstream input;std::ostringstream output,errors;
+            const auto status=run_cli({utf8(media),"--model",ggml_model_selector(identity)},request.runtime.base_dir,
+                factory,input,output,errors,false,false,false);
+            failed=status==3;
+            require(errors.str().find("Model fetching: ggml-tiny.bin")!=std::string::npos &&
+                    errors.str().find("Model verification: tiny")!=std::string::npos &&
+                    errors.str().find("Model ready: tiny")!=std::string::npos &&
+                    errors.str().find(utf8(fs::canonical(published)))!=std::string::npos &&
+                    errors.str().find("runtime migration is pending")!=std::string::npos,
+                    "ordinary CLI exposes download lifecycle/progress and selected path before engine refusal");
+            require(!fs::exists(root/"setup.srt") && output.str().empty(),"shared acquisition creates no transcript");
+        } else try{(void)factory(request,[&](const auto& message){log+=message+'\n';},[&](const auto&){++preparations;});}
+        catch(const ModelSetupError& e) {
+            failed=true;
+            if(scenario=="ggml_shared_setup") {
+                require(std::string(e.what()).find("runtime migration is pending")!=std::string::npos && selected=="tiny","shared successful acquisition then engine refusal");
+                require(log.find("Model fetching: ggml-tiny.bin")!=std::string::npos &&
+                        log.find(utf8(fs::canonical(published)))!=std::string::npos,"shared logger receives streamed progress and selected path");
+            } else require(cancelled && selected.empty() && std::string(e.what()).find("cancellation")!=std::string::npos && !fs::exists(published),"shared transfer cancellation precedes selection/refusal");
+        }
+        require(failed && preparations==0 && hub_requests==1 && cdn_requests==1,"shared setup never constructs an engine");
+    } else if(scenario=="ggml_offline") {
+        bool failed=false;try{(void)resolve(true);}catch(const ModelSetupError& e){failed=std::string(e.what()).find("Offline")!=std::string::npos;}
+        require(failed && hub_requests==0 && cdn_requests==0,"offline miss never invokes network");
+        write(published,ggml_bytes);
+        require(resolve(true).path==fs::canonical(published) && hub_requests==0,"offline warm verified reuse");
+        const auto local=root/"bundled/ggml-tiny.bin";write(local,ggml_bytes);
+        require(resolve_ggml_model({std::nullopt,"CPU",local.parent_path(),true},env,std::span(&identity,1),resolution).source=="bundled","bundled precedes shared cache");
+    } else if(scenario=="ggml_limits") {
+        settings.transfer_timeout_seconds=0;
+        bool failed=false;try{(void)resolve();}catch(const ModelSetupError& e){failed=std::string(e.what()).find("limits")!=std::string::npos;}
+        require(failed && hub_requests==0,"finite positive transfer limits required before network");
+    } else if(scenario=="ggml_wrong_identity") {
+        resolution.download=[&](const auto&){return GgmlModelArtifact{root,"other","wrong","", "test"};};
+        bool failed=false;try{(void)resolve();}catch(const ModelSetupError& e){failed=std::string(e.what()).find("identity does not match")!=std::string::npos;}
+        require(failed && hub_requests==0,"wrong downloader identity cannot substitute weights");
+    } else if(scenario=="ggml_concurrent") {
+        auto a=std::async(std::launch::async,[&]{return child(executable,hub.endpoint(),cache,true);});
+        auto b=std::async(std::launch::async,[&]{return child(executable,hub.endpoint(),cache,true);});
+        const auto ar=a.get(),br=b.get();require(ar==0 && br==0,"both GGML processes settled");
+        require(hub_requests==1 && cdn_requests==1,"one fetch shared by concurrent GGML clients");
+    } else if(scenario=="ggml_lock_cancel") {
+        auto first=std::async(std::launch::async,[&]{return download_hub_ggml(identity,cache,synthetic,settings);});
+        try {
+            require(entered.get_future().wait_for(std::chrono::seconds(2))==std::future_status::ready,"first transfer holds cache lock");
+            auto waiting=settings;unsigned checks=0;
+            waiting.check_cancelled=[&]{if(++checks>=3) throw ModelSetupError("Synthetic waiting cancellation.");};
+            bool failed=false;try{(void)download_hub_ggml(identity,cache,synthetic,waiting);}
+            catch(const ModelSetupError& e){failed=std::string(e.what()).find("waiting cancellation")!=std::string::npos;}
+            require(failed && checks>=3,"cancelled while waiting for held cache lock");
+        } catch(...) {release.set_value();(void)first.get();throw;}
+        release.set_value();(void)first.get();
+        require(hub_requests==1 && cdn_requests==1,"cancelled waiter sends no request");
+    } else {
+        const bool expected_failure=scenario!="ggml_cold" && scenario!="ggml_retry";
+        bool failed=false;std::string failure;
+        try{(void)resolve();}catch(const ModelSetupError& e){failed=true;failure=e.what();}
+        require(failed==expected_failure,"GGML expected transfer outcome");
+        require(failure.find(synthetic)==std::string::npos && failure.find("synthetic-secret")==std::string::npos,"GGML diagnostic redaction");
+        if(failed) {
+            require(!fs::exists(published),"failed/cancelled GGML bytes never published");clean();
+            if(scenario=="ggml_bad_hash") require(failure.find("SHA-256 mismatch")!=std::string::npos,"observed hash mismatch");
+            if(scenario=="ggml_bad_size") require(failure.find("unexpected size")!=std::string::npos,"observed length mismatch");
+            if(scenario=="ggml_cancel") require(cancelled && failure.find("cancellation")!=std::string::npos,"injected active transfer cancellation observed");
+            if(scenario=="ggml_hash_cancel") require(verifying && hash_checks>=3 && failure.find("cancellation")!=std::string::npos,"injected streaming-hash cancellation observed");
+            if(scenario=="ggml_timeout") {
+                release.set_value();
+                require(failure.find("curl 28")!=std::string::npos && cdn_requests==1,"actual finite transfer timeout observed");
+            }
+            if(scenario=="ggml_unsafe_cache") require(failure.find("real directory")!=std::string::npos && fs::is_empty(root/"external"),"symlink publication destination rejected");
+            if(scenario=="ggml_network_failure") require(cdn_requests==settings.attempts,"bounded GGML network retries");
+            if(scenario=="ggml_auth_failure") require(hub_requests==1 && cdn_requests==0,"authentication failure is not retried");
+            if(scenario!="ggml_auth_failure" && scenario!="ggml_redirect" && scenario!="ggml_unsafe_cache") {
+                recover=true;cancelled=false;verifying=false;(void)resolve();
+            }
+        } else {
+            require(progress,"GGML byte progress executed");
+            require(activity.find("Model fetching")!=std::string::npos && activity.find("Model verification")!=std::string::npos && activity.find("Model ready")!=std::string::npos,"distinct GGML lifecycle activity");
+            const auto before=hub_requests.load();settings.endpoint="http://127.0.0.1:1";
+            (void)resolve(true);(void)resolve();require(hub_requests==before,"warm/offline reuse has no network");
+        }
+    }
+    clean();hub.check();cdn.check();
+    require(activity.find(synthetic)==std::string::npos && activity.find("synthetic-secret")==std::string::npos,"GGML lifecycle redaction");
+    std::ifstream sidecar(repository/"snapshots/old/sidecar.bin");std::string preserved;std::getline(sidecar,preserved);
+    require(preserved=="old sidecar preserved","old weights/sidecars remain intact");
+    std::ifstream ref(repository/"refs/main");std::getline(ref,preserved);
+    require(preserved=="old","pinned GGML acquisition preserves mutable legacy refs");
+    std::cout<<scenario<<": passed; hub="<<hub_requests<<" cdn="<<cdn_requests<<'\n';
 }
 void run(const std::string& scenario,const fs::path& root,const fs::path& executable) {
     std::map<std::string,std::string> content;
@@ -354,6 +536,9 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
 int main(int argc,char** argv) {
     try {
         Network network;
+        if(argc==4&&std::string(argv[1])=="--ggml-client") {
+            download_hub_ggml(ggml_identity(),path_utf8(argv[3]),synthetic,options(argv[2]));return 0;
+        }
         if(argc==4&&std::string(argv[1])=="--client") {
             download_hub_export(repo,path_utf8(argv[3]),synthetic,options(argv[2]));return 0;
         }
@@ -361,6 +546,8 @@ int main(int argc,char** argv) {
         const auto root=fs::absolute(path_utf8(argv[2]));fs::create_directories(root);
         require(model_bytes_digest("abc",false)=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","SHA256 known vector");
         require(model_bytes_digest("abc",true)=="f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f","Git blob SHA1 known vector");
-        run(argv[1],root,fs::absolute(path_utf8(argv[0])));return 0;
+        if(std::string_view(argv[1]).starts_with("ggml_")) run_ggml(argv[1],root,fs::absolute(path_utf8(argv[0])));
+        else run(argv[1],root,fs::absolute(path_utf8(argv[0])));
+        return 0;
     }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
 }

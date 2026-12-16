@@ -37,7 +37,25 @@ identities select only the pinned snapshot/file. A corrupt selected artifact
 fails without trying another tier/revision. Cache symlinks may resolve to blobs
 within the same repository cache; broken links/escapes fail. Explicit local
 symlinks resolve to canonical regular files. Offline misses identify required
-weights and never fetch anything. Download lifecycle work follows separately.
+weights and never fetch anything. Online misses acquire only that immutable
+revision/file through the existing Hub transport; no metadata sibling scan or
+automatic model substitution occurs. `HF_TOKEN` is sent only to the exact Hub
+origin and stripped on cross-origin signed redirects. Diagnostics/progress
+contain safe origins or pinned filenames, never tokens or signed URLs.
+
+Each repository has a bounded, cancellable OS lock. A waiting client rechecks
+the verified cache after acquiring it, so simultaneous clients share one fetch.
+Transfers have finite connect/total timeouts and retry limits. Every attempt
+truncates its private staging file; partial/resumed bytes are never mixed with
+published weights. Cooperative interruption cleans its staging directory. A
+terminated process can leave an isolated private staging directory, which is
+never a cache hit or automatically resumed. Size, GGML magic and SHA-256 are
+verified before a flushed file is atomically promoted into the pinned snapshot.
+Cancellation is checked during transfers, lock/retry waits and streaming hashes.
+Failures leave existing weights/refs/sidecars intact and a later run can retry.
+Weights live only under snapshots; this downloader creates no accelerator or
+compiled state and does not change mutable Hub refs. Existing blob symlinks are
+supported, while unsafe snapshot directory symlinks fail before publication.
 
 The resolver returns name, canonical path, selector and verified digest.
 Production `native_runtime_factory` calls `production_setup_factory`, which
@@ -47,7 +65,13 @@ creation. The ordinary CLI diagnostic also includes the verified name/path
 before the pending-engine refusal. Legacy/missing identity errors occur first.
 Tests inject only the manifest/resolver seam and exercise that same factory
 through `run_cli` and desktop callbacks. Preview does not link this setup
-factory. No setup path acquires weights or initializes an engine.
+factory. Production setup may acquire only the selected pinned weights; it
+never initializes an engine. Preview cannot acquire weights. All supervised
+tests use synthetic bytes and loopback transport, including cancellation,
+timeout, corrupt transfers and two native concurrent clients. Two cases run
+the production setup factory's default resolver/downloader composition with
+only a synthetic manifest and loopback options injected; they verify progress,
+selected name/path, engine refusal and cancellation before selection.
 
 ## Pending human qualification
 

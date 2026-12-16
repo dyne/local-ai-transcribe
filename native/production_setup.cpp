@@ -1,13 +1,12 @@
 #include "production_setup.hpp"
+#include "hub_download.hpp"
 #include <algorithm>
 
 namespace transcribe {
 CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop_token stop,
-    const ModelEnvironment& environment, GgmlModelResolver resolver) {
-    if (!resolver) resolver = [environment](const ModelRequest& request) {
-        return resolve_ggml_model(request, environment);
-    };
-    return [engine_version = std::move(engine_version), stop, resolve = std::move(resolver)](
+    const ModelEnvironment& environment, GgmlModelResolver resolver,
+    const HubDownloadOptions& transfer_options, std::span<const GgmlModelIdentity> manifest) {
+    return [engine_version = std::move(engine_version), stop, environment, transfer_options, manifest, resolve = std::move(resolver)](
         const CliOptions& options, const RuntimeLogger& logger, const PreparationStarted&) -> CliRuntime {
         const auto check = [&] {
             check_interrupted();
@@ -19,7 +18,34 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
         if (std::find(requested.begin(), requested.end(), "CPU") == requested.end())
             throw ModelSetupError("Production GGML setup supports CPU only; use --device CPU.");
         if (logger) logger("whisper.cpp " + engine_version + "; discovering model identity");
-        const auto model = resolve({options.runtime.model_arg, "CPU", options.runtime.base_dir, options.runtime.offline});
+        const ModelRequest request{options.runtime.model_arg, "CPU", options.runtime.base_dir, options.runtime.offline};
+        const auto model = [&] {
+            try {
+                if (resolve) return resolve(request);
+                auto transfer=transfer_options;
+                transfer.check_cancelled=[&, fixture_check=transfer_options.check_cancelled] {
+                    check(); if (fixture_check) fixture_check();
+                };
+                transfer.observe_activity=[&](std::string_view message) {
+                    if (logger) logger(std::string(message));
+                    if (transfer_options.observe_activity) transfer_options.observe_activity(message);
+                };
+                transfer.observe_progress=[&](std::string_view file, std::uint64_t received, std::uint64_t total) {
+                    if (logger) logger("Model fetching: "+std::string(file)+" "+std::to_string(received)+"/"+std::to_string(total)+" bytes");
+                    if (transfer_options.observe_progress) transfer_options.observe_progress(file,received,total);
+                };
+                GgmlResolutionOptions resolution;
+                resolution.check_cancelled=transfer.check_cancelled;
+                resolution.observe_activity=transfer.observe_activity;
+                resolution.download=[&](const GgmlModelIdentity& identity) {
+                    return download_hub_ggml(identity,hf_cache_root(environment),huggingface_token(environment),transfer);
+                };
+                return resolve_ggml_model(request,environment,manifest,resolution);
+            } catch (...) {
+                if (logger) logger("Model failure: setup did not complete");
+                throw;
+            }
+        }();
         check();
         if (options.runtime.on_model_selected) options.runtime.on_model_selected("CPU", model.name);
         const auto description = ggml_model_description(model);

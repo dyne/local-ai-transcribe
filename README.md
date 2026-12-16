@@ -383,7 +383,12 @@ directories when switching profiles.
 The interim production CPU profile links verified whisper.cpp source at
 `96ec4d9823e9d0211944172da35f9f29134af990`; it launches help but refuses model
 initialization until the shared runtime migration. It is not a usable
-transcriber yet. The existing Windows build/package script explicitly uses
+transcriber yet. Shared CLI/desktop setup resolves the exact pinned multilingual
+GGML identity and reports its name/path; online misses may fetch that file into
+the shared Hub cache. `--offline` forbids fetching. Transfers verify size/type/hash
+before atomic publication, support cancellation and retain old IR caches.
+See [GGML identities and cache behavior](tests/reference/ggml-models.md).
+The existing Windows build/package script explicitly uses
 `legacy-windows` and preserves its migration behavior. Production CI compiles
 GUI-enabled builds on Linux, macOS and Windows and checks target graphs, staged help
 and content with an explicit codec-library environment. These checks do not

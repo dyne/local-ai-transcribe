@@ -17,7 +17,9 @@ the name/path to diagnostics and the desktop observer, then refuses engine
 creation before any model initialization. Shared real engine integration is L4.
 Interim production help describes exact local/pinned-Hub model verification
 and offline resolution while explicitly refusing inference; it advertises no
-legacy formats, device defaults or acquisition. Legacy Windows is preserved.
+legacy formats or device defaults. Online misses may acquire only the exact
+pinned file, with HTTPS and credential-safe redirects; offline never fetches.
+Legacy Windows is preserved. Preview never links this production setup/transport.
 No model or cache can turn preview into
 production. Cached-model adversarial validation uses the required Linux
 `preview_cached_models_inert` test. It populates a synthetic complete export

@@ -83,9 +83,19 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   with case-insensitive extensions and no duplicate paths from overlapping roots.
 - Decode and preprocess before final resampling.
 - Explicit `--model` must never silently fall back to a different model.
+- Production resolves the pinned multilingual GGML turbo/tiny manifest through
+  the shared CLI/desktop setup factory, verifies bytes, and then still refuses
+  engine initialization. Online cache misses fetch only the exact pinned file;
+  `--offline` and Hub offline environment settings forbid acquisition.
+  Report discovery/fetching/verification/ready/failure separately from engine
+  preparation. Honor cancellation during network, lock waits and hashing.
+  Keep weight snapshots, accelerator sidecars and compiled state separate;
+  do not convert or mutate old IR caches. Production POSIX uses HTTPS; preview
+  fixture transport remains restricted to loopback with no app link.
 - `--offline` must never download. Reuse the shared Hugging Face cache first.
-- Support `HF_TOKEN`, local OpenVINO exports, and Hugging Face org/repo model IDs.
-- Default devices: NPU,GPU,CPU. Default NPU model:
+- Support `HF_TOKEN`; legacy Windows accepts local OpenVINO exports and org/repo
+  IDs, while production accepts exact local GGML files or repo@revision/filename.
+- Legacy Windows default devices: NPU,GPU,CPU. Default NPU model:
   OpenVINO/whisper-large-v3-turbo-int8-ov; GPU/CPU: OpenVINO/whisper-tiny-fp16-ov.
 - Print selected device and resolved model path to stderr.
 - Load one runtime per batch, reset preprocessing per file, continue after file

@@ -26,10 +26,16 @@ struct GgmlModelArtifact {
 };
 // The same selected-name/path text is suitable for the CLI and desktop run log.
 std::string ggml_model_description(const GgmlModelArtifact& artifact);
+struct GgmlResolutionOptions {
+    std::function<GgmlModelArtifact(const GgmlModelIdentity&)> download;
+    std::function<void(std::string_view)> observe_activity;
+    std::function<void()> check_cancelled;
+};
 // Cache discovery and verification only. Acquisition is a separate boundary;
 // neither this call nor its injected manifest can initialize an engine.
 // The manifest argument is a native test seam, never configured by environment.
 GgmlModelArtifact resolve_ggml_model(const ModelRequest& request,
     const ModelEnvironment& environment = model_process_environment,
-    std::span<const GgmlModelIdentity> manifest = ggml_model_manifest());
+    std::span<const GgmlModelIdentity> manifest = ggml_model_manifest(),
+    const GgmlResolutionOptions& options = {});
 } // namespace transcribe
