@@ -15,6 +15,7 @@ $report = [ordered]@{
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     tools = @(); probeCompileExit = $null; probeExit = $null
+    fixtureMarkerSHA256 = $null
     systemDependencyProbeExit = $null
     sourceEvidence = @('native/executable_path.cpp', 'tests/native/installed_process_probe.cpp') | ForEach-Object { @{file = $_; sha256 = (Get-FileHash (Join-Path $source $_)).Hash.ToLowerInvariant()} }
     applicationTestsExecuted = 0
@@ -40,6 +41,8 @@ try {
     & $compiler -std=c++20 "-I$source/native" "$source/native/executable_path.cpp" "$source/tests/native/executable_path_test.cpp" -o "$Evidence/executable-probe" 1> "$Evidence/compile.log" 2>&1
     $report.probeCompileExit = $LASTEXITCODE
     if ($report.probeCompileExit -ne 0) { throw 'macOS executable-location diagnostic did not compile; inspect compile.log.' }
+    [IO.File]::WriteAllText("$Evidence/bundle-marker.txt", "real-executable-bundle`n")
+    $report.fixtureMarkerSHA256 = (Get-FileHash -LiteralPath "$Evidence/bundle-marker.txt").Hash.ToLowerInvariant()
     & "$Evidence/executable-probe" $Evidence 1> "$Evidence/probe.stdout" 2> "$Evidence/probe.stderr"
     $report.probeExit = $LASTEXITCODE
     if ($report.probeExit -ne 0) { throw 'macOS executable-location diagnostic failed; inspect probe output.' }

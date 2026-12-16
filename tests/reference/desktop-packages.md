@@ -27,7 +27,10 @@ frameworks, libSystem and libc++ remain OS prerequisites.
 
 Every copied Mach-O is checked for its single expected architecture. Non-system
 load commands are rewritten to bundle-relative paths and original rpaths are
-removed. Code and the app bundle receive ad-hoc signatures for native execution.
+removed before signing starts. Nested dylibs and the companion receive ad-hoc
+signatures first; the top-level bundle is sealed last, without separately
+signing its main executable as a bundle. Strict nested-code and bundle
+verification repeats after ZIP extraction. No deep-sign shortcut is used.
 These are development artifacts: bundle version0.0.0/build1 and exact source
 revision are recorded; a semantic release version is assigned later by the
 publication workflow. Windows packages are unsigned. No Developer ID,

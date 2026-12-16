@@ -147,7 +147,7 @@ jobs:
             ${{ runner.temp }}/production/openssl-formula.rb
   macos-diagnostics:
     name: macOS baseline dependency diagnostics
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6.0.2
@@ -168,6 +168,7 @@ jobs:
             ${{ runner.temp }}/macos-diagnostics/*.version
             ${{ runner.temp }}/macos-diagnostics/*.stdout
             ${{ runner.temp }}/macos-diagnostics/*.stderr
+            ${{ runner.temp }}/macos-diagnostics/*.txt
   required:
     name: Model-free required
     needs: [windows, linux, macos-diagnostics, production]
