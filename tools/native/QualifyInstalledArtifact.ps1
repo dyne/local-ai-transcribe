@@ -5,15 +5,18 @@ param(
     [Parameter(Mandatory)][string]$Work,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$Revision,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{64}$')][string]$SHA256,
-    [Parameter(Mandatory)][ValidateSet('linux-x86_64-musl','windows-x64','macos-arm64','macos-x86_64')][string]$Platform
+    [Parameter(Mandatory)][ValidateSet('linux-x86_64-musl','windows-x64','macos-arm64','macos-x86_64')][string]$Platform,
+    [string]$PreferenceProbe = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot/VerifyInstalledContent.ps1"
+. "$PSScriptRoot/InstalledPreferences.ps1"
 if ($env:CI -ne 'true') { throw 'Installed production execution requires isolated CI.' }
 if (($IsLinux -and $Platform -ne 'linux-x86_64-musl') -or ($IsWindows -and $Platform -ne 'windows-x64') -or
     ($IsMacOS -and $Platform -notmatch '^macos-')) { throw 'Artifact requires its native OS.' }
 if ($IsMacOS -and "macos-$((& /usr/bin/uname -m).Trim())" -cne $Platform) { throw 'Artifact requires its native architecture.' }
+if (-not $IsLinux -and (-not [IO.Path]::IsPathRooted($PreferenceProbe) -or -not (Test-Path -LiteralPath $PreferenceProbe -PathType Leaf))) { throw 'Pass the CI-only native OS preference-base observer.' }
 $Archive = (Resolve-Path -LiteralPath $Archive).Path
 $Work = [IO.Path]::GetFullPath($Work)
 $source = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -58,7 +61,7 @@ if ($IsMacOS) {
     }
 }
 $checks = [Collections.Generic.List[object]]::new()
-function Invoke-Installed([string]$Name,[string]$Executable,[string[]]$Arguments,[switch]$Idle) {
+function Invoke-Installed([string]$Name,[string]$Executable,[string[]]$Arguments,[switch]$Idle,[string]$ReadyDirectory='') {
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName=$Executable; $start.WorkingDirectory="$Work/run"
     $start.UseShellExecute=$false; $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
@@ -73,13 +76,28 @@ function Invoke-Installed([string]$Name,[string]$Executable,[string[]]$Arguments
     $process = [Diagnostics.Process]::Start($start)
     try {
         $stdout=$process.StandardOutput.ReadToEndAsync(); $stderr=$process.StandardError.ReadToEndAsync()
-        $finished=$process.WaitForExit($(if($Idle){3000}else{30000}))
+        $ready = -not $Idle
+        if ($Idle) {
+            $deadline=[DateTime]::UtcNow.AddSeconds(30)
+            do {
+                $finished=$process.WaitForExit(100)
+                $ready=Test-Path -LiteralPath $ReadyDirectory -PathType Container
+            } until ($finished -or $ready -or [DateTime]::UtcNow -ge $deadline)
+            if ($ready -and -not $finished) { $finished=$process.WaitForExit(3000) }
+            $windowTitle=''
+            if (-not $finished) { try { $windowTitle=$process.MainWindowTitle } catch { $windowTitle='unavailable' } }
+            @{nativePreferenceDirectory=$ReadyDirectory; directoryCreated=$ready; startupDeadlineSeconds=30; idleSeconds=3; exited=$finished; mainWindowTitle=$windowTitle} |
+                ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Work/gui-readiness.json"
+        } else { $finished=$process.WaitForExit(30000) }
         if (-not $finished) { $process.Kill($true); $process.WaitForExit() }
         [IO.File]::WriteAllText("$Work/$Name.stdout",$stdout.GetAwaiter().GetResult())
         [IO.File]::WriteAllText("$Work/$Name.stderr",$stderr.GetAwaiter().GetResult())
-        $checks.Add(@{name=$Name; exit=$process.ExitCode; boundedIdle=[bool]$Idle; stayedLive=(-not $finished); observedAt=[DateTime]::UtcNow.ToString('o')})
-        if (($Idle -and $finished) -or (-not $Idle -and (-not $finished -or $process.ExitCode -ne 0))) { throw "Installed $Name failed; inspect retained stdout/stderr." }
-    } finally { $process.Dispose() }
+        $checks.Add(@{name=$Name; exit=$process.ExitCode; boundedIdle=[bool]$Idle; preferenceDirectoryReady=$ready; stayedLive=(-not $finished); observedAt=[DateTime]::UtcNow.ToString('o')})
+        if (($Idle -and ($finished -or -not $ready)) -or (-not $Idle -and (-not $finished -or $process.ExitCode -ne 0))) { throw "Installed $Name failed; inspect retained stdout/stderr and gui-readiness.json." }
+    } finally {
+        try { if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit() } }
+        finally { $process.Dispose() }
+    }
 }
 Invoke-Installed 'help' $cli @('--help')
 Invoke-Installed 'devices' $cli @('--device','list')
@@ -87,15 +105,16 @@ Invoke-Installed 'converter-help' $converter @('--help')
 [IO.File]::WriteAllText("$Work/run/companion.srt","1`n00:00:00,000 --> 00:00:01,000`ncaffè 世界`n`n")
 Invoke-Installed 'converter' $converter @("$Work/run/companion.srt",'--output',"$Work/run/companion.txt")
 if ([IO.File]::ReadAllText("$Work/run/companion.txt") -cne "caffè 世界`n") { throw 'Installed UTF-8 companion output differs.' }
-Invoke-Installed 'gui' $cli @() -Idle
+$preferencesBase = "$Work/home"
+if (-not $IsLinux) {
+    Invoke-Installed 'native-preferences-base' $PreferenceProbe @()
+    $preferencesBase=[IO.File]::ReadAllText("$Work/native-preferences-base.stdout").TrimEnd([char[]]"`r`n")
+}
+$preferenceObservation=Invoke-InstalledPreferenceCheck $preferencesBase $Work {
+    param($expectedDirectory)
+    Invoke-Installed 'gui' $cli @() -Idle -ReadyDirectory $expectedDirectory
+}
+$preferenceObservation | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Work/preference-directories.json"
 [IO.File]::WriteAllLines("$Work/user-directories.txt", @(Get-ChildItem "$Work/home" -Directory -Recurse | ForEach-Object { [IO.Path]::GetRelativePath("$Work/home",$_.FullName) }))
-$preferenceCandidates = if ($IsWindows) {
-    @("$Work/home/local-ai/transcribe", (Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'local-ai/transcribe'))
-} elseif ($IsMacOS) {
-    @("$Work/home/Library/Application Support/local-ai/transcribe", (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Library/Application Support/local-ai/transcribe'))
-} else { @("$Work/home/local-ai/transcribe") }
-$observedPreferences = @($preferenceCandidates | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
-if ($observedPreferences.Count -eq 0) { throw 'Shipped GUI did not create its platform preference directory.' }
-$observedPreferences | Set-Content -Encoding utf8NoBOM "$Work/preference-directories.txt"
 @{sourceRevision=$Revision; archiveSHA256=$SHA256; platform=$Platform; qualifierRevision=(& git -C $source rev-parse HEAD); observedAt=[DateTime]::UtcNow.ToString('o'); files=$content.files; checks=$checks; realModel=$false; environment='Empty child environment plus isolated homes, offline flags, OS display/system prerequisites; no Python/backend search paths'; limits='Idle GUI only; L6 injected journey captures and process-module observations remain separate. No human inference, hardware acceleration, native dialog, signing trust or offline model reuse claim.'} |
     ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM "$Work/summary.json"

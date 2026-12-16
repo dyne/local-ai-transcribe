@@ -8,6 +8,8 @@ Only Linux's owned Xvfb display is provisioned. Hosted images may contain
 Python and SDKs; application children receive an empty environment plus explicit
 OS/display prerequisites, isolated homes and offline flags. Their PATH has no
 Python/backend directories and all library search overrides are absent.
+A small validation-only OS observer is compiled with the hosted MSVC or Clang
+toolchain; it links only standard/system libraries and is never shipped.
 
 The initial qualification consumes source merge
 `02103d515850dae18f04ccdf8e68d062065c974e`, tree
@@ -28,7 +30,8 @@ embedded source/platform/profile, every installed checksum and complete file
 inventory, notices and dependency source identities. It rejects interpreter and
 model payloads, duplicate/traversing paths and escaping links. It executes help,
 CPU device listing, companion help, exact synthetic UTF-8 conversion and a
-three-second idle launch of the actual shipped GUI. It never starts a job or
+three-second idle launch of the actual shipped GUI after native preference
+directory readiness, with a 30-second startup deadline. It never starts a job or
 loads a model. Linux rechecks every installed ELF for x86-64, no PT_INTERP,
 DT_NEEDED or GLIBC requirements and rejects shared libraries/plugins; the
 software X11/XWayland, external dialog provider and host CA contract remains in
@@ -46,10 +49,24 @@ icon asset in the current app bundle.
 
 Settings use SDL3 `SDL_GetPrefPath("local-ai", "transcribe")/format` (Windows
 Roaming AppData, macOS Application Support, Linux XDG data home). The idle
-launch checks the preference directory exists and records its candidate paths
-without changing settings. Windows/macOS native known-folder APIs can use the
-ephemeral runner account's actual profile despite child HOME/AppData overrides;
-that location is recorded separately from isolated model/cache environment roots. Persistence
+launch requires the GUI to create the directory; an existing directory cannot
+satisfy this gate. On Windows/macOS, `installed_preferences_probe.cpp` queries
+the same `SHGetFolderPathW(CSIDL_APPDATA | CSIDL_FLAG_CREATE)` or
+`NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES)`
+base API as pinned SDL3 under the identical empty child environment. The
+observer creates no `local-ai/transcribe` directory. This avoids inferring
+native paths from the qualifier's .NET profile APIs or HOME/AppData variables.
+Windows can resolve Roaming under the redirected USERPROFILE; macOS can use
+the runner account's actual Application Support directory. Linux uses the
+explicit XDG data home. Record the observed native base and GUI readiness.
+Before GUI launch, move any existing `local-ai/transcribe` directory to a
+unique sibling backup. After launch, rename the newly created directory to a
+unique sibling, restore the previous directory even on failure, copy only the
+new observation to `preferences-observed`, remove its temporary sibling, and
+remove a newly created empty `local-ai` parent. Do not edit preference contents.
+Renames stay on the native profile volume even when runner.temp is elsewhere;
+the recorded transaction paths permit recovery if copying evidence fails.
+These temporary runner-account directory changes are separate from isolated model/cache roots. Persistence
 and controls retain L6's injected GUI test coverage. Model cache precedence is
 `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME/hub`, then the user
 `~/.cache/huggingface/hub`; accelerator/compiled caches remain separate.
@@ -58,6 +75,9 @@ No cache acquisition, real-model reuse or inference is tested here.
 `InstalledContent.ps1 -Work <fresh directory>` exercises synthetic valid,
 tampered, extra/missing, duplicate/unsafe, wrong-source, interpreter and missing
 license records without executing any platform binary.
+`InstalledPreferences.ps1 -Work <fresh directory>` additionally checks new and
+preexisting paths, cleanup/restoration after failed launch, and rejection when
+only an unrelated directory appears, using synthetic directories and settings.
 
 Retain each clean-job `summary.json`, output/error files, static ELF or Mach-O
 and signature facts, synthetic companion bytes and user-directory list beside

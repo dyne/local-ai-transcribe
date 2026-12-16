@@ -56,7 +56,31 @@ jobs:
           path: ${{ runner.temp }}/download
       - name: Exercise installed-content rejection fixtures
         shell: pwsh
-        run: ./tests/native/InstalledContent.ps1 -Work "$env:RUNNER_TEMP/installed-content-fixtures"
+        run: |
+          ./tests/native/InstalledContent.ps1 -Work "$env:RUNNER_TEMP/installed-content-fixtures"
+          ./tests/native/InstalledPreferences.ps1 -Work "$env:RUNNER_TEMP/installed-preference-fixtures"
+      - name: Build native OS path observer outside the application
+        if: runner.os != 'Linux'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $directory="$env:RUNNER_TEMP/qualification-tools"
+          New-Item -ItemType Directory $directory | Out-Null
+          $inputSource=(Resolve-Path tests/native/installed_preferences_probe.cpp).Path
+          if ($IsWindows) {
+            $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $installation=& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Native OS observer requires hosted MSVC.' }
+            Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+            Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+            $probe="$directory/preferences-probe.exe"
+            & cl /nologo /EHsc /std:c++20 $inputSource "/Fe:$probe" "/Fo:$directory/preferences-probe.obj" shell32.lib
+          } else {
+            $probe="$directory/preferences-probe"
+            & /usr/bin/clang++ -x objective-c++ -std=c++20 -framework Foundation $inputSource -o $probe
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Native OS observer compilation failed.' }
+          "QUALIFY_PREFERENCE_PROBE=$probe" >> $env:GITHUB_ENV
       - name: Locate exact retained archive
         shell: pwsh
         env:
@@ -69,7 +93,7 @@ jobs:
         if: runner.os != 'Linux'
         shell: pwsh
         run: |
-          ./tools/native/QualifyInstalledArtifact.ps1 -Archive $env:QUALIFY_ARCHIVE -Work "$env:RUNNER_TEMP/clean-installed" -Revision 02103d515850dae18f04ccdf8e68d062065c974e -Platform '${{ matrix.platform }}' -SHA256 '${{ matrix.sha256 }}'
+          ./tools/native/QualifyInstalledArtifact.ps1 -Archive $env:QUALIFY_ARCHIVE -Work "$env:RUNNER_TEMP/clean-installed" -Revision 02103d515850dae18f04ccdf8e68d062065c974e -Platform '${{ matrix.platform }}' -SHA256 '${{ matrix.sha256 }}' -PreferenceProbe $env:QUALIFY_PREFERENCE_PROBE
       - name: Qualify Linux on an owned X11 display outside source/build
         if: runner.os == 'Linux'
         env:
@@ -98,4 +122,6 @@ jobs:
             ${{ runner.temp }}/clean-installed/*.stdout
             ${{ runner.temp }}/clean-installed/*.stderr
             ${{ runner.temp }}/clean-installed/run/
+            ${{ runner.temp }}/clean-installed/preferences-observed/
+            ${{ runner.temp }}/clean-installed/signatures/
             ${{ runner.temp }}/display/
