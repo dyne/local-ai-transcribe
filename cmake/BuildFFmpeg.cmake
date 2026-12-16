@@ -64,7 +64,7 @@ if(WIN32)
         list(APPEND options "--extra-cflags=-wd4101 -wd4113 -wd4133 -wd4267 -wd4333 -wd4334")
     else()
         # Native UCRT64 MinGW, not the MSYS POSIX ABI or MSVC import libraries.
-        list(APPEND options --arch=x86_64 --target-os=mingw32)
+        list(APPEND options --arch=x86_64 --target-os=mingw32 --extra-cflags=-march=x86-64)
         if(CCACHE)
             list(APPEND options "--cc=${CCACHE} gcc")
         else()

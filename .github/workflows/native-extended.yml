@@ -29,7 +29,7 @@ jobs:
           revision="$(git rev-parse HEAD)"
           [[ $revision =~ ^[0-9a-f]{40}$ ]]
           cmake -DDESTINATION="$(cygpath -m "$work/ffmpeg")" -DTRANSCRIBE_FFMPEG_TOOLCHAIN=mingw -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
-          cmake -S . -B "$work/build" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$(cygpath -m "$work/ffmpeg/install")" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$revision"
+          cmake -S . -B "$work/build" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_FLAGS=-march=x86-64 -DCMAKE_CXX_FLAGS=-march=x86-64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$(cygpath -m "$work/ffmpeg/install")" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$revision"
           cmake --build "$work/build" --parallel 2 --verbose
           cmake -DSOURCE="$(cygpath -m "$PWD")" -DBUILD="$(cygpath -m "$work/build")" -DWORK="$(cygpath -m "$work/profile")" -DPROFILE=production -P tests/native/BuildProfile.cmake
           gcc -v > "$work/toolchain.txt" 2>&1
@@ -92,7 +92,7 @@ jobs:
               suite_status=$?
               trap - EXIT
               mkdir -p "$artifacts"
-              for relative in evidence profile system.txt packages.txt build/CMakeCache.txt build/CMakeFiles/CMakeConfigureLog.yaml build/compile_commands.json ffmpeg/install/build-options.txt; do
+              for relative in evidence profile system.txt packages.txt identity.txt revision.txt build/CMakeCache.txt build/CMakeFiles/CMakeConfigureLog.yaml build/compile_commands.json ffmpeg/install/build-options.txt; do
                 if test -e "$work/$relative"; then
                   mkdir -p "$artifacts/$(dirname "$relative")" || exit 1
                   cp -R "$work/$relative" "$artifacts/$relative" || exit 1
@@ -108,10 +108,16 @@ jobs:
               exit "$suite_status"
             }
             trap export_evidence EXIT
-            revision="$(git rev-parse HEAD)"
-            test "${#revision}" -eq 40
             uname -a > "$work/system.txt"
             pkg info > "$work/packages.txt"
+            id > "$work/identity.txt"
+            # The guest UID differs from the SSHFS checkout owner. Trust only
+            # this exact source path for this process tree, without writing any
+            # system/global Git configuration or accepting other directories.
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD"
+            revision="$(git rev-parse HEAD)"
+            test "${#revision}" -eq 40
+            printf '%s\n' "$revision" > "$work/revision.txt"
             cmake -DDESTINATION="$work/ffmpeg" -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
             cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$work/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$revision"
             cmake --build "$work/build" --parallel 2 --verbose

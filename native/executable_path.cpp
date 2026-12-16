@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "executable_path.hpp"
+#include "native_filesystem.hpp"
 #include <stdexcept>
 #include <cerrno>
 #include <cstdint>
@@ -54,7 +55,7 @@ std::filesystem::path executable_path() {
 #endif
     // Resolve executable symlinks too, matching Path(sys.executable).resolve().
     std::error_code error;
-    auto resolved = std::filesystem::canonical(loaded, error);
+    auto resolved = filesystem_canonical(loaded, error);
     if (error || !resolved.is_absolute())
         throw std::system_error(error ? error : std::make_error_code(std::errc::invalid_argument), "Cannot resolve executable location");
     return resolved;

@@ -3,6 +3,7 @@
 #endif
 #include "hub_download.hpp"
 #include "model_digest.hpp"
+#include "native_filesystem.hpp"
 
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
@@ -90,7 +91,7 @@ fs::path export_path(const std::string& text) {
 }
 void real_directory(const fs::path& path) {
     std::error_code error;
-    const auto status = fs::symlink_status(path, error);
+    const auto status = filesystem_symlink_status(path, error);
     if (!error && fs::exists(status) && (!fs::is_directory(status) || fs::is_symlink(status)))
         throw ModelSetupError("Hub cache directory is not a real directory.");
     fs::create_directories(path);
@@ -456,7 +457,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
         // Check the actual namespace too: e.g. Unicode case aliases on a
         // Windows volume must fail before a later file can overwrite one that
         // was already verified in this private staging directory.
-        if (fs::exists(fs::symlink_status(destination)))
+        if (fs::exists(filesystem_symlink_status(destination)))
             throw ModelSetupError("Colliding file paths in Hub manifest.");
         if (options.observe_activity) options.observe_activity("Downloading model file "
             + std::to_string(downloaded_files + 1) + "/" + std::to_string(files.size()) + " · " + file.name);
@@ -480,15 +481,15 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
             const auto digest = file.digest.empty() ? model_file_digest(local, false) : file.digest;
             const auto blob = cache / "blobs" / digest;
             std::error_code error;
-            const bool valid_blob = fs::is_regular_file(fs::symlink_status(blob, error)) &&
+            const bool valid_blob = fs::is_regular_file(filesystem_symlink_status(blob, error)) &&
                 fs::file_size(blob) == file.size && model_file_digest(blob, file.git_blob && !file.digest.empty()) == digest;
             if (valid_blob) fs::remove(local);
             else replace_file(local, blob);
             fs::create_symlink(blob.lexically_relative((published / file.relative).parent_path()), local);
         }
 #endif
-        if (fs::exists(fs::symlink_status(published))) {
-            if (fs::is_symlink(fs::symlink_status(published))) throw ModelSetupError("Snapshot destination is a symlink.");
+        if (fs::exists(filesystem_symlink_status(published))) {
+            if (fs::is_symlink(filesystem_symlink_status(published))) throw ModelSetupError("Snapshot destination is a symlink.");
             fs::rename(published, cache / (".native-partial-backup-" + nonce()));
         }
         fs::rename(snapshot, published);
@@ -529,7 +530,7 @@ GgmlModelArtifact download_hub_ggml(const GgmlModelIdentity& identity, const fs:
     verification.observe_activity=options.observe_activity;
     const auto cached=[&]() -> std::optional<GgmlModelArtifact> {
         std::error_code ec;
-        if (!fs::exists(fs::symlink_status(published,ec))) return {};
+        if (!fs::exists(filesystem_symlink_status(published,ec))) return {};
         return resolve_ggml_model({ggml_model_selector(identity),"CPU",{},true},env,
                                  std::span(&identity,1),verification);
     };
@@ -564,7 +565,7 @@ GgmlModelArtifact download_hub_ggml(const GgmlModelIdentity& identity, const fs:
         real_directory(cache/"snapshots"); real_directory(published.parent_path());
         replace_file(temporary,published);
         if (options.observe_progress) options.observe_progress(filename,identity.bytes,identity.bytes);
-        verified.path=fs::canonical(published); verified.source="hf-cache";
+        verified.path=filesystem_canonical(published); verified.source="hf-cache";
         if (options.observe_activity) options.observe_activity("Model ready: "+std::string(identity.name));
         return verified;
     } catch (...) {

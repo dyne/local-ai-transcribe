@@ -1,4 +1,5 @@
 #include "ggml_models.hpp"
+#include "FilesystemFixtures.hpp"
 #include "model_digest.hpp"
 #include <array>
 #include <filesystem>
@@ -119,7 +120,7 @@ void run(std::string_view name, const fs::path& root) {
         fs::create_directories(snapshot);
         const auto target=name=="escaped_link" ? root/"external.bin" : snapshot.parent_path().parent_path()/"blobs"/"fixture";
         if(name!="broken_link") write(target,large);
-        fs::create_symlink(fs::relative(target,snapshot),cached);
+        filesystem_fixture::symlink(fs::relative(target,snapshot),cached);
         if(name=="blob_link") require(resolve().path==fs::canonical(target),"Hub blob symlink");
         else fails(name=="broken_link" ? "absent" : "escapes");
     } else throw std::runtime_error("unknown case");

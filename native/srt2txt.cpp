@@ -1,4 +1,5 @@
 #include "srt2txt.hpp"
+#include "native_filesystem.hpp"
 #include "srt2txt_data.hpp"
 #include "path_casefold.hpp"
 #include "transcript_output.hpp"
@@ -170,7 +171,7 @@ bool line(std::istream& input, std::string& out) {
     return !out.empty();
 }
 bool convert_file(const fs::path& source, const fs::path& target, bool recursive) {
-    if (fs::weakly_canonical(source) == fs::weakly_canonical(target)) throw std::runtime_error("Input and output paths must be different.");
+    if (filesystem_weakly_canonical(source) == filesystem_weakly_canonical(target)) throw std::runtime_error("Input and output paths must be different.");
     auto output = TranscriptOutput::open(target, false, recursive, [] { throw std::runtime_error("Output file already exists."); return false; });
     if (!output) return false;
     std::ifstream input(source, std::ios::binary);
@@ -187,11 +188,11 @@ bool srt_extension(const fs::path& source) {
         (extension[3] == 't' || extension[3] == 'T');
 }
 void visit(const fs::path& root, std::set<fs::path>& visited, int& status, std::ostream& errors) {
-    if (!visited.insert(fs::canonical(root)).second) return;
+    if (!visited.insert(filesystem_canonical(root)).second) return;
     std::vector<fs::path> directories, files;
     for (const auto& entry : fs::directory_iterator(root)) {
         check_interrupt();
-        if (entry.is_symlink()) continue;
+        if (filesystem_is_symlink(entry.path())) continue;
         if (entry.is_directory()) directories.push_back(entry.path());
         else if (entry.is_regular_file() && srt_extension(entry.path())) files.push_back(entry.path());
     }

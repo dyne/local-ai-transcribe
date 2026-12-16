@@ -58,3 +58,20 @@ completion, with partial runs marked `exit=-1`, so failure artifacts retain the
 last observed state. After the container exits, CI makes only retained evidence
 and profile diagnostics readable by the host uploader. This handoff cannot
 turn a failed application/test step into a pass.
+
+MinGW's libstdc++16 Windows implementation does not supply symlink creation
+and treats `lstat` as `stat`. The application therefore uses native UTF-16
+handle-based canonical paths and reparse-tag link status on MinGW for cache
+boundaries, recursive discovery, source identity and output protection. Other
+toolchains retain their standard filesystem implementation. Test fixtures use
+real Windows symbolic links and directory `FILETIME` updates; they retain all
+link/escape/cache-order assertions and require successful execution in CI.
+Diagnostic comparisons normalize native separators while preserving UTF-8.
+The recorded MSYS2 GCC16 configuration defaults to `nocona`; the MinGW CI
+build explicitly passes `-march=x86-64` to C/C++ and FFmpeg so the compiler
+default does not silently raise the selected SSE2 baseline.
+
+The FreeBSD guest trusts only the exact SSHFS source checkout through scoped
+Git process configuration. It writes no system/global trust configuration.
+Environment/identity diagnostics precede revision discovery, and the exact
+revision plus diagnostics are exported on failure from the native work tree.

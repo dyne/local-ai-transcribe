@@ -1,5 +1,6 @@
 #include "ggml_models.hpp"
 #include "model_digest.hpp"
+#include "native_filesystem.hpp"
 #include <algorithm>
 #include <array>
 #include <fstream>
@@ -40,11 +41,11 @@ GgmlModelArtifact verify(const fs::path& file, const GgmlModelIdentity& model,
     if (options.check_cancelled) options.check_cancelled();
     if (options.observe_activity) options.observe_activity("Model verification: " + std::string(model.name));
     std::error_code ec;
-    const auto canonical=fs::canonical(file,ec);
+    const auto canonical=filesystem_canonical(file,ec);
     if (ec || !fs::is_regular_file(canonical,ec) || ec)
         throw ModelSetupError("Selected GGML model is absent or not a readable regular file.");
     if (!cache.empty()) {
-        const auto boundary=fs::canonical(cache,ec);
+        const auto boundary=filesystem_canonical(cache,ec);
         if (ec || !within(canonical,boundary))
             throw ModelSetupError("Selected GGML cache file escapes its repository cache.");
     }
@@ -108,14 +109,14 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
     } else {
         const auto bundled=request.base_dir/utf8(selected->filename);
         std::error_code ec;
-        if (fs::exists(fs::symlink_status(bundled,ec))) return verify(bundled,*selected,"bundled",{},options);
+        if (fs::exists(filesystem_symlink_status(bundled,ec))) return verify(bundled,*selected,"bundled",{},options);
     }
     auto repo="models--"+std::string(selected->repo);
     repo.replace(repo.find('/'),1,"--");
     const auto root=hf_cache_root(env)/utf8(repo);
     const auto file=root/"snapshots"/utf8(selected->revision)/utf8(selected->filename);
     std::error_code ec;
-    if (fs::exists(fs::symlink_status(file,ec))) return verify(file,*selected,"hf-cache",root,options);
+    if (fs::exists(filesystem_symlink_status(file,ec))) return verify(file,*selected,"hf-cache",root,options);
     const bool offline=request.offline || hub_offline(env);
     if (!offline && options.download) {
         const auto downloaded=options.download(*selected);

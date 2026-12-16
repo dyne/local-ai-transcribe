@@ -2,6 +2,8 @@
 #define NOMINMAX
 #endif
 #include "hub_download.hpp"
+#include "FilesystemFixtures.hpp"
+#include "native_filesystem.hpp"
 #include "model_digest.hpp"
 #include "production_setup.hpp"
 #include <nlohmann/json.hpp>
@@ -270,7 +272,7 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
     write(repository/"refs/main","old");
     if(scenario=="ggml_unsafe_cache") {
         fs::create_directory(root/"external");
-        fs::create_directory_symlink(root/"external",repository/"snapshots"/revision);
+        filesystem_fixture::symlink(root/"external",repository/"snapshots"/revision,true);
     }
     if(scenario=="ggml_shared_setup" || scenario=="ggml_shared_cancel") {
         // Exercise the same default resolver/downloader composition as the
@@ -522,9 +524,9 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
             require(model_file_digest(result->path/path_utf8(name),name!="openvino_encoder_model.bin")==
                 model_bytes_digest(bytes,name!="openvino_encoder_model.bin"),"matching downloaded content digests");
 #ifdef _WIN32
-            require(!fs::is_symlink(result->path/path_utf8(name)),"Windows copied snapshots");
+            require(!filesystem_is_symlink(result->path/path_utf8(name)),"Windows copied snapshots");
 #else
-            require(fs::is_symlink(result->path/path_utf8(name)),"POSIX blob snapshots");
+            require(filesystem_is_symlink(result->path/path_utf8(name)),"POSIX blob snapshots");
 #endif
         }
         const auto before=traces.size();const auto warm=download_hub_export(repo,cache,token,settings);

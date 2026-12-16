@@ -1,4 +1,5 @@
 #include "resume.hpp"
+#include "native_filesystem.hpp"
 #include "checkpoint_time.hpp"
 #include "cli.hpp"
 #include "transcript_output.hpp"
@@ -19,7 +20,7 @@ TranscriptStamp stamp(const fs::path& path) {
     const auto size = fs::file_size(path);
     std::uint64_t hash = 14695981039346656037ULL;
     const auto mix = [&](unsigned char byte) { hash = (hash ^ byte) * 1099511628211ULL; };
-    for (auto c : fs::weakly_canonical(path).generic_u8string()) mix(static_cast<unsigned char>(c));
+    for (auto c : filesystem_weakly_canonical(path).generic_u8string()) mix(static_cast<unsigned char>(c));
     std::array<char,4096> bytes;
     const auto read = static_cast<std::streamsize>(std::min<std::uintmax_t>(size,bytes.size()));
     std::ifstream in(path,std::ios::binary);
@@ -72,7 +73,7 @@ bool valid_progress(const ResumePoint& point, std::uintmax_t output_bytes) {
         point.last_end_ms / 1000. <= point.seconds + .001;
 }
 bool plain(const fs::path& path) {
-    return fs::is_regular_file(fs::symlink_status(path)) && fs::hard_link_count(path) == 1;
+    return fs::is_regular_file(filesystem_symlink_status(path)) && fs::hard_link_count(path) == 1;
 }
 bool number(std::string_view text, unsigned& result) {
     const auto parsed = std::from_chars(text.data(), text.data() + text.size(), result);
@@ -186,7 +187,7 @@ std::optional<ResumePoint> find_resume(const fs::path& source, const fs::path& t
                                        std::optional<double> duration, std::function<void()> check) {
     if (!plain(target)) return {};
     const auto metadata = checkpoint_path(target);
-    if (fs::exists(fs::symlink_status(metadata))) {
+    if (fs::exists(filesystem_symlink_status(metadata))) {
         if (!plain(metadata) || fs::file_size(metadata) > 512) return {};
         std::ifstream file(metadata,std::ios::binary);
         std::array<char,513> record{};
@@ -249,7 +250,7 @@ void save_resume(const TranscriptStamp& source, const fs::path& target, const Re
     const auto out = stamp(target);
     if (!valid_progress(point,out.bytes)) throw std::invalid_argument("Invalid checkpoint source progress.");
     const auto path = checkpoint_path(target);
-    if (fs::exists(fs::symlink_status(path))) {
+    if (fs::exists(filesystem_symlink_status(path))) {
         if (!plain(path) || fs::file_size(path) > 512) throw std::runtime_error("Checkpoint path is occupied.");
         std::ifstream old(path);
         std::string key;
