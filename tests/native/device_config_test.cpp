@@ -129,7 +129,9 @@ void run(const std::string& name,const fs::path& root) {
         input["pipeline_errors"]={"NPU initialization rejected","GPU initialization rejected"};
         if(name=="exhausted")input["pipeline_errors"]={"npu failed","gpu failed","cpu static failed","cpu fallback failed"};
         if(name=="fallback_model") {
-            input["model"]=text(root/"bundle/whisper-large-v3-turbo-int8-ov");
+            // Explicit requests keep their bytes; resolved paths may use
+            // native separators and omit '.' while identifying the same file.
+            input["model"]=text(root/"bundle/./whisper-large-v3-turbo-int8-ov");
         }
         const auto result=observe(input);const auto calls=events(result,"pipeline");
         require(calls.size()==(name=="explicit_failure"?1u:name=="exhausted"?4u:3u),"one attempt per requested available kind plus CPU static retry");
@@ -146,8 +148,16 @@ void run(const std::string& name,const fs::path& root) {
                 messages.find("Device fallback: GPU -> CPU")!=std::string::npos &&
                 messages.find("encoder/decoder placement unverified")!=std::string::npos,"truthful fallback and placement diagnostics");
             require(messages.find("NPU initialization rejected")!=std::string::npos,"initialization failure reported");
-            if(name=="fallback_model")for(const auto& call:calls)
-                require(call.at("model")==input.at("model"),"explicit model identity survives fallback");
+            if(name=="fallback_model") {
+                const auto requests=events(result,"model");
+                require(requests.size()==3,"explicit model resolved once per attempted device");
+                for(std::size_t i=0;i<requests.size();++i) {
+                    require(requests[i].at("model")==input.at("model") &&
+                        requests[i].at("selected")==calls[i].at("device"),"exact explicit model request survives every device attempt");
+                    require(fs::equivalent(utf8_path(calls[i].at("model").get<std::string>()),
+                        utf8_path(input.at("model").get<std::string>())),"explicit model filesystem identity survives fallback");
+                }
+            }
             else require(calls[0].at("model")!=calls[1].at("model") && calls[1].at("model")==calls[2].at("model"),"default models follow attempted device");
         }
         // Failure to resolve the requested model on a later device must not
