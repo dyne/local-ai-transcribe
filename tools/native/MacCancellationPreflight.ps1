@@ -15,6 +15,9 @@ function Capture([string]$Name, [string]$Program, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Toolchain preflight failed ($LASTEXITCODE): $Program $Arguments" }
 }
 Capture xcode xcodebuild @('-version')
+if ((Get-Content -Raw "$Evidence/xcode.stdout") -notmatch '(?m)^Xcode 26(?:\.|\s|$)') {
+    throw 'Arm packaging requires the supported image-default Xcode major26; inspect toolchain evidence.'
+}
 Capture sdk-version xcrun @('--sdk','macosx','--show-sdk-version')
 Capture sdk-path xcrun @('--sdk','macosx','--show-sdk-path')
 Capture compiler-path xcrun @('--find','clang++')

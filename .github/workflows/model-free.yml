@@ -73,11 +73,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, macos-26-intel, windows-2025]
+        os: [ubuntu-24.04, macos-26, macos-26-intel, windows-2025]
         include:
           - os: ubuntu-24.04
             arch: x86_64
-          - os: macos-15
+          - os: macos-26
             arch: arm64
           - os: macos-26-intel
             arch: x86_64
@@ -100,13 +100,14 @@ jobs:
           done
           brew list --versions openssl@3 || brew install openssl@3
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
-      - name: Select installed Arm Xcode and verify C++20 cancellation
+      - name: Validate image-default Arm Xcode and C++20 cancellation
         if: runner.os == 'macOS' && matrix.arch == 'arm64'
         shell: pwsh
         env:
-          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
           MACOSX_DEPLOYMENT_TARGET: '15.0'
         run: |
+          $env:DEVELOPER_DIR = (& xcode-select -p).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $env:DEVELOPER_DIR) { throw 'Cannot resolve image-default Xcode.' }
           ./tools/native/MacCancellationPreflight.ps1 -Evidence "$env:RUNNER_TEMP/arm-toolchain"
           "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
           "MACOSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET" >> $env:GITHUB_ENV

@@ -1,7 +1,7 @@
 # Windows and macOS production package contracts
 
 The standard `model-free.yml` production matrix uses native Windows MSVC x64,
-macOS Arm64 (`macos-15`) and macOS Intel (`macos-26-intel`) runners. All build GUI ON production, then execute
+macOS Arm64 (`macos-26`) and macOS Intel (`macos-26-intel`) runners. All build GUI ON production, then execute
 the full exact model-free inventory: Windows198 and macOS200, with no macOS
 exclusions. Linux production/musl defaults are separate and unchanged. No
 workflow acquires, initializes or transcribes real model weights.
@@ -14,17 +14,22 @@ curl macro creates cache strings, so parent normal variables alone do not
 enforce that policy. HTTPS/OpenSSL and strict runtime ownership checks remain
 enabled; unowned Homebrew libraries are not copied as a workaround.
 
-Only the Arm package lane selects the runner's installed Xcode 26.3 through
-`DEVELOPER_DIR` and its resolved C/C++ compilers. The dated macos-15 Arm image
-defaults to Xcode 16.4, whose libc++ omits the required C++20 cancellation types
-without experimental switches. Xcode 26 supplies them without that switch.
+Only the Arm package lane resolves the image-default Xcode through
+`xcode-select -p`, validates major26 and exports `DEVELOPER_DIR` plus its
+resolved C/C++ compilers. It uses no hardcoded Xcode installation path or
+fallback. Xcode26 supplies the required C++20 cancellation types without
+experimental switches. The former `macos-15` route twice canceled without
+acquiring a runner; the alternate standard `macos-26` route still must execute
+all native package gates. Artifact labels consequently use `production-macos-26`.
 Before dependency builds, the Arm lane logs Xcode, SDK, compiler and actual
 host runtime, then compiles, links and runs `stop_source`, `stop_token` and
 `jthread` cancellation with a ten-second process bound. The explicit deployment
 target is 15.0; this is a build target, while execution evidence applies to the
 actual hosted macOS version. Package load-command metadata records the actual
 SDK/minimum version. Intel packaging and the independent diagnostic keep their
-existing defaults. No cancellation implementation or test inventory changes.
+existing defaults. This route executes on the actual hosted macOS26 version;
+the 15.0 deployment target does not establish a macOS15 runtime test.
+No cancellation implementation or test inventory changes.
 
 `BuildDesktopRelease.ps1` reuses `BuildProductionProfile.ps1` and the existing
 `native-package` target. Windows keeps `local-ai-transcribe-windows-x64.zip`.
