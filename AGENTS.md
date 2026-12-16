@@ -98,6 +98,16 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   IDs, while production accepts exact local GGML files or repo@revision/filename.
 - Legacy Windows default devices: NPU,GPU,CPU. Default NPU model:
   OpenVINO/whisper-large-v3-turbo-int8-ov; GPU/CPU: OpenVINO/whisper-tiny-fp16-ov.
+  Probe OpenVINO visibility and try available requested device kinds in order
+  after initialization failure only; retain CPU's static-property retry. Never
+  change an explicit model, fall back outside the requested order, or retry
+  after interruption/model-resolution/cache failure. Log each initialization
+  failure, fallback, final target and model. Production is CPU only with GPU/NPU
+  offload disabled; device listing describes usable build capabilities. An
+  OpenVINO target is not measured encoder/decoder placement or acceleration.
+  Desktop engine fields use only the post-setup `runtime_ready` notification;
+  tentative model/device callbacks update preparation activity/logs. Failed or
+  stopped preparation must leave the confirmed engine empty.
 - Print selected device and resolved model path to stderr.
 - Load one runtime per batch, reset preprocessing per file, continue after file
   errors, and return nonzero if any file fails.

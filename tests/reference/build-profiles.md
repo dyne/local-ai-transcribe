@@ -219,16 +219,16 @@ Linux and Windows production lanes additionally launch the staged executable
 with synthetic missing, legacy IR and invalid-GGML files (seven total checks).
 Each must report the actionable identity error before the pending engine
 refusal and leave transcripts absent. The graph requires the production
-factory's shared resolver link. Four synthetic factory CTest cases also
+factory's shared resolver link. Five synthetic factory CTest cases also
 exercise successful resolution, CLI diagnostics and desktop observers before
 the pending refusal. No valid real weights are supplied. On macOS, the known
 executable-location blocker prevents non-help entrypoint setup until L6;
 its four-check staging portion records this unsupported setup launch explicitly.
-The separate CTest portion still requires all 191 applicable injected/model-free
-tests out of 193 registered, including all shared-job decoder/output/cancellation
+The separate CTest portion still requires all 197 applicable injected/model-free
+tests out of 199 registered, including all shared-job decoder/output/cancellation
 cases. Only `cli_executable_location` and `installed_process_observation` are
 explicitly excluded with source-bound reasons/owners, never counted as passes.
-Linux production executes 194 CTests; Windows executes 191. The preview-only
+Linux production executes 200 CTests; Windows executes 197. The preview-only
 cached-model guard remains required in Linux preview, not production.
 See `ci-baseline.md` for exact inventories and evidence boundaries.
 

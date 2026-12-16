@@ -92,7 +92,8 @@ options:
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
 )";
 #else
-    else out << "  --model MODEL         Exact local GGML file or pinned repo@revision/filename; fetch only that file if absent.\n"
+    else out << "  --device DEVICE       Preference order or 'list'; this build supports CPU only.\n"
+                "  --model MODEL         Exact local GGML file or pinned repo@revision/filename; fetch only that file if absent.\n"
                 "  --offline             Resolve only local/shared-cache weights; never fetch.\n"
                 "  --language LANGUAGE   Auto detection (default), language code or legacy <|code|> token.\n"
                 "  CPU transcription uses verified GGML models and segment timestamps.\n";
@@ -506,7 +507,10 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 std::ostringstream line; line << "[transcribe t+" << std::fixed << std::setprecision(2) << elapsed << "s] " << message << '\n'; errors << line.str();
             } else if (!observer.runtime_message && (message.starts_with("Model discovery") ||
                        message.starts_with("Model fetching") || message.starts_with("Model verification") ||
-                       message.starts_with("Model ready") || message.starts_with("Model failure"))) {
+                       message.starts_with("Model ready") || message.starts_with("Model failure") ||
+                       message.starts_with("Requested device order:") || message.starts_with("Available devices:") ||
+                       message.starts_with("Backend:") || message.starts_with("Device ") ||
+                       message.starts_with("Acceleration:"))) {
                 errors << message << '\n' << std::flush;
             }
         };
@@ -533,6 +537,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             if (observer.device) observer.device(runtime.device);
             const auto label = runtime.model_label.empty() ? path_text(runtime.model.filename()) : runtime.model_label;
             if (options.runtime.on_model_selected) options.runtime.on_model_selected(runtime.device, label);
+            if (observer.runtime_ready) observer.runtime_ready(runtime.device, label);
             errors << "Using device: " << runtime.device << "\nSelected model: " << label
                    << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
         }

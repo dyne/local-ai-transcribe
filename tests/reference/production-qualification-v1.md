@@ -147,3 +147,53 @@ checks the actual referenced bytes, both tier matrices, original comparison,
 stop/batch results and all limits before signing off the exact artifact/source.
 CPU results establish no NPU/GPU/Metal placement or acceleration. This procedure
 does not authorize publication, distribution signing or a public release.
+
+## Human accelerator qualification matrix
+
+This matrix is preparation for the human after terminal review, not permission
+for assistants or CI to run models. All rows remain pending. The current
+production artifact disables whisper.cpp GPU offload and supports CPU only;
+its `--device list` describes that usable build capability, not installed host
+hardware. OpenVINO enumeration describes plugin/driver visibility; successful
+pipeline initialization identifies a requested target, not full graph placement.
+
+| Hardware / profile | Current state | Evidence required before an acceleration/parity claim |
+| --- | --- | --- |
+| Windows x64, Intel NPU, legacy-windows | Retained reference path; real run pending | Exact reviewed ZIP/executable/DLL hashes, OpenVINO/GenAI/plugin versions, Intel CPU/NPU model and driver; successful explicit NPU initialization plus separately observed encoder and decoder placement. |
+| Apple Silicon, Metal, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact arm64 artifact and pinned backend/build flags, Metal device/OS/driver identity, usable device enumeration and actual graph placement; never label a CPU run Metal. Existing macOS application blockers remain. |
+| Linux, available GPU, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact artifact and backend/dependency hashes, GPU vendor/model/driver/runtime, build flags, usable device enumeration, actual encoder/decoder placement and any CPU fallback. Local supervised work stays preview only. |
+
+For every future accelerator artifact, freeze its full source SHA, GUI-enabled
+build profile, package/application/companion and all sidecar hashes before any
+run. Use the exact GGML files/revision/bytes/hashes above for comparisons when
+the format permits. OpenVINO IR is a separate export: freeze the immutable
+repository revision and every file hash independently before running. The
+original tiny CPU export is pinned in `corpus-v1.json`; that export is not the
+NPU turbo default. The NPU export's immutable identity and placement-capable
+measurement tool are not supplied by this migration and remain human inputs.
+Do not silently substitute default models or treat different weights/precision
+as a matched speed comparison.
+
+Retain raw application stderr/session log and independent native backend
+profiling/device traces with exact tool versions, commands and UTC times.
+Record requested order, enumerated capabilities, each initialization failure,
+CPU static-property retry, selected target and resolved model/cache identity.
+Record encoder, decoder and transfer/CPU stages separately with the observation
+method; mark unobservable placement unknown. Core/plugin defaults or a
+`use_gpu` setting alone do not prove execution placement. Never initialize
+real weights solely to probe capabilities in supervised validation.
+
+On the same physical machine and matched weights/settings/corpus, measure
+offline cold/warm initialization and complete transcription wall time, RTF,
+peak memory, stop/resume and the frozen quality limits above; report acquisition
+separately. Keep failures and requested-device refusal cases. Test explicit
+device requests and requested-order fallback without concealing failures;
+record any fallback model change separately. The desktop slow-NPU warning
+uses measured in-flight source audio and active inference time only after its
+20-second grace period and >=80% inference duty, below 0.4x. It is an observed
+session pace warning, not a hardware benchmark or proof of NPU graph placement.
+Do not derive it from simulated capability, build flags or unrelated machines.
+
+Missing accelerator artifacts, placement traces or hardware stay blocked/pending
+matrix entries. Model-free contracts prove selection/reporting and refusal
+semantics only; human evidence establishes actual acceleration and quality.

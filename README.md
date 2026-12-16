@@ -263,7 +263,15 @@ of quiet or sparse dialogue. Override these with `--vad-mode` and
 .\local-ai-transcribe.exe movie.mp4 --offline --model .\whisper-tiny-fp16-ov
 ```
 
-The default device order is `NPU,GPU,CPU`, selecting the first available device.
+The legacy Windows default device order is `NPU,GPU,CPU`. The application probes
+OpenVINO's available devices, then tries initialization in the requested order.
+Initialization failures and fallback are reported on stderr and in the desktop
+log. A single explicit device never falls back to another device. Model resolution
+or cache errors stop setup; explicit models are preserved across device attempts.
+The final device/model report describes the pipeline that initialized; an NPU
+target alone does not establish encoder/decoder placement or a speedup.
+The production whisper.cpp artifact currently lists and supports CPU only,
+with GPU/NPU offload disabled, regardless of host hardware.
 Default models are:
 
 | Selected device | Hugging Face model |

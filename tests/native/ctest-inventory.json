@@ -5,6 +5,7 @@
     "common": [
       "cli_batch", "cli_executable_location", "cli_help", "cli_lifecycle", "cli_option_values", "cli_overwrite", "cli_parse", "cli_profile", "cli_profile_alias", "cli_recursive", "cli_unicode_casefold",
       "device_cache_failure", "device_cache_layouts", "device_cache_unicode", "device_cpu_both_fail", "device_cpu_retry", "device_cpu_static", "device_default_cpu", "device_default_gpu", "device_default_npu", "device_duplicates", "device_gpu_no_retry", "device_list", "device_list_empty", "device_model_failure", "device_no_devices", "device_npu_bounds", "device_npu_no_retry", "device_offline_model_miss", "device_order", "device_parse_empty", "device_parse_invalid", "device_parse_qualified", "device_prepare_order", "device_qualified_cpu", "device_qualified_gpu", "device_qualified_npu", "device_unavailable",
+      "device_ordered_fallback", "device_explicit_failure", "device_exhausted", "device_fallback_model", "device_query_failure", "ggml_setup_devices",
       "ffmpeg_pinned_sdk_layout",
       "hub_ggml_unicode_child",
       "hub_ggml_shared_cancel", "hub_ggml_shared_setup",

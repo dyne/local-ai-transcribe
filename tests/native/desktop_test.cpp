@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <numbers>
 #include <sstream>
@@ -308,6 +309,83 @@ void resume_contract(const fs::path& root) {
     }
 }
 
+void confirmed_engine_contract(const fs::path& root) {
+    using namespace std::chrono_literals;
+    fs::create_directories(root);
+    // Both waits are bounded. Release on every assertion/error before Job's
+    // joining destructor, so a failed precondition cannot strand its worker.
+    struct Gate {
+        std::promise<void> entered, release;
+        std::shared_future<void> released = release.get_future().share();
+        bool opened = false;
+        void open() { if (!opened) { opened=true;release.set_value(); } }
+        ~Gate() { open(); }
+    };
+    for (const auto* outcome : {"fallback", "failed", "stopped"}) {
+        const auto media=root/(std::string(outcome)+".wav");
+        constexpr std::array<unsigned char,44> header{
+            'R','I','F','F',164,2,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,
+            1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0,'d','a','t','a',128,2,0,0};
+        { std::ofstream out(media,std::ios::binary);
+          out.write(reinterpret_cast<const char*>(header.data()),header.size());
+          const std::array<char,640> silence{};out.write(silence.data(),silence.size()); }
+        Gate gate;
+        auto entered=gate.entered.get_future();
+        std::vector<std::string> attempts;
+        Job job;
+        struct ReleaseBeforeJoin { Gate& gate; ~ReleaseBeforeJoin() { gate.open(); } } cleanup{gate};
+        const CliRuntimeFactory factory=[&](const CliOptions& options,const RuntimeLogger& log,const PreparationStarted& preparing) {
+            const auto setup=prepare_whisper_runtime(options.runtime,[]{return std::vector<std::string>{"NPU","GPU","CPU"};},
+                [&](const auto&) { return ModelArtifact{root/"synthetic-model","fixture",{}}; },
+                [&](const PipelineAttempt& attempt) {
+                    attempts.push_back(attempt.device);
+                    const auto tentative=job.snapshot();
+                    require(tentative.device.empty() && tentative.model.empty(),"preparation exposed a confirmed desktop engine");
+                    if(attempts.size()==1) {
+                        gate.entered.set_value();
+                        require(gate.released.wait_for(5s)==std::future_status::ready,"fixture release timed out");
+                    }
+                    if(std::string_view(outcome)=="failed" ||
+                        (std::string_view(outcome)=="fallback" && attempt.device=="NPU"))
+                        throw std::runtime_error("synthetic initialization failure");
+                },[&](auto){return path_text(root);},[](const auto&){},log,
+                [&](const PipelineEvent& event){
+                    if(!event.error) { preparing(event.attempt.device);log("Loading synthetic model on "+event.attempt.device); }
+                });
+            return CliRuntime{setup.device.selected,setup.model.path,
+                [](const auto&,const auto&,auto&,const auto& emit,const auto& progress,const auto& stage) {
+                    stage("inference");emit({.001,.015,"Injected speech"});progress(.02,.02);return FileResponse{};
+                },"fixture-"+setup.device.selected};
+        };
+        job.start(media,root,false,TranscriptFormat::srt,{1,false},factory);
+        const auto observed=entered.wait_for(5s);
+        if(observed!=std::future_status::ready) { job.stop();gate.open(); }
+        require(observed==std::future_status::ready,"preparation gate was not reached");
+        const auto preparing=job.snapshot();
+        require(preparing.state==RunState::running && preparing.device.empty() && preparing.model.empty() &&
+                preparing.activity.find("NPU")!=std::string::npos,"attempt must be preparation activity only");
+        if(std::string_view(outcome)=="stopped")job.stop();
+        gate.open();
+        const auto deadline=std::chrono::steady_clock::now()+5s;
+        while(job.snapshot().state==RunState::running && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::sleep_for(2ms);
+        const auto terminal=job.snapshot();
+        require(terminal.state!=RunState::running,"released desktop worker did not settle");
+        const bool succeeded=std::string_view(outcome)=="fallback";
+        require(terminal.state==(succeeded?RunState::finished:std::string_view(outcome)=="stopped"?RunState::stopped:RunState::failed),"wrong preparation outcome");
+        require(terminal.warning.empty(),"preparation hints produced an NPU pace warning");
+        if(succeeded) {
+            require(attempts==std::vector<std::string>{"NPU","GPU"} && terminal.device=="GPU" && terminal.model=="fixture-GPU", "confirmed engine differs from successful fallback");
+            require(fs::exists(root/"fallback.srt") && terminal.output_path==path_text(root/"fallback.srt"),"injected output differs from advertised path");
+        }else {
+            require(terminal.device.empty() && terminal.model.empty(),"failed/stopped preparation retained a confirmed engine");
+            require(!fs::exists(root/(std::string(outcome)+".srt")),"failed/stopped preparation emitted output");
+        }
+        const auto logs=job.log();
+        require(std::any_of(logs.entries.begin(),logs.entries.end(),[](const auto& entry){return entry.text.find("Model attempt:")!=std::string::npos;}),"attempted model missing from desktop log");
+    }
+}
+
 void preview_contract(const fs::path& root) {
     fs::create_directories(root);
     // Generate 20 ms of PCM silence without committing a media fixture.
@@ -404,6 +482,7 @@ int main(int argc, char** argv) {
             fs::remove_all(root);
             batch_contract(root);
             resume_contract(root / "resume");
+            confirmed_engine_contract(root / "confirmed-engine");
             if constexpr (native_media_preview) preview_contract(root / "preview");
         }
     } catch (const std::exception& error) {

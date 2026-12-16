@@ -82,6 +82,7 @@ PipelineAttempt create_pipeline_with_retry(const fs::path& model,const std::stri
     PipelineAttempt attempt{model,selected,cache,true};
     if(observer)observer({attempt,std::nullopt});
     try {construct(attempt);return attempt;}
+    catch(const Interrupted&) { throw; }
     catch(const std::exception& error) {
         if(observer)observer({attempt,std::string(error.what())});
         if(selected!="CPU")throw ModelSetupError(pipeline_error(selected,error.what()));
@@ -89,6 +90,7 @@ PipelineAttempt create_pipeline_with_retry(const fs::path& model,const std::stri
     attempt.cache_dir=cache/"fallback";attempt.static_pipeline=false;
     if(observer)observer({attempt,std::nullopt});
     try {construct(attempt);return attempt;}
+    catch(const Interrupted&) { throw; }
     catch(const std::exception& error) {
         if(observer)observer({attempt,std::string(error.what())});
         throw ModelSetupError(pipeline_error(selected,error.what()));
@@ -98,22 +100,61 @@ RuntimeSetup prepare_whisper_runtime(const RuntimeRequest& request,const DeviceQ
     const ModelResolver& resolve_model,const PipelineConstructor& construct,
     const ModelEnvironment& environment,const CachePreparation& prepare_cache,
     const RuntimeLogger& logger,const PipelineObserver& observer) {
-    const auto selection=resolve_device_selection(request.device_preference,query);
-    if (request.on_model_selected)
-        request.on_model_selected(selection.selected, request.model_arg.value_or("OpenVINO/" + default_whisper_model_name(selection.selected)));
-    const auto model=resolve_model({request.model_arg,selection.selected,request.base_dir,request.offline});
-    const auto cache=compiled_model_cache_dir(selection.selected,environment);
-    try {
-        if(prepare_cache)prepare_cache(cache);else fs::create_directories(cache);
-    }catch(const fs::filesystem_error& error) {
-        throw ModelSetupError("Cannot create model compilation cache.\nCache directory: "+text(cache)+"\nFilesystem error: "+error.what());
+    auto selection=resolve_device_selection(request.device_preference,query);
+    std::vector<std::string> candidates;
+    for (const auto& wanted : selection.requested) {
+        const bool available = std::any_of(selection.available.begin(), selection.available.end(),
+            [&](const auto& device) { return device == wanted || device.starts_with(wanted + "."); });
+        if (available && std::find(candidates.begin(), candidates.end(), wanted) == candidates.end())
+            candidates.push_back(wanted);
     }
-    if(logger)logger("Compilation cache: "+text(cache));
-    const auto pipeline=create_pipeline_with_retry(model.path,selection.selected,cache,construct,observer);
-    if(logger) {
-        logger("Requested device order: "+join(selection.requested));logger("Backend: openvino");
-        logger("Selected device: "+selection.selected);logger("Model directory: "+text(model.path));
+    if (logger) {
+        logger("Requested device order: " + join(selection.requested));
+        logger("Available devices: " + join(selection.available));
+        logger("Backend: openvino");
     }
-    return {selection,model,cache,pipeline};
+    std::string failures;
+    for (std::size_t index = 0; index < candidates.size(); ++index) {
+        selection.selected = candidates[index];
+        if (logger) logger("Device attempt: " + selection.selected);
+        if (request.on_model_selected)
+            request.on_model_selected(selection.selected, request.model_arg.value_or("OpenVINO/" + default_whisper_model_name(selection.selected)));
+        const auto model=resolve_model({request.model_arg,selection.selected,request.base_dir,request.offline});
+        const auto cache=compiled_model_cache_dir(selection.selected,environment);
+        try {
+            if(prepare_cache)prepare_cache(cache);else fs::create_directories(cache);
+        }catch(const fs::filesystem_error& error) {
+            throw ModelSetupError("Cannot create model compilation cache.\nCache directory: "+text(cache)+"\nFilesystem error: "+error.what());
+        }
+        if(logger)logger("Compilation cache: "+text(cache));
+        PipelineAttempt pipeline;
+        try {
+            pipeline=create_pipeline_with_retry(model.path,selection.selected,cache,construct,
+                [&](const PipelineEvent& event) {
+                    if (observer) observer(event);
+                    if (logger && event.error)
+                        logger("Device initialization attempt failed: " + event.attempt.device +
+                            (event.attempt.static_pipeline ? " (static): " : " (CPU property retry): ") + *event.error);
+                });
+        }
+        catch (const ModelSetupError& error) {
+            // Only initialization failure permits the next requested device.
+            // Model resolution/cache errors remain fatal; explicit models are
+            // never replaced, and interruption is never an initialization failure.
+            if (logger) logger("Device initialization failed: " + std::string(error.what()));
+            if (!failures.empty()) failures += "\n";
+            failures += error.what();
+            if (index + 1 == candidates.size()) throw ModelSetupError(failures);
+            if (logger) logger("Device fallback: " + selection.selected + " -> " + candidates[index + 1]);
+            continue;
+        }
+        if(logger) {
+            logger("Selected device: "+selection.selected);logger("Model directory: "+text(model.path));
+            logger("Acceleration: OpenVINO pipeline target " + selection.selected +
+                "; encoder/decoder placement unverified (requires human qualification)");
+        }
+        return {selection,model,cache,pipeline};
+    }
+    throw ModelSetupError("No requested device could be initialized.");
 }
 } // namespace transcribe

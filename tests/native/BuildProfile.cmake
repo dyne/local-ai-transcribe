@@ -109,7 +109,8 @@ elseif(PROFILE STREQUAL "production")
     endif()
     if(NOT help MATCHES "CPU transcription uses verified GGML models and segment timestamps" OR
         NOT help MATCHES "pinned repo@revision/filename" OR
-        help MATCHES "OpenVINO|Hugging Face|download|--device DEVICE")
+        NOT help MATCHES "this build supports CPU only" OR
+        help MATCHES "OpenVINO|Hugging Face|download")
         message(FATAL_ERROR "Production help misstates supported model setup")
     endif()
 endif()

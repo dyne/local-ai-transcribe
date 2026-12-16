@@ -24,10 +24,6 @@ struct FileResponse {
     std::string reason;
     std::vector<std::string> details;
 };
-class Interrupted : public std::exception {
-public:
-    const char* what() const noexcept override { return "Interrupted"; }
-};
 class RuntimeCreationError : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
@@ -69,6 +65,9 @@ struct BatchObserver {
     RuntimeLogger runtime_message;
     // When supplied, check each pending file and its destination before model setup.
     std::function<void(const std::filesystem::path&)> probe_input;
+    // Confirmed only after successful factory return and the post-setup stop
+    // check. device and on_model_selected retain their preparation callbacks.
+    std::function<void(std::string_view device, std::string_view model)> runtime_ready;
 };
 int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream& input,
               std::ostream& errors, bool terminal, bool sampling_available,

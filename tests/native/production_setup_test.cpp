@@ -12,6 +12,48 @@ using namespace transcribe;
 void require(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
 void run(std::string_view test, const fs::path& root) {
     fs::create_directories(root);
+    if(test=="devices") {
+        std::size_t resolutions=0, builds=0;
+        bool fail=false;
+        std::string messages;
+        auto factory=production_setup_factory("synthetic-version",{},
+            [](auto) -> std::string { throw std::runtime_error("list touched environment"); },
+            [&](const ModelRequest& request) {
+                ++resolutions;
+                require(request.selected_device=="CPU","CPU only usable capability");
+                return GgmlModelArtifact{};
+            },{},ggml_model_manifest(),
+            [&](const auto&,const auto&,const auto&,const auto&) {
+                ++builds;
+                if(fail)throw RuntimeCreationError("synthetic CPU initialization failure");
+                return CliRuntime{"CPU",{}, {}};
+            });
+        CliOptions options;
+        RuntimeLogger log=[&](const auto& line){messages+=line+'\n';};
+        for(const auto* raw:{"list"," LIST ","LiSt"}) {
+            options.runtime.device_preference=raw;
+            try { (void)factory(options,log,{});throw std::runtime_error("list did not terminate"); }
+            catch(const DeviceListRequested& listed) { require(listed.devices==std::vector<std::string>{"CPU"},"list usable build capabilities only"); }
+        }
+        for(const auto* raw:{"GPU","NPU","GPU,NPU"}) {
+            options.runtime.device_preference=raw;
+            try { (void)factory(options,log,{});throw std::runtime_error("explicit unsupported device accepted"); }
+            catch(const ModelSetupError& e) { require(std::string(e.what()).find("CPU only")!=std::string::npos,"unsupported explicit device diagnostic"); }
+        }
+        require(resolutions==0 && builds==0 && messages.empty(),"list and unavailable request precede all model setup");
+        for(const auto* raw:{"NPU,GPU,CPU"," CPU,GPU ","GPU,CPU,GPU"}) {
+            options.runtime.device_preference=raw;
+            require(factory(options,log,{}).device=="CPU","preference selects only supported CPU");
+        }
+        require(resolutions==3 && builds==3 && messages.find("GPU/NPU offload unavailable")!=std::string::npos &&
+            messages.find("Acceleration: CPU encoder and decoder; GPU/NPU offload disabled")!=std::string::npos,"CPU build limitation and placement reported");
+        fail=true;messages.clear();options.runtime.device_preference="GPU,CPU";
+        try { (void)factory(options,log,{});throw std::runtime_error("initialization failure accepted"); }
+        catch(const RuntimeCreationError&) {}
+        require(resolutions==4 && builds==4 && messages.find("Device initialization failed: CPU: synthetic CPU initialization failure")!=std::string::npos &&
+            messages.find("Acceleration:")==std::string::npos,"failed initialization has no successful acceleration report or hidden fallback");
+        return;
+    }
     const auto model_path = root/fs::path(u8"音声 ggml-tiny.bin");
     const std::string bytes = "lmggsynthetic-setup-only";
     std::ofstream(model_path, std::ios::binary) << bytes;

@@ -15,10 +15,19 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
             if (stop.stop_requested()) throw Interrupted();
         };
         check();
-        if (options.runtime.device_preference == "list") throw DeviceListRequested({"CPU"});
         const auto requested = parse_device_preference(options.runtime.device_preference);
+        // This artifact links the CPU adapter with GPU offload disabled. This
+        // is usable build capability, not a claim about hardware in the host.
+        if (requested == std::vector<std::string>{"LIST"}) throw DeviceListRequested({"CPU"});
         if (std::find(requested.begin(), requested.end(), "CPU") == requested.end())
             throw ModelSetupError("Production GGML setup supports CPU only; use --device CPU.");
+        if (logger) {
+            std::string order;
+            for (const auto& device : requested) { if (!order.empty()) order += ", "; order += device; }
+            logger("Requested device order: " + order);
+            logger("Available devices: CPU (this production build; GPU/NPU offload unavailable)");
+            logger("Backend: whisper.cpp " + engine_version);
+        }
         if (logger) logger("whisper.cpp " + engine_version + "; discovering model identity");
         const ModelRequest request{options.runtime.model_arg, "CPU", options.runtime.base_dir, options.runtime.offline};
         const auto model = [&] {
@@ -52,7 +61,21 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
         if (options.runtime.on_model_selected) options.runtime.on_model_selected("CPU", model.name);
         const auto description = ggml_model_description(model);
         if (logger) logger(description);
-        if (build_runtime) return build_runtime(options, model, logger, preparing);
+        if (build_runtime) {
+            try {
+                auto runtime = build_runtime(options, model, logger, preparing);
+                if (runtime.device != "CPU") throw RuntimeCreationError("CPU adapter returned a different device.");
+                if (logger) {
+                    logger("Selected device: CPU");
+                    logger("Acceleration: CPU encoder and decoder; GPU/NPU offload disabled");
+                }
+                return runtime;
+            } catch (const Interrupted&) { throw; }
+            catch (const std::exception& error) {
+                if (logger) logger("Device initialization failed: CPU: " + std::string(error.what()));
+                throw;
+            }
+        }
         // Include identity/path in the ordinary CLI diagnostic even without
         // --verbose; the desktop receives both the selection callback and log.
         throw ModelSetupError(description +
