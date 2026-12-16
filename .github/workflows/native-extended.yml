@@ -181,31 +181,13 @@ jobs:
             # deadline, with an explicit bounded CI-only outer allowance.
             cmake -DSOURCE=/work/source -DBUILD=/work/build -DWORK=/work/evidence -DPROFILE=production -DPLATFORM=Linux -DDESKTOP_SESSION_TIMEOUT_SECONDS=900 -P tests/native/RunPortableSuite.cmake
           '
-      - name: Make retained diagnostics readable after the test exit
+      - name: Stage readable selected diagnostics after the test exit
         if: always()
         run: |
-          set -euo pipefail
-          for name in evidence profile; do
-            directory="$RUNNER_TEMP/arm-evidence/$name"
-            if sudo test -d "$directory"; then
-              sudo chown -R "$(id -u):$(id -g)" "$directory"
-              sudo find "$directory" -type d -exec chmod u+rx {} +
-              sudo find "$directory" -type f -exec chmod u+r {} +
-            fi
-          done
+          bash tools/native/StageArmEvidence.sh "$RUNNER_TEMP/arm-evidence" "$RUNNER_TEMP/arm-upload"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: native-armv8-a53-emulated-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
           if-no-files-found: error
-          path: |
-            ${{ runner.temp }}/arm-evidence/evidence/
-            ${{ runner.temp }}/arm-evidence/profile/
-            ${{ runner.temp }}/arm-evidence/*.txt
-            ${{ runner.temp }}/arm-evidence/arm-baseline.json
-            ${{ runner.temp }}/arm-evidence/build/CMakeCache.txt
-            ${{ runner.temp }}/arm-evidence/build/compile_commands.json
-            ${{ runner.temp }}/arm-evidence/build/*-sources.txt
-            ${{ runner.temp }}/arm-evidence/build/*-versions.txt
-            ${{ runner.temp }}/arm-evidence/ffmpeg/install/build-options.txt
-            ${{ runner.temp }}/arm-evidence/ffmpeg/ffmpeg-*/ffbuild/config.log
+          path: ${{ runner.temp }}/arm-upload/
