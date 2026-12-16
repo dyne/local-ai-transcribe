@@ -2,7 +2,6 @@
 #define NOMINMAX
 #endif
 #include "cli.hpp"
-#include "native_filesystem.hpp"
 #include "native_profile.hpp"
 #include "path_casefold.hpp"
 #include "transcript_output.hpp"
@@ -232,7 +231,7 @@ fs::path output_path(const fs::path& input, const CliOptions& options) {
     return output;
 }
 bool paths_alias(const fs::path& left, const fs::path& right) {
-    auto a = filesystem_weakly_canonical(left), b = filesystem_weakly_canonical(right);
+    auto a = fs::weakly_canonical(left), b = fs::weakly_canonical(right);
 #ifdef _WIN32
     a.make_preferred(); b.make_preferred();
     // Planned transcript paths may not exist yet, so equivalent() alone cannot
@@ -254,11 +253,11 @@ std::vector<fs::path> discover(const std::vector<fs::path>& roots,
     std::set<fs::path> visited;
     const auto visit = [&](auto&& self, const fs::path& directory) -> void {
         check();
-        if (!visited.insert(filesystem_weakly_canonical(directory)).second) return;
+        if (!visited.insert(fs::weakly_canonical(directory)).second) return;
         std::vector<fs::path> directories, media;
         for (const auto& entry : fs::directory_iterator(directory)) {
             check();
-            if (filesystem_is_symlink(entry.path())) continue;
+            if (entry.is_symlink()) continue;
             if (entry.is_directory()) directories.push_back(entry.path());
             else if (extensions.contains(lower(path_text(entry.path().extension()))) && entry.is_regular_file()) media.push_back(entry.path());
         }
@@ -418,7 +417,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 for (const auto& path : options.inputs) {
                     check();
                     const auto target = output_path(path, options);
-                    const bool existing = fs::is_regular_file(filesystem_symlink_status(target));
+                    const bool existing = fs::is_regular_file(fs::symlink_status(target));
                     // Explicit CLI overwrite choices retain precedence over importing an adjacent file.
                     if (resumable && existing && !paths_alias(path,target) &&
                         ((keep_existing || options.recursive) || (!options.yes && fs::exists(checkpoint_path(target))))) {
@@ -558,7 +557,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             if (!fs::is_regular_file(path, file_error)) { file_failed("Input file not found or not a regular file: " + path_text(path), {}, 2); continue; }
             const auto target = output_path(path, options);
             try {
-                if (filesystem_weakly_canonical(target) == filesystem_weakly_canonical(path) || (keep_existing && paths_alias(target, path))) { file_failed("Output would replace input: " + path_text(path), {}, 2); continue; }
+                if (fs::weakly_canonical(target) == fs::weakly_canonical(path) || (keep_existing && paths_alias(target, path))) { file_failed("Output would replace input: " + path_text(path), {}, 2); continue; }
             } catch (const fs::filesystem_error& error) { file_failed("Cannot write output: " + path_text(target), {error.what()}, 2); continue; }
             std::unique_ptr<FilePreprocessor> preprocessor;
             try { preprocessor = std::make_unique<FilePreprocessor>(options.preprocessing); }
@@ -594,7 +593,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         errors << "Matching existing TXT against newly transcribed speech.\n";
                     }
                     errors << "Resuming " << path_text(target) << " at " << point.seconds << " s\n";
-                } else if (resumable && keep_existing && fs::is_regular_file(filesystem_symlink_status(target)) && fs::file_size(target) == 0) {
+                } else if (resumable && keep_existing && fs::is_regular_file(fs::symlink_status(target)) && fs::file_size(target) == 0) {
                     destination = append_target();
                     if (fs::file_size(target) != 0) throw std::runtime_error("Transcript changed during setup.");
                 } else if (!options.preview) {

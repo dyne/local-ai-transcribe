@@ -316,6 +316,12 @@ Run `--help` for all options.
 
 ## Build and local validation
 
+The Linux x86-64 production package uses the pinned Dyne musl toolchain in
+isolated CI, with fully static executables and an X11 software-rendered GUI.
+See [the Linux release contract](tests/reference/linux-musl-release.md) for
+toolchain identity, display/dialog prerequisites and model-free qualification.
+Local Linux builds remain the GUI-enabled preview described below.
+
 Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
 Windows builds use an x64 MSVC developer shell, the Windows SDK, and MSYS2 bash,
 make and pkgconf.

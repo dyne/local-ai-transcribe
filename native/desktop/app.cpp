@@ -1,5 +1,4 @@
 #include "app.hpp"
-#include "native_filesystem.hpp"
 #include "brand.hpp"
 #include "workspace.hpp"
 #include "cli.hpp"
@@ -99,7 +98,7 @@ void set_window_icon(SDL_Window* window) {
 void open_transcript(const fs::path& output) {
     const auto path = fs::absolute(output);
     if ((path.extension() != ".srt" && path.extension() != ".txt") ||
-        !fs::is_regular_file(filesystem_symlink_status(path))) throw std::runtime_error("Transcript is unavailable.");
+        !fs::is_regular_file(fs::symlink_status(path))) throw std::runtime_error("Transcript is unavailable.");
 #ifdef _WIN32
     if (GetFileAttributesW(path.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT)
         throw std::runtime_error("Cannot open a linked transcript.");
@@ -320,7 +319,11 @@ int run_desktop() {
     SDL_Window* window = SDL_CreateWindow("Local AI Transcribe", initial_width, initial_height,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (window) set_window_icon(window);
+#ifdef TRANSCRIBE_MUSL_STATIC_DESKTOP
+    SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, "software") : nullptr;
+#else
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
+#endif
     if (!renderer) {
 #ifdef TRANSCRIBE_DESKTOP_TESTING
         if(test_hooks)std::cerr<<SDL_GetError()<<'\n';else

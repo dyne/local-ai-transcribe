@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(local_ai_transcribe_native LANGUAGES C CXX)
 
 include(cmake/BuildProfile.cmake)
+include(cmake/MuslSDK.cmake)
 include(CTest)
 include(cmake/Srt2txt.cmake)
 include(cmake/Models.cmake)
@@ -125,15 +126,4 @@ if(BUILD_TESTING)
         set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION
             "DYLD_LIBRARY_PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
     endif()
-endif()
-
-# MinGW needs its Unicode CRT startup for the same UTF-16 argv contract used
-# by MSVC. Other test binaries use main and retain their ordinary startup.
-if(MINGW)
-    foreach(target local-ai-transcribe srt2txt cli-test-driver cli-test-driver-no-profile
-            executable-path-test hub-download-test installed-process-probe native-model-fetch native-runtime-probe)
-        if(TARGET ${target})
-            target_link_options(${target} PRIVATE -municode)
-        endif()
-    endforeach()
 endif()

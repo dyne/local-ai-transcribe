@@ -4,11 +4,20 @@ set(TRANSCRIBE_FFMPEG_ROOT "" CACHE PATH "Prefix produced by BuildFFmpeg.cmake")
 set(ffmpeg_search)
 if(TRANSCRIBE_FFMPEG_ROOT)
     set(ffmpeg_search PATHS "${TRANSCRIBE_FFMPEG_ROOT}" NO_DEFAULT_PATH)
+    if(TRANSCRIBE_MUSL_SDK)
+        # This separately built target-ABI prefix is outside the SDK sysroot.
+        # Search exactly it, retaining the prefix checks below.
+        list(APPEND ffmpeg_search NO_CMAKE_FIND_ROOT_PATH)
+    endif()
     file(REAL_PATH "${TRANSCRIBE_FFMPEG_ROOT}" ffmpeg_prefix)
 endif()
 find_path(TRANSCRIBE_FFMPEG_INCLUDE_DIR libavformat/avformat.h
     ${ffmpeg_search} PATH_SUFFIXES include include/x86_64-linux-gnu REQUIRED)
-foreach(component avformat avcodec avutil)
+set(ffmpeg_components avformat avcodec avutil)
+if(TRANSCRIBE_FFMPEG_STATIC)
+    list(APPEND ffmpeg_components swresample)
+endif()
+foreach(component IN LISTS ffmpeg_components)
     # FFmpeg's MSVC shared build installs its unversioned import .lib beside
     # the versioned DLL in bin; Unix shared libraries remain under lib.
     find_library(TRANSCRIBE_${component}_LIBRARY NAMES ${component}
@@ -38,10 +47,15 @@ foreach(component avformat avcodec avutil)
         set_target_properties(FFmpeg::${component} PROPERTIES IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}")
     endif()
     set_target_properties(FFmpeg::${component} PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
-    if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD)$" AND NOT WIN32)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT WIN32)
         # DT_RUNPATH does not cover libavcodec's transitive libswresample.
         # Propagate the same transitive SDK search policy already used by the
         # application to every native consumer, including contract executables.
         target_link_options(FFmpeg::${component} INTERFACE "LINKER:--disable-new-dtags")
     endif()
 endforeach()
+if(TRANSCRIBE_FFMPEG_STATIC)
+    find_package(Threads REQUIRED)
+    target_link_libraries(FFmpeg::avcodec INTERFACE FFmpeg::swresample Threads::Threads m)
+    target_link_libraries(FFmpeg::avutil INTERFACE Threads::Threads m)
+endif()

@@ -1,26 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ ${1-} == --help ]]; then
-    printf '%s\n' 'Usage: RunDesktopSession.sh ABS_TEST_BINARY NEW_EVIDENCE_DIRECTORY [--ci-timeout-seconds 180..900]'
+    printf '%s\n' 'Usage: RunDesktopSession.sh ABS_TEST_BINARY NEW_EVIDENCE_DIRECTORY [ABS_PACKAGED_APPLICATION]'
     exit 0
 fi
-if [[ ( $# != 2 && $# != 4 ) || ! -x $1 || -e $2 ]]; then
+if [[ ( $# != 2 && $# != 3 ) || ! -x $1 || -e $2 || ( $# == 3 && ! -x $3 ) ]]; then
     printf '%s\n' 'Supply an executable application-test and a new evidence directory.' >&2
     exit 2
 fi
-session_timeout=180
-timeout_source=default
-if [[ $# == 4 ]]; then
-    if [[ $3 != --ci-timeout-seconds || ! $4 =~ ^[1-9][0-9]{2}$ || $4 -lt 180 || $4 -gt 900 || ( ${CI:-} != true && ${CI:-} != 1 ) ]]; then
-        printf '%s\n' 'The explicit CI-only session timeout requires CI=true and 180..900 seconds.' >&2
-        exit 2
-    fi
-    session_timeout=$4
-    timeout_source=ci-override
-fi
-timeout_program=timeout
-if command -v gtimeout >/dev/null; then timeout_program=gtimeout; fi
-for required in Xvfb "$timeout_program"; do
+for required in Xvfb timeout; do
     if ! command -v "$required" >/dev/null; then
         printf 'Missing native-session prerequisite: %s\n' "$required" >&2
         exit 2
@@ -41,8 +29,8 @@ stage=starting-display
 cleanup() {
     local status=$?
     trap - EXIT
-    printf '{"display":%s,"ownedXvfbPid":%s,"exit":%s,"startedAt":"%s","readyAt":"%s","completedAt":"%s","ready":%s,"connectionAttempts":%s,"readinessDeadlineSeconds":30,"timeoutSeconds":%s,"timeoutSource":"%s","stage":"%s","inputRequested":"synthetic ImGui events","renderingRequested":"SDL X11 window; software renderer","nativeDialogs":"injected, not OS-dialog qualification"}\n' \
-        "$display_number" "${display_pid:-null}" "$status" "$started" "$ready_at" "$(date -u +%FT%TZ)" "$ready" "$probe_attempts" "$session_timeout" "$timeout_source" "$stage" >"$evidence/session.json"
+    printf '{"display":%s,"ownedXvfbPid":%s,"exit":%s,"startedAt":"%s","readyAt":"%s","completedAt":"%s","ready":%s,"connectionAttempts":%s,"readinessDeadlineSeconds":30,"stage":"%s","inputRequested":"synthetic ImGui events","renderingRequested":"SDL X11 window; software renderer","nativeDialogs":"injected, not OS-dialog qualification"}\n' \
+        "$display_number" "${display_pid:-null}" "$status" "$started" "$ready_at" "$(date -u +%FT%TZ)" "$ready" "$probe_attempts" "$stage" >"$evidence/session.json"
     if [[ -n $display_pid ]] && kill -0 "$display_pid" 2>/dev/null; then
         kill -TERM "$display_pid" || : # It may have exited after the probe.
         for ((shutdown=0;shutdown<50;shutdown++)); do
@@ -74,7 +62,7 @@ while ((SECONDS<deadline)); do
         display_number=$candidate
         ((probe_attempts+=1))
         if DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software \
-            "$timeout_program" --signal=TERM --kill-after=1 2 "$binary" --probe-display "$evidence/probe-$probe_attempts.json" \
+            timeout --signal=TERM --kill-after=1 2 "$binary" --probe-display "$evidence/probe-$probe_attempts.json" \
             >"$evidence/probe-$probe_attempts.log" 2>&1; then
             ready=true;ready_at=$(date -u +%FT%TZ);break
         fi
@@ -86,9 +74,21 @@ if [[ $ready != true ]] || ! kill -0 "$display_pid" 2>/dev/null; then
     exit 2
 fi
 stage=application
+if [[ $# == 3 ]]; then
+    # Exercise the shipped GUI entrypoint separately, with no picker/Start
+    # interaction and no model. The injected rendering journeys run afterward.
+    smoke_status=0
+    DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software XDG_DATA_HOME="$evidence/shipped-data" \
+        timeout --signal=TERM --kill-after=2 3 "$3" >"$evidence/shipped-gui.log" 2>&1 || smoke_status=$?
+    printf '{"exit":%s,"expectedTimeout":124,"seconds":3,"coverage":"Shipped GUI stayed live on owned X11 display; no job started"}\n' "$smoke_status" > "$evidence/shipped-gui.json"
+    if [[ $smoke_status != 124 ]]; then
+        printf 'Shipped GUI failed its bounded idle launch: %s\n' "$smoke_status" >&2
+        exit 1
+    fi
+fi
 status=0
 DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software XDG_DATA_HOME="$evidence/data" \
-    "$timeout_program" --signal=TERM --kill-after=5 "$session_timeout" "$binary" "$evidence/journeys" --native-session \
+    timeout --signal=TERM --kill-after=5 180 "$binary" "$evidence/journeys" --native-session \
     >"$evidence/application.log" 2>&1 || status=$?
 stage=completed
 exit "$status"

@@ -145,20 +145,30 @@ Additional model-free checks run before each Windows/Linux build:
 ## macOS diagnostics and qualification limits
 
 `MacBaselineDiagnostics.ps1` records OS/architecture, clang/CMake/Ninja/pkg-config
-versions and available system FFmpeg/OpenSSL versions. It compiles the native
-executable-location probe and requires its adjacent bundle marker to resolve
-through dyld and canonical filesystem paths. The report binds source-file hashes.
-The production Intel and Arm lanes require all 201 registered model-free tests,
-including `cli_executable_location`, `installed_process_observation`, and every
-injected adapter/cancellation case. There are no macOS exclusions.
+versions and available system FFmpeg/OpenSSL versions. It compiles the original
+executable-location probe and verifies the actual unsupported-platform result.
+The report binds source-file hashes: `native/executable_path.cpp` has only
+Windows/Linux implementations, while the POSIX process observer uses Linux
+`/proc`. Native input/setup, actual GUI integrations, process observation and
+installed packaging remain work for the portability milestone (L6). The
+production lane separately requires 198 substantive applicable model-free
+tests, including every injected adapter/cancellation case. A successful
+diagnostic job means the diagnostic completed, not that zero application tests
+constitute a passing macOS application suite.
 
-The macOS process probe uses libproc for child PIDs, file-backed VM regions and
-resident memory, with the Darwin byte units for `ru_maxrss`. The existing real
-child rejection and repeated child-free process contracts run on both ABIs.
-Observations remain sampled at 10 ms; short-lived processes can escape sampling.
-Dependency diagnostics alone do not establish an application-suite pass. Exact
-candidate native CI evidence is required before claiming either ABI supported.
-Installed packaging and human real-model qualification remain separate gates.
+| Registered macOS test excluded from execution | Evidence and owner |
+| --- | --- |
+| `cli_executable_location` | `native/executable_path.cpp` explicitly throws on macOS; the unchanged diagnostic compiles/runs that exact service and records exit 1. L6/native-extended. |
+| `installed_process_observation` | `tests/native/installed_process_probe.cpp` reads `/proc/<pid>/task/<pid>/children`; `ProcessObservation.cmake` requires an actual spawned child to be detected/rejected. macOS has no Linux `/proc`. L6/native-extended. |
+
+These are explicit unexecuted exclusions, not passing or skipped tests. The
+gate verifies all 200 registered identities, records reason/owner/current source
+hashes in `exclusions.json` and summary, then generates an anchored exact-name
+CTest exclusion expression and requires all 198 remaining JUnit identities to
+execute without failures/skips. Unknown, duplicate or unregistered exclusions
+fail the gate. The profile/platform selector is exercised by synthetic positive
+and negative gate cases. Any other failed test remains a failure requiring
+diagnosis; this list is not a general macOS waiver.
 
 The diagnostic lane uses the standard `macos-latest` label as a bounded retry
 after run 49674738624/job 153008007733 was cancelled with no assigned runner and

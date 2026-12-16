@@ -19,9 +19,9 @@ $report = [ordered]@{
     sourceEvidence = @('native/executable_path.cpp', 'tests/native/installed_process_probe.cpp') | ForEach-Object { @{file = $_; sha256 = (Get-FileHash (Join-Path $source $_)).Hash.ToLowerInvariant()} }
     applicationTestsExecuted = 0
     linuxProcAvailable = Test-Path -LiteralPath '/proc'
-    excludedTests = @()
+    excludedTests = @('cli_executable_location', 'installed_process_observation')
     coverage = 'Dependency/platform diagnostics only; not a macOS application pass.'
-    blockers = @('Installed packaging and real media/model qualification remain separate gates.')
+    blockers = @('native/executable_path.cpp has no macOS executable-location implementation.', 'tests/native/installed_process_probe.cpp POSIX sampling uses Linux /proc.', 'Pinned FFmpeg prefix and GUI/package platform contracts still need macOS qualification in the portability milestone.')
 }
 try {
     if ($report.linuxProcAvailable) { throw 'Linux /proc unexpectedly exists; re-evaluate the exact process-observer exclusion.' }
@@ -41,15 +41,15 @@ try {
     & $compiler -std=c++20 "-I$source/native" "$source/native/executable_path.cpp" "$source/tests/native/executable_path_test.cpp" -o "$Evidence/executable-probe" 1> "$Evidence/compile.log" 2>&1
     $report.probeCompileExit = $LASTEXITCODE
     if ($report.probeCompileExit -ne 0) { throw 'macOS executable-location diagnostic did not compile; inspect compile.log.' }
-    [IO.File]::WriteAllText("$Evidence/bundle-marker.txt", "real-executable-bundle`n")
     & "$Evidence/executable-probe" $Evidence 1> "$Evidence/probe.stdout" 2> "$Evidence/probe.stderr"
     $report.probeExit = $LASTEXITCODE
-    if ($report.probeExit -ne 0) {
-        throw 'Native macOS executable location failed; inspect probe.stderr.'
+    if ($report.probeExit -ne 1 -or (Get-Content -Raw "$Evidence/probe.stderr") -notmatch 'Executable location is unavailable on this platform') {
+        throw 'Baseline platform behavior changed; update the macOS inventory instead of accepting stale diagnostics.'
     }
-    $report.status = 'diagnostics-complete; executable location verified'
+    $report.status = 'diagnostics-complete; application unsupported at baseline'
+    # The probe's expected exit1 is diagnostic evidence, not this script's exit.
     $global:LASTEXITCODE = 0
-    Write-Output 'macOS native executable location verified. Full application-suite evidence belongs to the production lanes; no inference claim.'
+    Write-Output 'macOS diagnostic reproduced unsupported executable location. Zero application-suite tests; no parity or inference claim.'
 } finally {
     $report.completedAt = [DateTime]::UtcNow.ToString('o')
     $report | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM "$Evidence/diagnostics.json"

@@ -1,7 +1,5 @@
 #include "models.hpp"
-#include "FilesystemFixtures.hpp"
 
-#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -20,15 +18,6 @@ fs::path utf8_path(std::string_view text) {
 std::string utf8_text(const fs::path& path) {
     const auto text = path.u8string();
     return std::string(text.begin(), text.end());
-}
-
-std::string diagnostic_text(std::string value) {
-#ifdef _WIN32
-    // Both separators name the same Windows path; keep mixed-separator input
-    // coverage and compare diagnostic content independently of its spelling.
-    std::replace(value.begin(),value.end(),'\\','/');
-#endif
-    return value;
 }
 
 void require(bool condition, const std::string& message) {
@@ -94,7 +83,7 @@ struct Fixture {
     std::string failure(const std::string& message) {
         try { (void)resolve(); }
         catch (const ModelSetupError& error) {
-            require(diagnostic_text(error.what()).find(diagnostic_text(message)) != std::string::npos,
+            require(std::string(error.what()).find(message) != std::string::npos,
                     "expected diagnostic: " + message + "; got: " + error.what());
             return error.what();
         }
@@ -271,14 +260,14 @@ void run(const std::string& name, Fixture& f) {
                name == "newest_partial" || name == "unsafe_ref") {
         const auto old = f.cache(cpu_repo, "older");
         const auto newer = f.cache(cpu_repo, "newer");
-        filesystem_fixture::modified(old, std::chrono::system_clock::now() - std::chrono::hours(2));
-        filesystem_fixture::modified(newer, std::chrono::system_clock::now() - std::chrono::hours(1));
+        fs::last_write_time(old, fs::file_time_type::clock::now() - std::chrono::hours(2));
+        fs::last_write_time(newer, fs::file_time_type::clock::now() - std::chrono::hours(1));
         const auto refs = old.parent_path().parent_path() / "refs" / "main";
         if (name == "refs_main") write(refs, "older");
         if (name == "stale_ref") write(refs, "not-present");
         if (name == "partial_ref" || name == "newest_partial") {
             const auto partial = f.cache(cpu_repo, "partial", false);
-            filesystem_fixture::modified(partial, std::chrono::system_clock::now());
+            fs::last_write_time(partial, fs::file_time_type::clock::now());
             if (name == "partial_ref") write(refs, "partial");
         }
         if (name == "unsafe_ref") {
@@ -293,7 +282,7 @@ void run(const std::string& name, Fixture& f) {
             // snapshot components. Make one valid but older than the fallback
             // so trusting refs/main is observably wrong on this host too.
             const auto malformed_snapshot = f.cache(cpu_repo, "Z:invalid-shape");
-            filesystem_fixture::modified(malformed_snapshot, std::chrono::system_clock::now() - std::chrono::hours(3));
+            fs::last_write_time(malformed_snapshot, fs::file_time_type::clock::now() - std::chrono::hours(3));
 #endif
             for (const auto& revision : malformed) {
                 write(refs, revision);
@@ -309,7 +298,7 @@ void run(const std::string& name, Fixture& f) {
             fs::create_directories(blobs);
             fs::rename(path / file, blob);
             if (name == "snapshot_copies") fs::copy_file(blob, path / file);
-            else filesystem_fixture::symlink(fs::path("..") / ".." / "blobs" / file, path / file);
+            else fs::create_symlink(fs::path("..") / ".." / "blobs" / file, path / file);
         }
         if (name == "broken_blob_links") {
             fs::remove(blobs / required_whisper_files[0]);

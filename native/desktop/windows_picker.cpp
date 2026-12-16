@@ -6,31 +6,18 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shobjidl.h>
-#include <atomic>
+#include <wrl.h>
 
 #include <sstream>
 #include <system_error>
 
 namespace transcribe::desktop {
 namespace {
-// Own COM references without depending on MSVC's WRL headers. All output
-// parameters below are queried only into an empty pointer or after release.
-template<class T> class ComPtr {
-    T* value_ = nullptr;
-public:
-    ComPtr() = default;
-    explicit ComPtr(T* value) : value_(value) {}
-    ~ComPtr() { if(value_) value_->Release(); }
-    ComPtr(const ComPtr&) = delete;
-    ComPtr& operator=(const ComPtr&) = delete;
-    T* Get() const { return value_; }
-    T* operator->() const { return value_; }
-    T** GetAddressOf() { return &value_; }
-    T** ReleaseAndGetAddressOf() { if(value_)value_->Release();value_=nullptr;return &value_; }
-    template<class U> HRESULT As(ComPtr<U>* result) {
-        return value_->QueryInterface(IID_PPV_ARGS(result->ReleaseAndGetAddressOf()));
-    }
-};
+using Microsoft::WRL::ClassicCom;
+using Microsoft::WRL::ComPtr;
+using Microsoft::WRL::Make;
+using Microsoft::WRL::RuntimeClass;
+using Microsoft::WRL::RuntimeClassFlags;
 constexpr DWORD use_folder_button = 100;
 
 void check(HRESULT result, const char* message) {
@@ -45,27 +32,10 @@ HRESULT item_path(IShellItem* item, std::filesystem::path& path) {
     return result;
 }
 
-class FolderButton final : public IFileDialogEvents, public IFileDialogControlEvents {
-    std::atomic<ULONG> references_{1};
+class FolderButton final : public RuntimeClass<RuntimeClassFlags<ClassicCom>,
+                                                IFileDialogEvents, IFileDialogControlEvents> {
 public:
     std::filesystem::path selected;
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** output) override {
-        if(!output)return E_POINTER;
-        *output=nullptr;
-        if(IsEqualIID(id,IID_IUnknown) || IsEqualIID(id,IID_IFileDialogEvents))
-            *output=static_cast<IFileDialogEvents*>(this);
-        else if(IsEqualIID(id,IID_IFileDialogControlEvents))
-            *output=static_cast<IFileDialogControlEvents*>(this);
-        else return E_NOINTERFACE;
-        AddRef();return S_OK;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++references_; }
-    ULONG STDMETHODCALLTYPE Release() override {
-        const auto remaining=--references_;
-        if(!remaining)delete this;
-        return remaining;
-    }
 
     HRESULT STDMETHODCALLTYPE OnButtonClicked(IFileDialogCustomize* source, DWORD control) override {
         if (control != use_folder_button) return S_OK;
@@ -137,7 +107,8 @@ std::filesystem::path choose_windows_media(SDL_Window* window, const std::filesy
     ComPtr<IFileDialogCustomize> controls;
     check(dialog.As(&controls), "Customize Windows file picker");
     check(controls->AddPushButton(use_folder_button, L"Use folder"), "Add folder selection");
-    const ComPtr<FolderButton> events(new FolderButton());
+    const auto events = Make<FolderButton>();
+    if (!events) throw std::bad_alloc();
     DWORD cookie{};
     check(dialog->Advise(events.Get(), &cookie), "Connect file picker events");
     const auto owner = static_cast<HWND>(SDL_GetPointerProperty(

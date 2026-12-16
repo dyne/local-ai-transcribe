@@ -1,5 +1,4 @@
 #include "transcript_output.hpp"
-#include "native_filesystem.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -142,7 +141,7 @@ TranscriptOutput::~TranscriptOutput() = default;
 std::ostream& TranscriptOutput::stream() { return impl_->output; }
 bool TranscriptOutput::replacing() const { return impl_->working != impl_->target && !impl_->prefix_stamp; }
 void TranscriptOutput::probe(const std::filesystem::path& path, [[maybe_unused]] bool appending) {
-    const auto status = filesystem_symlink_status(path);
+    const auto status = std::filesystem::symlink_status(path);
     if (std::filesystem::exists(status)) {
         if (!std::filesystem::is_regular_file(status))
             throw std::runtime_error("The destination is occupied by a folder, link, or special file.");

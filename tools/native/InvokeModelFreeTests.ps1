@@ -65,7 +65,13 @@ try {
     Assert-CTestInventory $selection.registered @($inventory.tests | ForEach-Object name)
     $selection.registered | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/registered.json"
     ConvertTo-Json -InputObject $excluded -Depth 6 | Set-Content -Encoding utf8NoBOM "$Evidence/exclusions.json"
-    if ($IsLinux) {
+    $staticMusl = $cache -match '(?m)^TRANSCRIBE_MUSL_SDK:PATH=.+\r?$'
+    if ($IsLinux -and $staticMusl) {
+        foreach ($entry in @('local-ai-transcribe', 'srt2txt', 'media-decode-test', 'desktop-application-test')) {
+            & cmake "-DBINARY=$Build/$entry" "-DEVIDENCE=$Evidence/$entry.elf.txt" -P "$source/tests/native/StaticElf.cmake"
+            if ($LASTEXITCODE -ne 0) { throw "Static musl ELF inspection failed: $entry" }
+        }
+    } elseif ($IsLinux) {
         & ldd "$Build/media-decode-test" 1> "$Evidence/media-runtime.stdout" 2> "$Evidence/media-runtime.stderr"
         if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect native media runtime dependencies.' }
         $prefix = [regex]::Match($cache, '(?m)^TRANSCRIBE_FFMPEG_ROOT:PATH=(.+)\r?$')
@@ -122,7 +128,7 @@ try {
     # Separate actual native-window evidence from CTest's deterministic dummy
     # video backend. Neither route uses real models or real OS dialog answers.
     if ($IsLinux) {
-        & bash "$PSScriptRoot/RunDesktopSession.sh" "$Build/desktop-application-test" "$Evidence/desktop-native" 1> "$Evidence/desktop-native.stdout" 2> "$Evidence/desktop-native.stderr"
+        & bash "$source/tools/native/RunDesktopSession.sh" "$Build/desktop-application-test" "$Evidence/desktop-native" 1> "$Evidence/desktop-native.stdout" 2> "$Evidence/desktop-native.stderr"
         $sessionExit = $LASTEXITCODE
         $record.desktopSession = @{exit=$sessionExit; driver='owned Xvfb/X11'; timeoutSeconds=180}
     } else {

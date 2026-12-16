@@ -33,7 +33,34 @@ set(SDL_GPU OFF)
 set(SDL_HAPTIC OFF)
 set(SDL_SENSOR OFF)
 set(SDL_X11_XTEST OFF) # The application does not inject desktop input.
-FetchContent_MakeAvailable(desktop_sdl desktop_imgui desktop_imkit desktop_clay)
+if(TRANSCRIBE_MUSL_SDK)
+    # Keep the application's pinned SDL with dialogs enabled. The SDK's SDL
+    # disables dialogs; reuse its static X11 closure rather than that binary.
+    find_package(DyneX11 CONFIG REQUIRED)
+    set(SDL_X11 ON)
+    set(SDL_X11_SHARED OFF)
+    set(SDL_WAYLAND OFF)
+    set(SDL_LOADSO OFF)
+    set(SDL_DIALOG ON)
+    set(SDL_OPENGL OFF)
+    set(SDL_OPENGLES OFF)
+    set(SDL_VULKAN OFF)
+    set(SDL_KMSDRM OFF)
+    set(SDL_RENDER_GPU OFF)
+    set(SDL_JOYSTICK OFF)
+    set(SDL_HIDAPI OFF)
+    set(SDL_DBUS OFF)
+    set(SDL_IBUS OFF)
+    set(SDL_FCITX OFF)
+    set(SDL_LIBUDEV OFF)
+endif()
+FetchContent_MakeAvailable(desktop_sdl)
+if(TRANSCRIBE_MUSL_SDK)
+    target_link_libraries(SDL3-static PRIVATE DyneX11::X11 DyneX11::Xext DyneX11::Xcursor
+        DyneX11::Xi DyneX11::Xfixes DyneX11::Xrandr DyneX11::Xss)
+    target_compile_definitions(local-ai-transcribe PRIVATE TRANSCRIBE_MUSL_STATIC_DESKTOP)
+endif()
+FetchContent_MakeAvailable(desktop_imgui desktop_imkit desktop_clay)
 
 add_library(transcribe-imgui STATIC
     "${desktop_imgui_SOURCE_DIR}/imgui.cpp"
@@ -79,12 +106,19 @@ Clay 0.14 https://github.com/nicbarker/clay/tree/b25a31c1a152915cd7dd6796e659227
 Dear ImGui https://github.com/ocornut/imgui/tree/367b2c24f399988ddafc0bb4628da0106bcc09be
 ImKit 4.1.0 and its Inter font assets https://github.com/AokiMotohide/imgui-modern-kit/tree/986d8d286a74fb7b2f724b9ef5d008af139aa887
 ]=])
+if(TRANSCRIBE_MUSL_SDK)
+    file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/desktop-sources.txt"
+        "SDL built from the pinned source above with SDL_DIALOG=ON, SDL_LOADSO=OFF, SDL_X11_SHARED=OFF, audio/GPU/GL/Vulkan/Wayland disabled; static X11 closure from Dyne ${TRANSCRIBE_MUSL_VERSION}; SDK SHA256 ${TRANSCRIBE_MUSL_SHA256}.\n")
+endif()
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/desktop-sources.txt" DESTINATION ${desktop_doc} COMPONENT native-app)
 
 if(BUILD_TESTING)
     add_executable(desktop-application-test tests/native/desktop_application_test.cpp
         native/desktop/app.cpp native/desktop/workspace.cpp native/desktop/job.cpp native/desktop/waveform.cpp)
     target_compile_definitions(desktop-application-test PRIVATE TRANSCRIBE_DESKTOP_TESTING)
+    if(TRANSCRIBE_MUSL_SDK)
+        target_compile_definitions(desktop-application-test PRIVATE TRANSCRIBE_MUSL_STATIC_DESKTOP)
+    endif()
     target_include_directories(desktop-application-test SYSTEM PRIVATE "${desktop_clay_SOURCE_DIR}")
     target_link_libraries(desktop-application-test PRIVATE transcribe-native-job transcribe-production-setup imkit::imkit nlohmann_json::nlohmann_json)
     add_dependencies(desktop-application-test local-ai-transcribe)
