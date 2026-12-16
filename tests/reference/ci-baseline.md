@@ -64,6 +64,16 @@ preprocesses generated silence through the actual preview CLI and asserts that
 it leaves transcripts absent. Windows receives no media/model argument.
 These are model-free application checks, not inference or desktop rendering.
 
+Linux consumers propagate the application's transitive FFmpeg RPATH policy,
+so libavcodec resolves libswresample from the pinned SDK rather than a host
+library or a missing default path. The gate records `ldd` output and requires
+the pinned libswresample path. Windows standalone entrypoints reuse CTest's
+validated SDK/TBB/FFmpeg DLL search paths; help's native exit code is retained
+even when the loader produces no stdout/stderr. Resume checks retain the exact
+LF assertion and independently verify that an imported CRLF prefix survives
+continuation byte-for-byte; Windows text-mode fixture translation is not used
+as an LF reference.
+
 Each profile retains summary.json, full inventory, expected identities, JUnit,
 CTest stdout/stderr, LastTest/LastTestsFailed logs, CMake cache/compiler metadata,
 dependency identities, and entrypoint outputs. The workflow retains configure
@@ -94,6 +104,14 @@ Windows/Linux implementations, while the POSIX process observer uses Linux
 application tests remain work for the portability milestone (L6). A successful
 diagnostic job means the diagnostic completed, not that zero application tests
 constitute a passing macOS application suite.
+
+The diagnostic lane uses the standard `macos-latest` label as a bounded retry
+after run 49674738624/job 153008007733 was cancelled with no assigned runner and
+zero steps on `macos-15`. That observation establishes no source/test failure.
+GitHub lists both as [standard hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+free for public repositories; this does not guarantee queue capacity. The job
+records its actual OS/architecture, and runner availability remains unverified
+until a runner executes the diagnostic. No larger/paid runner is selected.
 
 Hosted CPU compilation and synthetic checks establish no real ASR quality,
 performance, GPU/NPU execution, physical acceleration or real-window behavior.

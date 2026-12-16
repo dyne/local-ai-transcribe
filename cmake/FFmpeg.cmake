@@ -38,4 +38,10 @@ foreach(component avformat avcodec avutil)
         set_target_properties(FFmpeg::${component} PROPERTIES IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}")
     endif()
     set_target_properties(FFmpeg::${component} PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT WIN32)
+        # DT_RUNPATH does not cover libavcodec's transitive libswresample.
+        # Propagate the same transitive SDK search policy already used by the
+        # application to every native consumer, including contract executables.
+        target_link_options(FFmpeg::${component} INTERFACE "LINKER:--disable-new-dtags")
+    endif()
 endforeach()

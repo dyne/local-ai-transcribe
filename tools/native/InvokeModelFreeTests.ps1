@@ -41,25 +41,47 @@ $record = [ordered]@{
     expectedCount = $expected.Count; inventoryExit = $null; ctestExit = $null
     counts = $null; status = 'failed'; failure = $null
     applicationChecks = 0
+    applicationHelpExit = $null; applicationRuntimePaths = @()
     inference = 'None; injected runtime, synthetic media/Hub files and pinned SSG PCM fixtures only.'
 }
+$originalPath = $env:PATH
 try {
     & $ctest --test-dir $Build --show-only=json-v1 1> "$Evidence/inventory.json" 2> "$Evidence/inventory.stderr"
     $record.inventoryExit = $LASTEXITCODE
     if ($record.inventoryExit -ne 0) { throw "CTest inventory command failed: $($record.inventoryExit)" }
     $inventory = Get-Content -Raw "$Evidence/inventory.json" | ConvertFrom-Json
     Assert-CTestInventory $expected @($inventory.tests | ForEach-Object name)
+    if ($IsLinux) {
+        & ldd "$Build/media-decode-test" 1> "$Evidence/media-runtime.stdout" 2> "$Evidence/media-runtime.stderr"
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect native media runtime dependencies.' }
+        $prefix = [regex]::Match($cache, '(?m)^TRANSCRIBE_FFMPEG_ROOT:PATH=(.+)\r?$')
+        $resampler = [regex]::Match([IO.File]::ReadAllText("$Evidence/media-runtime.stdout"), '(?m)^\s*libswresample\.so\.5\s+=>\s+(.+?)\s+\(0x')
+        if (-not $prefix.Success -or -not $resampler.Success -or
+            -not [IO.Path]::GetFullPath($resampler.Groups[1].Value).StartsWith([IO.Path]::GetFullPath($prefix.Groups[1].Value.Trim()).TrimEnd('/') + '/', [StringComparison]::Ordinal)) {
+            throw 'Native media consumer did not resolve libswresample from the pinned FFmpeg prefix.'
+        }
+    }
     $expected | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/expected.json"
     & $ctest --test-dir $Build --no-tests=error --output-on-failure --output-junit "$Evidence/ctest.xml" 1> "$Evidence/ctest.log" 2> "$Evidence/ctest.stderr"
     $record.ctestExit = $LASTEXITCODE
     $record.counts = Assert-CTestReport -Path "$Evidence/ctest.xml" -Expected $expected -CTestExit $record.ctestExit
+    if ($IsWindows) {
+        # CTest applies these imported-target DLL paths only to its children.
+        # Standalone entrypoints need the identical validated runtime context.
+        $record.applicationRuntimePaths = @(Get-CTestRuntimePaths $inventory)
+        foreach ($directory in $record.applicationRuntimePaths) {
+            if (-not [IO.Directory]::Exists($directory)) { throw "Application runtime directory is absent: $directory" }
+            $env:PATH = $directory + [IO.Path]::PathSeparator + $env:PATH
+        }
+    }
     # Execute installed entrypoints without supplying any model input. Windows
     # transcription is never invoked; Linux additionally exercises its preview.
     $extension = if ($IsWindows) { '.exe' } else { '' }
     $cli = Join-Path $Build "local-ai-transcribe$extension"
     $converter = Join-Path $Build "srt2txt$extension"
     & $cli --help 1> "$Evidence/application-help.stdout" 2> "$Evidence/application-help.stderr"
-    if ($LASTEXITCODE -ne 0 -or (Get-Content -Raw "$Evidence/application-help.stdout") -notmatch 'usage: local-ai-transcribe') { throw 'Built application help contract failed.' }
+    $record.applicationHelpExit = $LASTEXITCODE
+    if ($record.applicationHelpExit -ne 0 -or (Get-Content -Raw "$Evidence/application-help.stdout") -notmatch 'usage: local-ai-transcribe') { throw "Built application help contract failed (exit $($record.applicationHelpExit))." }
     $record.applicationChecks++
     & $converter --help 1> "$Evidence/converter-help.stdout" 2> "$Evidence/converter-help.stderr"
     if ($LASTEXITCODE -ne 0) { throw 'Built converter help contract failed.' }
@@ -82,6 +104,7 @@ try {
     if (Test-Path "$Evidence/ctest.log") { Get-Content "$Evidence/ctest.log" -Tail 35 | Write-Output }
     throw
 } finally {
+    $env:PATH = $originalPath
     $record.completedAt = [DateTime]::UtcNow.ToString('o')
     $record | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM "$Evidence/summary.json"
     foreach ($file in @('CMakeCache.txt', 'preprocessing-versions.txt', 'hub-download-versions.txt', 'desktop-sources.txt')) {

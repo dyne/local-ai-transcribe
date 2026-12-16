@@ -23,6 +23,12 @@ foreach ($file in @('CTestGate.psm1', 'InvokeModelFreeTests.ps1', 'MacBaselineDi
     [Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot/../../tools/native/$file", [ref]$tokens, [ref]$errors) | Out-Null
     Check ($errors.Count -eq 0) "PowerShell parses $file"
 }
+$runtimeInventory = [pscustomobject]@{tests = @([pscustomobject]@{name = 'cli_help'; properties = @([pscustomobject]@{name = 'ENVIRONMENT_MODIFICATION'; value = @('PATH=path_list_prepend:C:/SDK/bin', 'PATH=path_list_prepend:C:/FFmpeg/bin')})})}
+$runtimePaths = @(Get-CTestRuntimePaths $runtimeInventory)
+Check ($runtimePaths.Count -eq 2 -and $runtimePaths[0] -ceq 'C:/SDK/bin' -and $runtimePaths[1] -ceq 'C:/FFmpeg/bin') 'imported DLL context preserved'
+Rejects { Get-CTestRuntimePaths ([pscustomobject]@{tests = @()}) } 'exactly one cli_help'
+$runtimeInventory.tests[0].properties[0].value = @('PATH=set:unreviewed')
+Rejects { Get-CTestRuntimePaths $runtimeInventory } 'Unsupported application runtime'
 $valid = '<testsuite name="native-contracts" tests="1" failures="0" skipped="0" disabled="0"><testcase name="fixture" status="run"><system-out>PASS meaningful fixture</system-out></testcase></testsuite>'
 $report = "$Work/report.xml"
 $valid | Set-Content -Encoding utf8NoBOM $report

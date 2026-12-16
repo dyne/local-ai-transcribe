@@ -223,8 +223,16 @@ void resume_contract(const fs::path& root) {
         require(!find_resume(media,target,format,3.,[]{}), "stale source checkpoint accepted");
         fs::remove(checkpoint_path(target));
         if (format == TranscriptFormat::srt) {
-            std::ofstream(target) << "1\n00:00:00,000 --> 00:00:01,000\nFirst";
+            // Exact LF expectations need a binary fixture on Windows too.
+            std::ofstream(target,std::ios::binary) << "1\n00:00:00,000 --> 00:00:01,000\nFirst";
             require(run() == 0 && resumed == 1. && read() == expected, "imported SRT boundary or numbering");
+            fs::remove(checkpoint_path(target));
+            const std::string crlf_prefix = "1\r\n00:00:00,000 --> 00:00:01,000\r\nFirst";
+            std::ofstream(target,std::ios::binary) << crlf_prefix;
+            resumed = -1;
+            require(run() == 0 && resumed == 1. &&
+                    read() == crlf_prefix + "\n\n2\n00:00:01,000 --> 00:00:03,000\nSecond\n\n",
+                    "CRLF import changed prefix bytes or resumed numbering");
             fs::remove(checkpoint_path(target));
             for (const auto* end : {"999999:59:59,999","00:00:04,000","-1:00:00,000","00:99:00,000"}) {
                 std::ofstream(target) << "1\n00:00:00,000 --> " << end << "\nFirst\n";

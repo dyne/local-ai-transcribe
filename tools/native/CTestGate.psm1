@@ -30,4 +30,15 @@ function Assert-CTestReport {
     }
     return [pscustomobject]@{executed = $cases.Count; passed = $cases.Count; failed = 0; skipped = 0}
 }
-Export-ModuleMember -Function Assert-CTestInventory, Assert-CTestReport
+function Get-CTestRuntimePaths($Inventory) {
+    $help = @($Inventory.tests | Where-Object name -CEQ 'cli_help')
+    if ($help.Count -ne 1) { throw 'Application runtime context requires exactly one cli_help identity.' }
+    $context = @($help[0].properties | Where-Object name -CEQ 'ENVIRONMENT_MODIFICATION')
+    if ($context.Count -ne 1) { throw 'Application runtime context is missing.' }
+    $prefix = 'PATH=path_list_prepend:'
+    foreach ($operation in $context[0].value) {
+        if (-not $operation.StartsWith($prefix) -or $operation.Length -eq $prefix.Length) { throw 'Unsupported application runtime environment operation.' }
+        $operation.Substring($prefix.Length)
+    }
+}
+Export-ModuleMember -Function Assert-CTestInventory, Assert-CTestReport, Get-CTestRuntimePaths
