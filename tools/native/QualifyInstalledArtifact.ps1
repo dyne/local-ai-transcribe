@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$Revision,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{64}$')][string]$SHA256,
     [Parameter(Mandatory)][ValidateSet('linux-x86_64-musl','windows-x64','macos-arm64','macos-x86_64')][string]$Platform,
-    [string]$PreferenceProbe = ''
+    [string]$PreferenceProbe = '',
+    [string]$InputIdentityFile = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -23,9 +24,17 @@ $source = (Resolve-Path "$PSScriptRoot/../..").Path
 if (Test-Path -LiteralPath $Work) { throw 'Use a fresh installation work directory.' }
 if ($Work.StartsWith($source + [IO.Path]::DirectorySeparatorChar)) { throw 'Install outside the source/build trees.' }
 if ((Get-FileHash -LiteralPath $Archive).Hash.ToLowerInvariant() -cne $SHA256) { throw 'Selected archive digest differs.' }
+$inputIdentity=$null
+if ($InputIdentityFile) {
+    $inputIdentity=Get-Content -Raw -LiteralPath $InputIdentityFile | ConvertFrom-Json
+    if ($inputIdentity.sourceRevision -cne $Revision -or $inputIdentity.platform -cne $Platform -or $inputIdentity.archiveSHA256 -cne $SHA256 -or
+        $inputIdentity.runId -cne $env:GITHUB_RUN_ID -or $inputIdentity.runAttempt -cne $env:GITHUB_RUN_ATTEMPT -or
+        $inputIdentity.repository -cne $env:GITHUB_REPOSITORY -or $inputIdentity.artifactId -le 0 -or $inputIdentity.artifactDigest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'Current-run package input identity differs.' }
+}
 $sidecar = (Get-Content -Raw -LiteralPath "$Archive.sha256").Trim()
 if ($sidecar -cne "$SHA256  $([IO.Path]::GetFileName($Archive))") { throw 'Archive checksum sidecar differs.' }
 New-Item -ItemType Directory "$Work/extracted","$Work/run","$Work/home" | Out-Null
+if ($InputIdentityFile) { Copy-Item -LiteralPath $InputIdentityFile -Destination "$Work/build-input.json" }
 Push-Location "$Work/extracted"
 try { & cmake -E tar xf $Archive; if ($LASTEXITCODE -ne 0) { throw 'Archive extraction failed.' } }
 finally { Pop-Location }
@@ -116,5 +125,5 @@ $preferenceObservation=Invoke-InstalledPreferenceCheck $preferencesBase $Work {
 }
 $preferenceObservation | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Work/preference-directories.json"
 [IO.File]::WriteAllLines("$Work/user-directories.txt", @(Get-ChildItem "$Work/home" -Directory -Recurse | ForEach-Object { [IO.Path]::GetRelativePath("$Work/home",$_.FullName) }))
-@{sourceRevision=$Revision; archiveSHA256=$SHA256; platform=$Platform; qualifierRevision=(& git -C $source rev-parse HEAD); observedAt=[DateTime]::UtcNow.ToString('o'); files=$content.files; checks=$checks; realModel=$false; environment='Empty child environment plus isolated homes, offline flags, OS display/system prerequisites; no Python/backend search paths'; limits='Idle GUI only; L6 injected journey captures and process-module observations remain separate. No human inference, hardware acceleration, native dialog, signing trust or offline model reuse claim.'} |
+@{sourceRevision=$Revision; archiveSHA256=$SHA256; platform=$Platform; qualifierRevision=(& git -C $source rev-parse HEAD); observedAt=[DateTime]::UtcNow.ToString('o'); files=$content.files; checks=$checks; inputIdentity=$inputIdentity; realModel=$false; environment='Empty child environment plus isolated homes, offline flags, OS display/system prerequisites; no Python/backend search paths'; limits='Idle GUI only; source-matched injected journey captures and process-module observations remain separate. No human inference, hardware acceleration, native dialog, signing trust or offline model reuse claim.'} |
     ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM "$Work/summary.json"

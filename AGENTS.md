@@ -228,10 +228,14 @@ Arm64/Intel jobs produce architecture-specific ZIPs containing an app bundle
 and the matching CLI/companion. Owned dylibs are relocated and signed ad hoc;
 Developer ID/notarization and public distribution remain outside supervised
 model-free packaging. See `tests/reference/desktop-packages.md`.
-On pushes to main and manual release-workflow dispatch, reuse the Windows build
-with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
-checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow
-artifact. Package-only mode skips CTest, installed checks and smoke.
+The required model-free workflow reuses the static Linux musl build/clean job
+and three independent Windows/macOS clean installed jobs, then produces the exact
+source/CTest/native GUI/archive/installed release matrix. Consume only artifacts
+from the same source/run/attempt; historical L6 installed checks are dispatch-only
+and cannot qualify another source. Keep artifact IDs/digests and archive SHA,
+full CTest/JUnit and GUI captures bound to reviewed bytes. Main release candidates
+reuse the whole matrix with the intended semantic version configured before
+building; compile/package-only modes cannot satisfy release qualification.
 No workflow may acquire real model weights or execute transcription. Keep
 `CaptureReference.ps1` and `SmokeNpu.ps1` outside all automatic workflows and
 supervised test commands. The human-owned post-review procedure is recorded
@@ -268,14 +272,21 @@ inference. Use `tools/native/SmokeNpu.ps1` for standalone NPU evidence.
 The main release workflow uses pinned ietf-tools/semver-action with full tags and
 the exact event SHA. PR version previews are read-only. Require a major
 v2.2.0 -> v3.0.0 cutover with a real BREAKING CHANGE footer; later no-bump ranges
-skip releases. Only the main publisher has contents:write. Before any writes,
-verify the ZIP checksum and embedded source SHA. Create an exact lightweight
-tag, upload to a draft, verify both assets, then publish. Never overwrite tags
+skip candidate releases. No configured workflow has a publication job or write
+permission. The retained publisher defaults to local dry-run, requiring the full
+exact matrix plus terminal review, later human qualification and still later
+separate explicit release authorization. Synthetic fixtures never authorize
+publication. Only a separately authorized invocation could verify current CI,
+all four archive/checksum pairs and source identities, create an exact lightweight
+tag, upload to a draft, verify all eight assets, then publish. Never overwrite tags
 or assets. Matching drafts may resume; an existing public release is read-only.
 The human CPU reference does not establish NPU behavior. NPU validation
 requires a Windows machine and driver; absent hardware stays pending human
 validation. Manual smoke tooling is never part of supervised execution.
 Keep GNUmakefile and README aligned with Windows releases and Linux preview.
+Read `tests/reference/release-gates.md` and `tests/reference/compatibility-guide.md` for the
+versioned evidence inputs, pending real-model/hardware checks and reversible
+side-by-side Windows rollout. Do not invoke publication during supervised work.
 Historical reference
 recapture belongs to the archived `old/python-prototype` branch in a separate
 Python 3.11 environment. Preserve historical source identity manifests.

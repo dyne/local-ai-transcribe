@@ -4,22 +4,37 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository,
     [Parameter(Mandatory)][ValidatePattern('^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')][string]$Version,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision,
-    [Parameter(Mandatory)][string]$ArtifactDirectory
+    [Parameter(Mandatory)][string]$ArtifactDirectory,
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [string]$PublicationState = '',
+    [switch]$Publish,
+    [switch]$AllowSyntheticDryRun
 )
 $ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. "$PSScriptRoot/ReleaseEligibility.ps1"
+if ($Publish -and $AllowSyntheticDryRun) { throw 'Synthetic evidence is dry-run only.' }
+$eligibility=Test-ReleaseEligibility $EvidenceDirectory $Revision $Repository $Version -AllowSynthetic:$AllowSyntheticDryRun
+$ArtifactDirectory = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
+if ($ArtifactDirectory -cne (Resolve-Path "$EvidenceDirectory/assets").Path) { throw 'Use the artifacts bound by the reviewed evidence bundle.' }
+if (-not $Publish) {
+    $state=if($PublicationState){Get-Content -Raw $PublicationState | ConvertFrom-Json}else{@{tag=$null;release=$null}}
+    $operations=@(Get-ReleasePublicationPlan $eligibility $Revision $Version $state)
+    @{mode='dry-run'; sourceRevision=$Revision; matrixSHA256=$eligibility.matrixSHA256; publicReleaseAllowed=$false; operations=$operations} | ConvertTo-Json -Depth 6
+    return
+}
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
     $env:GITHUB_EVENT_NAME -notin @('push', 'workflow_dispatch') -or $env:GITHUB_SHA -cne $Revision) {
     throw 'Publication requires a main push/manual run for the exact event SHA.'
 }
-$ArtifactDirectory = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
+$checkout=(& git -C "$PSScriptRoot/../.." rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $checkout -cne $Revision -or (& git -C "$PSScriptRoot/../.." status --porcelain --untracked-files=no)) { throw 'Publication tools require the exact clean reviewed source.' }
 $archiveName = 'local-ai-transcribe-windows-x64.zip'
 $archive = Join-Path $ArtifactDirectory $archiveName
 $checksum = "$archive.sha256"
 $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
 if ([IO.File]::ReadAllText($checksum).Trim() -cne "$archiveHash  $archiveName") { throw 'Archive checksum differs.' }
-$expectedAssets = @{}
-$expectedAssets[$archiveName] = $archiveHash
-$expectedAssets["$archiveName.sha256"] = (Get-FileHash -LiteralPath $checksum -Algorithm SHA256).Hash.ToLowerInvariant()
+$expectedAssets = $eligibility.assets
 $zip = [IO.Compression.ZipFile]::OpenRead($archive)
 try {
     $entries = @{}
@@ -80,6 +95,9 @@ function Assert-Release($Release) {
     }
 }
 function Test-Assets($Release, [switch]$RequireAll) {
+    foreach ($asset in $Release.assets) {
+        if (-not $expectedAssets.ContainsKey($asset.name)) { throw 'Unexpected release asset; never overwrite or publish a mixed draft.' }
+    }
     foreach ($name in $expectedAssets.Keys) {
         $assets = @($Release.assets | Where-Object { $_.name -ceq $name })
         if ($assets.Count -gt 1) { throw "Duplicate release asset: $name" }
@@ -91,6 +109,16 @@ function Test-Assets($Release, [switch]$RequireAll) {
             throw "Release asset is incomplete or has a different SHA-256 digest: $name"
         }
     }
+}
+$run=Invoke-Gh @('api',"repos/$Repository/actions/runs/$($eligibility.matrix.runId)") | ConvertFrom-Json
+if ($run.status -cne 'completed' -or $run.conclusion -cne 'success' -or $run.head_sha -cne $Revision -or $run.run_attempt -ne $eligibility.matrix.runAttempt -or
+    $run.path -cnotin @('.github/workflows/model-free.yml','.github/workflows/build-and-release.yaml')) {
+    throw 'Exact model-free source/artifact matrix run is not currently successful.'
+}
+$pages=Invoke-Gh @('api','--paginate','--slurp',"repos/$Repository/actions/runs/$($eligibility.matrix.runId)/artifacts?per_page=100") | ConvertFrom-Json
+foreach ($packageInput in $eligibility.inputs) {
+    $matched=@($pages.artifacts | Where-Object { $_.id -eq $packageInput.artifactId -and $_.name -ceq $packageInput.artifactName -and $_.digest -ceq $packageInput.artifactDigest -and -not $_.expired })
+    if ($matched.Count -ne 1) { throw 'Recorded CI artifact identity/digest is no longer retrievable.' }
 }
 $tag = Get-Tag
 $release = Get-Release
@@ -108,7 +136,7 @@ if (-not $tag) {
     if (-not (Get-Tag)) { throw 'Created tag was not observed.' }
 }
 if (-not $release) {
-    $body = "# $Version`n`nSource: $Revision`nWindows archive SHA-256: $archiveHash`n`n" +
+    $body = "# $Version`n`nSource: $Revision`nReviewed four-artifact matrix SHA-256: $($eligibility.matrixSHA256)`nWindows archive SHA-256: $archiveHash`n`n" +
         [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ReleaseNotes.md'))
     $request = Join-Path $scratch 'release.json'
     @{ tag_name = $Version; target_commitish = $Revision; draft = $true; name = $Version; body = $body } |
@@ -136,5 +164,7 @@ if ($release.draft) {
     $release = Invoke-Gh @('api', '--method', 'PATCH', $releaseEndpoint, '--field', 'draft=false') | ConvertFrom-Json
     Assert-Release $release
     if ($release.draft) { throw 'Release remained a draft after publishing.' }
+    Test-Assets $release -RequireAll
+    if (-not (Get-Tag)) { throw 'Release tag disappeared during publication.' }
 }
 Write-Output "Published/verified $Version for $Revision; Windows ZIP SHA256 $archiveHash"

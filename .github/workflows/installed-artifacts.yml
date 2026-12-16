@@ -1,6 +1,5 @@
 name: Clean installed desktop artifacts
 on:
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read

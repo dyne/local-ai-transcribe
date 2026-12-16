@@ -5,21 +5,29 @@ manual dispatch. It calls the reusable Windows workflow and requires Linux
 GUI-enabled suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
 The final **Model-free required** status rejects failed, skipped or cancelled lanes.
-The profile boundary adds three required production CPU compilation/staged-help
-lanes (three OSes, GUI ON), preserving GUI-enabled baseline inventories and macOS
-diagnostic. Their model-free scope and pending runtime/security qualifications
+The profile boundary adds four required production CPU compilation/staged-help
+lanes (three OSes, two macOS architectures, GUI ON), plus the approved static
+Linux musl distribution build. Independent clean installed jobs qualify all four
+shipping artifacts in the same run/attempt. The exact source/CTest/native GUI/
+archive/installed matrix must pass before `Model-free required` succeeds.
+The model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
 
 Repository branch
 protection must require that status to enforce it on merges; this implementation
 does not modify repository settings. The old Windows compile-only PR trigger is
-replaced by the model-free caller; release package-only behavior stays separate.
+replaced by the model-free caller. Compile/package-only tools cannot satisfy
+release gates; main release candidates reuse the full required workflow.
 
-All repository permissions are `contents: read`; checkout does not retain Git
+All configured workflows are read-only (`contents: read`, plus `actions: read`
+where artifact provenance is queried); checkout does not retain Git
 credentials. Each matrix job uses its own runner-temp build/cache/fixture and
 evidence directories; no shared workflow cache can import another candidate's
 test results. Only pinned source/SDK dependencies are acquired. No workflow
 fetches model weights or calls human qualification tools.
+The historical L6 installed-artifact workflow is dispatch-only. Its frozen
+artifact successes never establish release eligibility for another source.
+See [current-source release gates](release-gates.md).
 
 ## Exact inventory
 

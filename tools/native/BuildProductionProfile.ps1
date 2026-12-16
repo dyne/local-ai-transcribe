@@ -43,6 +43,7 @@ $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 $options += $ConfigureOptions
+if ($env:TRANSCRIBE_RELEASE_VERSION) { $options += "-DTRANSCRIBE_RELEASE_VERSION=$env:TRANSCRIBE_RELEASE_VERSION" }
 $options += $armSdkOptions
 Invoke-Native cmake $options
 Invoke-Native cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')

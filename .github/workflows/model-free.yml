@@ -5,9 +5,18 @@ on:
   push:
     branches: [main, port/whisper-cpp]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  TRANSCRIBE_RELEASE_VERSION: ${{ inputs.release_version }}
 
 jobs:
   windows:
@@ -186,9 +195,60 @@ jobs:
             ${{ runner.temp }}/macos-diagnostics/*.stdout
             ${{ runner.temp }}/macos-diagnostics/*.stderr
             ${{ runner.temp }}/macos-diagnostics/*.txt
+  installed:
+    name: Current installed matrix (${{ matrix.platform }})
+    needs: production
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: windows-x64
+          - os: macos-26
+            platform: macos-arm64
+          - os: macos-26-intel
+            platform: macos-x86_64
+    uses: ./.github/workflows/qualify-installed.yml
+    with:
+      os: ${{ matrix.os }}
+      platform: ${{ matrix.platform }}
+      artifact: production-${{ matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+      archive: local-ai-transcribe-${{ matrix.platform }}.zip
+  musl:
+    uses: ./.github/workflows/desktop-linux-release.yml
+    with:
+      release_version: ${{ inputs.release_version || '' }}
+  release-matrix:
+    name: Exact source and installed release matrix
+    needs: [windows, linux, macos-diagnostics, production, installed, musl]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: production-*
+          path: ${{ runner.temp }}/release-evidence/inputs
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: linux-x86_64-musl-*
+          path: ${{ runner.temp }}/release-evidence/inputs
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: current-installed-*
+          path: ${{ runner.temp }}/release-evidence/inputs
+      - name: Bind source, full CTest, GUI captures and installed archive identities
+        shell: pwsh
+        run: ./tools/native/CreateReleaseMatrix.ps1 -Root "$env:RUNNER_TEMP/release-evidence" -Revision $env:GITHUB_SHA -Repository $env:GITHUB_REPOSITORY -RunId $env:GITHUB_RUN_ID -Attempt $env:GITHUB_RUN_ATTEMPT -Version '${{ inputs.release_version }}'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/release-evidence/
   required:
     name: Model-free required
-    needs: [windows, linux, macos-diagnostics, production]
+    needs: [windows, linux, macos-diagnostics, production, installed, musl, release-matrix]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -198,8 +258,11 @@ jobs:
           LINUX_RESULT: ${{ needs.linux.result }}
           MACOS_RESULT: ${{ needs.macos-diagnostics.result }}
           PRODUCTION_RESULT: ${{ needs.production.result }}
+          INSTALLED_RESULT: ${{ needs.installed.result }}
+          MUSL_RESULT: ${{ needs.musl.result }}
+          MATRIX_RESULT: ${{ needs.release-matrix.result }}
         run: |
-          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT" "$PRODUCTION_RESULT"; do
+          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT" "$PRODUCTION_RESULT" "$INSTALLED_RESULT" "$MUSL_RESULT" "$MATRIX_RESULT"; do
             if [ "$result" != success ]; then
               echo "Required model-free lane did not succeed: $result"
               exit 1

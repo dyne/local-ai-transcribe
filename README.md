@@ -1,7 +1,11 @@
 # local-ai-transcribe
 
-On **Windows x64**, create **SRT subtitles or plain text beside your local audio/video files**
-using OpenVINO GenAI Whisper on NPU, GPU, or CPU. Audio is processed on the machine.
+Create **SRT subtitles or plain text beside your local audio/video files** using
+the native desktop or command line. The production candidate uses whisper.cpp
+on CPU on Linux x86-64, Windows MSVC x64 and macOS Arm64/Intel. The previous
+Windows release and the `legacy-windows` build retain OpenVINO NPU/GPU/CPU.
+Audio is processed on the machine. Real-model parity of the new artifacts is
+pending human qualification after terminal review; public rollout is held.
 Network access is needed only to download a missing model; `--offline` prohibits
 downloads.
 
@@ -10,8 +14,13 @@ same executable to run it from a terminal or script.
 
 ## Install
 
-The first public release is Windows-only. Extract
-`local-ai-transcribe-windows-x64.zip` into a writable application directory.
+The existing public release is Windows-only. Production candidate archives are
+`local-ai-transcribe-windows-x64.zip`, `local-ai-transcribe-macos-arm64.zip`,
+`local-ai-transcribe-macos-x86_64.zip`, and
+`local-ai-transcribe-linux-x86_64-musl.tar.gz`. See the
+[compatibility and rollout guide](tests/reference/compatibility-guide.md) for
+native paths, prerequisites, migration and the reversible Windows rollout.
+Extract an archive into its own application directory.
 Each archive contains `local-ai-transcribe` and `srt2txt` (`.exe` on Windows),
 their native libraries, notices, source information and file checksums.
 Run the commands from that directory, or use their absolute paths. Python,
@@ -22,13 +31,11 @@ PyInstaller, pip and model conversion tools are not required.
 .\local-ai-transcribe.exe --device list
 ```
 
-Linux source builds provide a **model-free media preview** for testing the
-app's workflow. Windows requires x64 Windows 10/11 or Windows Server.
-GPU/NPU use also requires the appropriate Intel device drivers; the NPU stack
-requires the native Level Zero loader. Device plugins are bundled; hardware
-drivers remain system prerequisites. CPU operation does not require GPU/NPU
-drivers. Hosted checks compile against the pinned OpenVINO SDK. Models are
-downloaded separately or reused from an existing cache.
+Default source builds provide a **model-free media preview** for testing the
+app's workflow. Linux distribution builds are separately made in isolated CI
+with the approved Dyne static musl/X11 toolchain. CPU production needs no GPU/NPU
+driver. Legacy Windows GPU/NPU operation still requires the matching Intel
+drivers and native Level Zero loader. Models are acquired separately.
 
 ## Create subtitles or text
 
@@ -39,13 +46,14 @@ without arguments. Select **Choose media** to open the system picker. Open an
 audio or video file, or use **Use folder** in the Windows picker to include media
 in subfolders. On Linux, select **Media file** or **Folder** to open its picker.
 
-On Windows, choose **SRT subtitles** (the default) or **TXT text**, then select
+Choose **SRT subtitles** (the default) or **TXT text**, then select
 **Start transcription**. The app remembers the format and writes each transcript beside
 its input. Click the output filename to open it in its associated application. The waveform shows the source audio across the file,
 with completed audio in green and the active window highlighted. A background
 reader builds the overview and shows the container, audio codec, channels, sample rate,
 and available bit depth and bitrate as soon as a file is selected. The selected device
-and full model name appear before model loading. **Overall speed**
+and full model name are confirmed after setup; tentative choices appear in
+preparation activity. **Overall speed**
 divides completed audio seconds by elapsed run time, including setup.
 **Audio settings** remembers the maximum window length (1–30 seconds) and
 the silence detection switch, which also controls denoising. The batch view shows media time and
@@ -57,10 +65,10 @@ including the model source, download activity, preparation, and error details.
 **Stop transcription** saves emitted cues and an adjacent `.local-ai-state`
 checkpoint. Starting again resumes the selected format when the media and output
 still match the checkpoint. The compact frequency display below the status shows
-the current window. If OpenVINO is compiling a model, stopping takes effect
-when that operation returns.
+the current window. The upstream whisper.cpp model initializer is synchronous;
+Stop is checked before and after that call. Inference has abort callbacks.
 
-On Linux, **Start preview** checks media and output locations, decodes and
+In `local-preview`, **Start preview** checks media and output locations, decodes and
 denoises audio, and shows the waveform, progress, and run log. Preview leaves
 transcripts untouched and runs without a model SDK.
 
@@ -82,7 +90,7 @@ videos/movie.mp4       -> videos/movie.txt  (with --format txt)
 
 The input files are never changed. Subtitles use UTF-8, sequential cue numbers,
 and `HH:MM:SS,mmm` timestamps. `--format srt` is the default. `--format txt` writes
-UTF-8 speech text only, one segment per line, without time codes or cue numbers.
+UTF-8 speech segments after a creation/progress header, without cue numbers.
 Diagnostics and completion messages go to stderr;
 stdout is unused. Paths containing spaces must be quoted. Supply files explicitly;
 shell glob expansion is shell-dependent. Use `-R` / `--recursive` for directories.
@@ -96,8 +104,8 @@ and elapsed time. Bars are written to stderr and disabled automatically when
 stderr is redirected. Verbose logs and errors do not overwrite the progress bar.
 
 After model resolution or downloading, a separate preparation indicator shows
-elapsed time while OpenVINO loads and compiles Whisper for the selected device.
-OpenVINO does not expose a compilation percentage here, so this indicator marks
+elapsed time while the selected runtime prepares Whisper.
+Preparation has no reliable compilation percentage here, so this indicator marks
 completion only when the runtime is ready. With redirected stderr, a plain
 preparation message is printed instead of the live bar.
 
@@ -229,10 +237,10 @@ Whisper contiguous audio. Source samples occur once, and timestamp gaps and
 sample-rate changes start a new run.
 SRT hours can exceed 24 for multi-day recordings.
 
-To investigate slow Windows runs, click the desktop status line or run the CLI
+To investigate slow runs, click the desktop status line or run the CLI
 with `--verbose`. The desktop log summarizes Whisper calls and time by stage at the
 end of the run. It warns when a measurement lasting at least 20 seconds runs
-below 0.4x and the app spends at least 80% of that time inside an NPU generation
+below 0.4x and the legacy Windows app spends at least 80% of that time inside an NPU generation
 call. This measures application wall time. Both the
 CLI and desktop report damaged audio flagged by FFmpeg and unexpectedly early
 audio endings when a reliable stream length is available. For comparisons with the archived Python
@@ -259,54 +267,27 @@ of quiet or sparse dialogue. Override these with `--vad-mode` and
 ```powershell
 .\local-ai-transcribe.exe --device list
 .\local-ai-transcribe.exe movie.mp4 --device CPU
-.\local-ai-transcribe.exe movie.mp4 --model OpenVINO/whisper-small-fp16-ov
-.\local-ai-transcribe.exe movie.mp4 --offline --model .\whisper-tiny-fp16-ov
+.\local-ai-transcribe.exe movie.mp4 --model .\ggml-tiny.bin --offline
 ```
 
-The legacy Windows default device order is `NPU,GPU,CPU`. The application probes
-OpenVINO's available devices, then tries initialization in the requested order.
-Initialization failures and fallback are reported on stderr and in the desktop
-log. A single explicit device never falls back to another device. Model resolution
-or cache errors stop setup; explicit models are preserved across device attempts.
-The final device/model report describes the pipeline that initialized; an NPU
-target alone does not establish encoder/decoder placement or a speedup.
-The production whisper.cpp artifact currently lists and supports CPU only,
-with GPU/NPU offload disabled, regardless of host hardware.
-Default models are:
+Production lists and supports CPU only, with GPU/NPU/Metal offload disabled.
+The shipping default is pinned multilingual GGML `large-v3-turbo`; `tiny` is an
+explicit smaller choice. Use an exact local GGML file or the supported immutable
+Hub selector. Existing OpenVINO IR exports are incompatible; the application
+reports migration choices without converting, modifying or silently substituting
+models. See [GGML identities/cache behavior](tests/reference/ggml-models.md).
 
-| Selected device | Hugging Face model |
-| --- | --- |
-| NPU | `OpenVINO/whisper-large-v3-turbo-int8-ov` |
-| GPU / CPU | `OpenVINO/whisper-tiny-fp16-ov` |
+Models resolve locally or from the shared Hugging Face cache before acquisition.
+`HF_TOKEN` is supported; `--offline` forbids acquisition and fails on a miss.
+A verified cached model is separate from accelerator or compiled state. Each
+batch reuses one loaded model and resets inference state per file.
 
-Models are resolved from local directories or the shared Hugging Face cache
-before downloading. `HF_TOKEN` is supported. An explicit model never silently
-falls back to a different model. `--offline` fails if the requested/default model
-is unavailable locally. Local models must be complete OpenVINO Whisper exports.
-Native executables can find default model directories beside themselves.
-
-OpenVINO compilation results are also cached automatically, separately from
-the Hugging Face download cache:
-
-The Windows directory is `%LOCALAPPDATA%\local-ai-transcribe\cache\openvino\<device>`.
-
-The first run compiles the model; later compatible runs can load compiled
-artifacts from disk. OpenVINO manages cache keys and compatibility for the model,
-device, and compilation settings. Software or driver updates may require
-recompilation, and cache hits still require some loading and device initialization.
-`--verbose` prints the compilation cache directory. This works with `--offline`
-and adds no network access or Python dependencies.
-
-Model loading and compilation happen once per CLI invocation, before any files
-are processed. All files in a recursive or explicit batch reuse the same loaded
-Whisper pipeline. Each new invocation loads the pipeline again, reusing compatible
-compiled artifacts from the disk cache.
-
-During preparation, an interactive terminal shows an animated spinner and elapsed
-time, followed by `Model ready (<device>).` on success. OpenVINO does not expose
-a reliable compilation percentage. The spinner runs on an in-process display
-thread while native compilation continues on the main thread. Redirected stderr
-receives plain preparation/readiness messages.
+The retained `legacy-windows` profile uses `NPU,GPU,CPU` and OpenVINO exports:
+NPU defaults to `OpenVINO/whisper-large-v3-turbo-int8-ov`, GPU/CPU to
+`OpenVINO/whisper-tiny-fp16-ov`. Its compiled cache remains at
+`%LOCALAPPDATA%\local-ai-transcribe\cache\openvino\<device>`. Keep it for rollback;
+production CPU does not reuse or convert it. A selected NPU target does not
+prove graph placement or a speedup. Hardware qualification remains human-owned.
 
 Options include `--language`, `-R` / `--recursive`, `--no-silence-detect`, the
 `--vad-*` controls, and `--verbose`. The Whisper task is always `transcribe`;
@@ -326,7 +307,8 @@ Build prerequisites are CMake 3.22+, a C++20 compiler, Ninja, bash and make.
 Windows builds use an x64 MSVC developer shell, the Windows SDK, and MSYS2 bash,
 make and pkgconf.
 
-To compile the full CLI and companion without tests or packaging:
+The retained legacy Windows build entrypoint compiles the desktop/CLI and
+companion without tests or packaging:
 
 ```powershell
 ./tools/native/BuildAndPackage.ps1 -Work (Join-Path ([IO.Path]::GetTempPath()) 'transcribe-build') -Revision (git rev-parse HEAD) -BuildOnly
@@ -384,7 +366,7 @@ variables cannot select production at runtime. The Linux model-free suite
 requires a kernel-enforced network-denial and syscall-audit test with synthetic
 cache sentinels, unchanged-output checks and native stop/restart coverage.
 
-### Windows release validation
+### Desktop candidate validation
 
 CMake also provides named `local-preview` and `production` presets.
 `local-preview` is the default profile on every host and excludes whisper.cpp,
@@ -489,16 +471,13 @@ libraries. Models are acquired separately on Windows.
 
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
 
-GitHub Actions runs the complete model-independent Windows and Linux test
-inventories in GUI-enabled configurations, plus macOS baseline dependency
-diagnostics. The [CI baseline](tests/reference/ci-baseline.md) documents exact
-counts, evidence and the `Model-free required` status. On pushes to `main`, including merges,
-`.github/workflows/build-and-release.yaml` reuses that build with `-PackageOnly`
-and retains `local-ai-transcribe-windows-x64.zip` and its `.sha256` in one artifact
-named `local-ai-transcribe-windows-x64-<checkout-SHA>`. The archive source stamp
-uses that exact checkout SHA. Manual dispatch of that workflow also builds the
-archive. CI never downloads models or runs
-inference; package creation skips CTest, installed checks and NPU smoke.
+GitHub Actions requires the complete GUI-enabled preview/legacy and production
+model-free suites, native diagnostics, all four clean installed production
+archives and a source/digest-bound release matrix. The
+[CI baseline](tests/reference/ci-baseline.md) documents exact inventories and
+`Model-free required`. The main release workflow builds this same full matrix
+with the intended semantic version; it holds publication and has read-only
+permissions. CI never acquires, initializes or transcribes real model weights.
 The release workflow previews the version read-only on PRs with pinned
 `ietf-tools/semver-action`, using full tag history and the exact event SHA.
 The native cutover from `v2.2.0` requires a major bump to `v3.0.0`. Preserve
@@ -506,17 +485,13 @@ the `feat(cli)!` commit subject and real `BREAKING CHANGE:` footer when merging,
 including a squash merge. Later releases use ordinary Conventional Commit bumps;
 a commit range with no version bump skips release creation.
 
-On main, the publisher verifies the downloaded ZIP checksum and both embedded
-source stamps before creating an exact lightweight tag and draft GitHub Release.
-It uploads the Windows ZIP and checksum, verifies both remote assets, then
-publishes. Only that main-only job has write permission. Existing tags and assets
-are never overwritten. Rerun a failed publisher job to reuse its retained
-SHA-named artifact: matching draft uploads resume; a published release is checked
-without modification. Conflicting tags or asset hashes fail safely.
-During supervised migration, real-model testing is deferred to the human after
-terminal review. Hold public release and transcript/parity claims until the
-human qualifies the reviewed SHA and exact artifacts; CI does not establish
-transcript accuracy.
+The retained publisher defaults to a local dry run. It requires the complete
+exact source/artifact matrix, terminal review, later human qualification and
+still later separate release authorization; no configured workflow invokes its
+publication mode. All four archives and checksums must match. Existing tags and
+assets are immutable; matching drafts can resume, and existing public releases
+are checked read-only. See [release gates and the human handoff](tests/reference/release-gates.md).
+Model-free CI establishes no transcript accuracy or hardware parity.
 
 `--profile --profile-output path.svg` uses the optional native in-process
 sampler; no profiler process or Python package is required.

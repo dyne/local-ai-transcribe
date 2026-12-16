@@ -34,13 +34,13 @@ must never fall back to another tier. Keep original OpenVINO exports separate.
 | --- | --- | --- | --- |
 | Windows x64 | Pending | Pending | CPU only in this profile; retained legacy OpenVINO is a separate reference. |
 | Linux x64 | Pending | Pending | Use the production artifact; local-preview cannot transcribe. |
-| macOS / actual artifact architecture | Blocked/pending | Blocked/pending | Non-help application setup currently fails executable-location lookup. Do not bypass it or call a library/example to claim application qualification. L6 owns the platform service. |
+| macOS Arm64 and Intel | Pending | Pending | Native model-free application services and clean installed artifacts pass independently; real speech still requires the human on each exact architecture. |
 
-The model-free macOS suite executes the same injected shared-job contracts;
-`cli_executable_location` and `installed_process_observation` remain explicit
-unexecuted exclusions, bound to source hashes and baseline diagnostics. Their
-absence prevents a whole-application/macOS installed-runtime claim. Update the
-matrix only after those platform blockers are independently resolved.
+The model-free macOS suite executes all 200 applicable identities, including
+native executable-location and process-observation contracts. No service
+exclusions remain. The exact current installed matrix is bound to source/run,
+archive hashes and GUI captures as described in [release gates](release-gates.md).
+That model-free evidence establishes no real-model result.
 
 ## Matched reference and measurements
 
@@ -125,8 +125,8 @@ local-ai-transcribe clip.wav --model /verified/ggml-tiny.bin --offline --format 
 ```
 
 Use platform-native paths and the exact installed application, then repeat for
-TXT and the verified turbo file. Do not launch an unsupported macOS path and
-count the setup refusal as a passing ASR case. Retain the blocked matrix row.
+TXT and the verified turbo file, using the matching macOS app-bundle executable
+where applicable. A setup refusal cannot count as a passing ASR case.
 
 ## Evidence and decision
 
@@ -160,7 +160,7 @@ pipeline initialization identifies a requested target, not full graph placement.
 | Hardware / profile | Current state | Evidence required before an acceleration/parity claim |
 | --- | --- | --- |
 | Windows x64, Intel NPU, legacy-windows | Retained reference path; real run pending | Exact reviewed ZIP/executable/DLL hashes, OpenVINO/GenAI/plugin versions, Intel CPU/NPU model and driver; successful explicit NPU initialization plus separately observed encoder and decoder placement. |
-| Apple Silicon, Metal, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact arm64 artifact and pinned backend/build flags, Metal device/OS/driver identity, usable device enumeration and actual graph placement; never label a CPU run Metal. Existing macOS application blockers remain. |
+| Apple Silicon, Metal, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact arm64 artifact and pinned backend/build flags, Metal device/OS/driver identity, usable device enumeration and actual graph placement; never label a CPU run Metal. |
 | Linux, available GPU, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact artifact and backend/dependency hashes, GPU vendor/model/driver/runtime, build flags, usable device enumeration, actual encoder/decoder placement and any CPU fallback. Local supervised work stays preview only. |
 
 For every future accelerator artifact, freeze its full source SHA, GUI-enabled

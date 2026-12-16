@@ -47,6 +47,7 @@ cmake -S "$source_directory" -B "$work/build" -G Ninja \
     -DTRANSCRIBE_MUSL_SDK="$sdk" -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON \
     -DTRANSCRIBE_MUSL_SOURCE_MANIFEST="$work/sdk-source-archives.tsv" \
     -DBUILD_TESTING=ON -DTRANSCRIBE_FFMPEG_ROOT="$work/ffmpeg/install" \
+    -DTRANSCRIBE_RELEASE_VERSION="${TRANSCRIBE_RELEASE_VERSION-}" \
     -DTRANSCRIBE_SOURCE_REVISION="$revision"
 cmake -DBUILD="$work/build" -DFFMPEG_ROOT="$work/ffmpeg/install" \
     -DEVIDENCE="$work/evidence/ffmpeg-header-audit.txt" -P "$source_directory/tests/native/AuditFFmpegHeaders.cmake"
