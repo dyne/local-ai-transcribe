@@ -80,6 +80,17 @@ if(BUILD_TESTING)
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/whisper-adapter-tests/${case}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
     endforeach()
+    add_executable(whisper-cancel-test tests/native/whisper_cancel_test.cpp)
+    target_link_libraries(whisper-cancel-test PRIVATE transcribe-native-job transcribe-production-setup)
+    if(MSVC)
+        target_compile_options(whisper-cancel-test PRIVATE /utf-8)
+    endif()
+    foreach(case preparation decode inference output written failures compatibility transactions silence)
+        add_test(NAME whisper_cancel_${case} COMMAND "${CMAKE_COMMAND}"
+            "-DTEST=$<TARGET_FILE:whisper-cancel-test>" "-DCASE=${case}"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/whisper-cancel-tests/${case}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
+    endforeach()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TRANSCRIBE_PROFILE STREQUAL "local-preview")
         add_executable(preview-guard-test tests/native/preview_guard_test.cpp)
         target_link_libraries(preview-guard-test PRIVATE transcribe-native-job)

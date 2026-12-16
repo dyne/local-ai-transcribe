@@ -101,6 +101,56 @@ with real weights; production CI compilation separately checks that API usage.
 Preview's application factory remains inert and never selects this injected
 test seam from arguments, environment or cache state.
 
+## Cancellation and checkpoint compatibility
+
+The production C API receives the same stop/signal predicate as the shared job
+through `encoder_begin_callback` and `abort_callback`. A cancelled call can
+return zero with partial upstream results; the adapter checks stop again and
+discards that uncommitted window. Previous completed cues are committed with an
+adjacent checkpoint, and resume decodes the remaining source samples from that
+durable boundary. The per-file inference state is released on every return,
+abort or error. Model initialization has no upstream abort callback: stop is
+checked before and after that synchronous initializer. The loader never fakes
+EOF/truncation to force cancellation; real initialization/abort responsiveness
+remains pending human qualification.
+
+Checkpoint version 1 stays compatible across engine/model changes because it
+identifies source/output paths, bytes, file clocks and fingerprints plus cue and
+source progress, not backend prompt or tensor state. A verified prefix is kept
+byte-for-byte; only remaining audio uses the current engine/model. Existing TXT
+headers keep their creation model/settings and update only the fixed-width
+source position. Legacy SRT/TXT import validation is unchanged; headerless TXT
+without timestamps still requires matching replay against decoded text, and a
+mismatch preserves the original. Changed media, edited outputs, format/path
+mismatches, malformed/oversized timestamps and invalid checkpoints cannot
+authorize seeking. The same progress bounds apply before a new checkpoint is
+written. Completed verified outputs, including empty SRT from gated silence,
+skip setup; empty output without a verified complete checkpoint is replaced.
+Explicit overwrite choices retain precedence.
+
+Resume copies the verified prefix into a same-directory staging file under the
+existing file lock, checking cancellation every 64 KiB. Header patches and new
+cues affect only staging until commit. Output fingerprints are checked again
+before replacement and source identity remains bound to the checkpoint, so a failed stream, cancelled copy or changed target
+cannot publish a partial cue over the original prefix. Ordinary failures of an
+explicit replacement keep the previous target. Resumable decode/inference
+failures may save completed windows and a partial checkpoint before continuing
+the batch; the original failure code remains nonzero. An output write failure
+never commits a bad stream. Atomic output and checkpoint replacement remain
+separate operations; these checks do not claim a power-loss-atomic pair.
+
+Nine `whisper_cancel_*` tests use exact injected phase boundaries without
+timing sleeps: preparation before/inside creation, decode, inference, before
+output and after a finished cue, then resume versus uninterrupted SRT/TXT.
+They assert that aborted result text is absent, source progress never passes
+the completed prefix, file/backend resources settle, staging files are removed,
+and model changes retain original header/text. Further cases cover gated
+silence and empty outputs, partial batches and failed explicit overwrites,
+malformed checkpoints, changed media/edited output, failed staged writes/header
+patches, copy interruption and externally replaced targets. Existing desktop
+tests continue to cover legacy SRT, headerless TXT replay and TXT companion
+imports. No actual model or C API inference executes in these tests.
+
 ### Human short/normal/multi-window check (pending)
 
 After terminal review, the human records the reviewed source SHA, shipped

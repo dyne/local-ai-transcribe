@@ -14,19 +14,22 @@ struct WhisperSegment {
     std::int64_t start_centiseconds = 0, end_centiseconds = 0;
     std::string text;
 };
+using WhisperCancellation = std::function<bool()>;
 // One model per batch, one fresh inference state per file. No output history
 // belongs here. The concrete C API implementation exists only in production.
 class WhisperBackend {
 public:
     virtual ~WhisperBackend() = default;
     virtual void begin_file() = 0;
+    virtual void end_file() noexcept = 0;
     virtual std::vector<WhisperSegment> transcribe(std::span<const float> audio,
-                                                 const std::string& language) = 0;
+        const std::string& language, const WhisperCancellation& cancelled) = 0;
 };
 std::string whisper_language(const std::optional<std::string>& language);
 void validate_whisper_audio(std::span<const float> audio);
 TranscriptResult transcribe_whisper_window(WhisperBackend& backend,
-    const PreparedWindow& window, const std::optional<std::string>& language);
+    const PreparedWindow& window, const std::optional<std::string>& language,
+    const WhisperCancellation& cancelled = {});
 // Only production links this constructor; tests inject a synthetic backend.
 std::shared_ptr<WhisperBackend> create_whisper_backend(const std::filesystem::path& model);
 } // namespace transcribe

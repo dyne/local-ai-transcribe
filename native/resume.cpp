@@ -66,6 +66,11 @@ std::string txt_time(double seconds) {
     return time;
 }
 constexpr char signature[] = "local-ai-transcribe/1";
+bool valid_progress(const ResumePoint& point, std::uintmax_t output_bytes) {
+    return point.cues <= output_bytes && point.last_end_ms >= 0 &&
+        std::isfinite(point.seconds) && point.seconds >= 0 && point.seconds <= 3.6e9 &&
+        point.last_end_ms / 1000. <= point.seconds + .001;
+}
 bool plain(const fs::path& path) {
     return fs::is_regular_file(fs::symlink_status(path)) && fs::hard_link_count(path) == 1;
 }
@@ -198,8 +203,7 @@ std::optional<ResumePoint> find_resume(const fs::path& source, const fs::path& t
             key != signature || sh != src.fingerprint || oh != out.fingerprint || sb != src.bytes ||
             !detail::same_checkpoint_ticks(st, detail::checkpoint_ticks(src.modified.time_since_epoch().count())) ||
             ob != out.bytes || !detail::same_checkpoint_ticks(ot, detail::checkpoint_ticks(out.modified.time_since_epoch().count())) ||
-            p.cues > ob || p.last_end_ms < 0 || !std::isfinite(p.seconds) || p.seconds < 0 ||
-            p.seconds > 3.6e9 || p.last_end_ms / 1000. > p.seconds + .001) return {};
+            !valid_progress(p,ob)) return {};
         // Container duration can be rounded. Decoding still bounds the actual position.
         if (duration && p.seconds > *duration + 1.) return {};
         return p;
@@ -242,6 +246,8 @@ std::optional<ResumePoint> find_resume(const fs::path& source, const fs::path& t
     return p;
 }
 void save_resume(const TranscriptStamp& source, const fs::path& target, const ResumePoint& point) {
+    const auto out = stamp(target);
+    if (!valid_progress(point,out.bytes)) throw std::invalid_argument("Invalid checkpoint source progress.");
     const auto path = checkpoint_path(target);
     if (fs::exists(fs::symlink_status(path))) {
         if (!plain(path) || fs::file_size(path) > 512) throw std::runtime_error("Checkpoint path is occupied.");
@@ -249,7 +255,6 @@ void save_resume(const TranscriptStamp& source, const fs::path& target, const Re
         std::string key;
         if (!(old >> key) || key != signature) throw std::runtime_error("Unrecognized checkpoint file.");
     }
-    const auto out = stamp(target);
     auto file = TranscriptOutput::open(path,true,false,[]{ return false; });
     file->stream() << signature << ' ' << source.bytes << ' ' << detail::checkpoint_ticks(source.modified.time_since_epoch().count())
         << ' ' << source.fingerprint << ' ' << out.bytes << ' ' << detail::checkpoint_ticks(out.modified.time_since_epoch().count()) << ' ' << out.fingerprint << ' ' << point.cues << ' '

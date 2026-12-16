@@ -1,4 +1,5 @@
 #include "whisper_runtime.hpp"
+#include "cli.hpp"
 #include <whisper.h>
 #include <fstream>
 #include <limits>
@@ -36,8 +37,9 @@ public:
         state_.reset(whisper_init_state(context_.get()));
         if (!state_) throw std::runtime_error("whisper.cpp could not create per-file state.");
     }
+    void end_file() noexcept override { state_.reset(); }
     std::vector<WhisperSegment> transcribe(std::span<const float> audio,
-                                         const std::string& language) override {
+        const std::string& language, const WhisperCancellation& cancelled) override {
         validate_whisper_audio(audio);
         if (!state_) throw std::runtime_error("Whisper file state was not initialized.");
         if (language != "auto" && whisper_lang_id(language.c_str()) < 0)
@@ -63,8 +65,28 @@ public:
         params.print_progress = false;
         params.print_realtime = false;
         params.print_timestamps = false;
+        // The predicate lives through this synchronous API call. Never
+        // let a C++ exception cross a C callback boundary.
+        auto abort_predicate = cancelled;
+        auto should_abort = [](void* data) noexcept {
+            try {
+                const auto& predicate = *static_cast<const WhisperCancellation*>(data);
+                return predicate && predicate();
+            } catch (...) { return true; }
+        };
+        params.abort_callback = should_abort;
+        params.abort_callback_user_data = &abort_predicate;
+        params.encoder_begin_callback = [](whisper_context*, whisper_state*, void* data) noexcept {
+            try {
+                const auto& predicate = *static_cast<const WhisperCancellation*>(data);
+                return !predicate || !predicate();
+            } catch (...) { return false; }
+        };
+        params.encoder_begin_callback_user_data = params.abort_callback_user_data;
+        if (cancelled && cancelled()) throw Interrupted();
         const auto status = whisper_full_with_state(context_.get(), state_.get(), params,
             audio.data(), static_cast<int>(audio.size()));
+        if (cancelled && cancelled()) throw Interrupted();
         if (status != 0) throw std::runtime_error("whisper.cpp inference failed (" + std::to_string(status) + ").");
         const auto count = whisper_full_n_segments_from_state(state_.get());
         if (count < 0 || count > static_cast<int>(whisper_max_segments))

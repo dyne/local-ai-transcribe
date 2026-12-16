@@ -425,7 +425,12 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                             const auto source = stamp(path);
                             const auto point = find_resume(path,target,options.format,observer.resume_duration(path),check);
                             if (!point && before.bytes) errors << "Could not verify resume information for " << path_text(target) << '\n';
-                            if (point && !point->complete && before == stamp(target) && source == stamp(path)) {
+                            if (point && before == stamp(target) && source == stamp(path)) {
+                                if (point->complete) {
+                                    errors << "Skipped: " << path_text(path) << " (verified complete output: " << path_text(target) << ")\n";
+                                    finished(BatchFileResult::skipped,target);
+                                    continue;
+                                }
                                 candidates.emplace(path, ResumeCandidate{*point,before,source});
                                 pending.push_back(path);
                                 continue;
@@ -562,8 +567,15 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 std::string expected_text;
                 const auto candidate = candidates.find(path);
                 const auto source = resumable ? std::optional(stamp(path)) : std::nullopt;
+                const auto append_target = [&] {
+                    const auto original = stamp(target);
+                    return TranscriptOutput::append(target,check,[&, original] {
+                        if (stamp(target) != original)
+                            throw std::runtime_error("Transcript changed during resume. Original kept.");
+                    });
+                };
                 if (candidate != candidates.end()) {
-                    destination = TranscriptOutput::append(target);
+                    destination = append_target();
                     if (stamp(target) != candidate->second.output || source != candidate->second.source)
                         throw std::runtime_error("Media or transcript changed since the resume check.");
                     point = candidate->second.point;
@@ -577,7 +589,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     }
                     errors << "Resuming " << path_text(target) << " at " << point.seconds << " s\n";
                 } else if (resumable && keep_existing && fs::is_regular_file(fs::symlink_status(target)) && fs::file_size(target) == 0) {
-                    destination = TranscriptOutput::append(target);
+                    destination = append_target();
                     if (fs::file_size(target) != 0) throw std::runtime_error("Transcript changed during setup.");
                 } else if (!options.preview) {
                     destination = TranscriptOutput::open(target, options.yes, options.recursive || keep_existing,
@@ -610,8 +622,20 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         else if (observer.error) observer.error(warning);
                     }
                 };
+                const auto initial_cues = point.cues;
+                const auto initial_seconds = point.seconds;
+                const auto save_partial = [&](bool intentional_stop) {
+                    if (!resumable || !destination || point.replay_text || !destination->stream() ||
+                        (!intentional_stop && destination->replacing()) ||
+                        (writer->count() <= initial_cues && point.seconds <= initial_seconds)) return;
+                    destination->commit();
+                    checkpoint(false);
+                    errors << "Partial transcript saved: " << path_text(target) << '\n';
+                };
                 const auto progress = [&](double seconds, std::optional<double> total) {
                     check();
+                    if (!std::isfinite(seconds) || seconds < 0 || (resumable && seconds > 3.6e9))
+                        throw std::invalid_argument("Runtime returned invalid source progress.");
                     point.seconds = std::max(point.seconds,seconds);
                     if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
                     if (observer.progress) observer.progress(seconds, total);
@@ -625,6 +649,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) {
                     if (!writer) throw std::logic_error("Preview attempted to emit a transcript cue.");
                     check(); stage("output");
+                    check();
                     if (point.replay_text) {
                         if (normalize_transcript_text(cue.text) != expected_text)
                             throw std::runtime_error("Existing TXT differs from transcription. Original kept.");
@@ -646,16 +671,19 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 }, progress, stage);
                     check();
                 } catch (const Interrupted&) {
-                    if (resumable && destination && !point.replay_text && (writer->count() > 0 || (point.seconds > 0 && !destination->replacing()))) {
-                        destination->commit();
-                        checkpoint(false);
-                        errors << "Partial transcript saved: " << path_text(target) << '\n';
-                    }
+                    save_partial(true);
                     throw;
                 }
                 catch (...) { if (rendered) errors << '\n'; throw; }
                 if (rendered) errors << '\n';
-                if (response.exit_code) { file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code); continue; }
+                if (response.exit_code) {
+                    // Keep successfully written windows for resumable jobs. An
+                    // unsuccessful explicit overwrite still preserves its old
+                    // target, and a failed stream is never published.
+                    save_partial(false);
+                    file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code);
+                    continue;
+                }
                 if (point.replay_text) { file_failed("Existing TXT extends beyond verified speech. Original kept.", {}, 2); continue; }
                 if (destination) {
                     stage("output"); destination->commit();

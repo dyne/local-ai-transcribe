@@ -1,4 +1,5 @@
 #include "whisper_runtime.hpp"
+#include "cli.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -24,7 +25,9 @@ void validate_whisper_audio(std::span<const float> audio) {
 }
 
 TranscriptResult transcribe_whisper_window(WhisperBackend& backend,
-    const PreparedWindow& window, const std::optional<std::string>& language) {
+    const PreparedWindow& window, const std::optional<std::string>& language,
+    const WhisperCancellation& cancelled) {
+    if (cancelled && cancelled()) throw Interrupted();
     const auto selected_language = whisper_language(language);
     if (!std::isfinite(window.start_seconds) ||
         std::abs(window.start_seconds) >= 0x1p63 / 1000 - 31 ||
@@ -45,7 +48,10 @@ TranscriptResult transcribe_whisper_window(WhisperBackend& backend,
         input = &padding;
     }
     validate_whisper_audio(*input);
-    const auto segments = backend.transcribe(*input, selected_language);
+    const auto segments = backend.transcribe(*input, selected_language, cancelled);
+    // Aborted calls may return status zero with a partial upstream result.
+    // Replay that uncommitted window on resume instead of publishing it.
+    if (cancelled && cancelled()) throw Interrupted();
     if (segments.size() > whisper_max_segments)
         throw std::runtime_error("Whisper returned too many segments for one window.");
     TranscriptResult result;

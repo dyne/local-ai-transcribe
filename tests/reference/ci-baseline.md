@@ -29,11 +29,11 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
-| Linux x64, GUI ON | 185 | 4 | Prior 180 plus five injected whisper adapter cases; actual CLI help/preview and converter. |
-| Windows x64/MSVC, GUI ON | 181 | 3 | Prior 176 plus the same five adapter cases; actual CLI help and converter, no real-model transcription. |
+| Linux x64, GUI ON | 194 | 4 | Prior 185 plus nine injected cancellation/recovery cases; actual CLI help/preview and converter. |
+| Windows x64/MSVC, GUI ON | 190 | 3 | Prior 181 plus the same nine cases; actual CLI help and converter, no real-model transcription. |
 | macOS hosted runner | 0 application-suite tests | Diagnostic probe only | Tool/dependency versions and native executable-location failure reproduced; application coverage remains unsupported at this baseline. |
 
-The common set has 179 identities: five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 4 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
+The common set has 188 identities: nine injected cancellation/recovery, five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 4 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
 loopback Hub, 27 injected device-policy, 11 CLI contracts, plus nine decoder,
 preprocessing, transcript, process-observation and dependency checks. POSIX adds
 two model-cache symlink tests; Linux adds the real signal/TTY process test and

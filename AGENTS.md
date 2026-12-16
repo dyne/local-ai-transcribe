@@ -129,6 +129,19 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   Keep the model per batch and recreate inference state per file. The pinned
   offset advisory remains unresolved; these caller constraints are no upstream fix.
 - Save emitted cues and an adjacent checkpoint on intentional interruption. Diagnostics go to stderr.
+- Production stop tokens and process interruption reach whisper.cpp's encoder
+  and graph-abort callbacks. Discard an aborted inference window and replay its
+  uncommitted tail on resume; completed earlier cues stay once. Release per-file
+  state on success, abort and error. The upstream model initializer has no abort
+  callback; stop is checked before and after that synchronous call, never by
+  feeding truncated model bytes to its loader.
+- Resume preserves the v1 source/output-bound checkpoint across engine/model
+  selection changes; only remaining audio uses the current selection. Keep the
+  original TXT creation header and imported prefix bytes. Standalone legacy TXT
+  must still match re-decoded text before appending. Stage resumed writes/header
+  updates beside the output with bounded copying; failed writes keep the verified
+  prefix. Commit completed windows/checkpoint for resumable file failures and
+  continue the batch, while failed explicit replacements keep their old target.
 - Render native terminal progress on stderr, disabled for redirected output;
   keep progress callbacks independent of terminal presentation in the service.
 - Ship the standard-library-only native `srt2txt` companion in release archives.

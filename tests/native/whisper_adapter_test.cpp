@@ -23,8 +23,9 @@ struct FixtureBackend final : WhisperBackend {
     std::vector<float> last_audio;
     std::vector<WhisperSegment> result{{0, 3000, " 語音 "}};
     void begin_file() override { ++files; file_calls = 0; last_audio.clear(); }
+    void end_file() noexcept override { last_audio.clear(); }
     std::vector<WhisperSegment> transcribe(std::span<const float> audio,
-                                         const std::string& language) override {
+        const std::string& language, const WhisperCancellation&) override {
         validate_whisper_audio(audio);
         ++calls; ++file_calls; sizes.push_back(audio.size()); languages.push_back(language);
         last_audio.assign(audio.begin(), audio.end());

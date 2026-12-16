@@ -41,6 +41,10 @@ FileResponse transcribe_file(const std::filesystem::path& path,
     const WindowInference& observe_window, std::stop_token stop) {
     const auto cancelled = [&] { return interruption_requested() || stop.stop_requested(); };
     const auto check = [&] { if (cancelled()) throw Interrupted(); };
+    struct FileStateGuard {
+        WhisperBackend* backend;
+        ~FileStateGuard() { if (backend) backend->end_file(); }
+    } state_guard{backend};
     bool emitted = false;
 #if TRANSCRIBE_LEGACY_OPENVINO
     ov::genai::StreamerVariant cancellation = std::make_shared<CancellationStreamer>(stop);
@@ -100,7 +104,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
 #endif
             if (backend && !window.processed.audio.empty()) {
                 check(); code = 5; reason = "Transcription failed."; stage("inference");
-                const auto result = transcribe_whisper_window(*backend, window, options.language);
+                const auto result = transcribe_whisper_window(*backend, window, options.language, cancelled);
                 check();
                 code = 2; reason = "Output write failed.";
                 emit_window_result(result, window, [&](const auto& cue) { emit(cue); emitted = true; });
@@ -138,6 +142,8 @@ ProductionRuntimeBuilder whisper_runtime_builder(WhisperBackendFactory create,
         if (stop.stop_requested()) throw Interrupted();
         (void)whisper_language(options.language);
         if (preparing) preparing("CPU");
+        check_interrupted();
+        if (stop.stop_requested()) throw Interrupted();
         if (logger) logger("Initializing whisper.cpp on CPU");
         auto backend = [&] {
             try {
