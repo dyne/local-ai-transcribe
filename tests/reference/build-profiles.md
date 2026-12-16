@@ -114,6 +114,18 @@ checked before and after that synchronous initializer. The loader never fakes
 EOF/truncation to force cancellation; real initialization/abort responsiveness
 remains pending human qualification.
 
+For completed Whisper calls the output boundary is the full bounded cue batch,
+not an individual segment. The optional `CliRuntime.transcribe_windows` route
+checks Stop before delivery, writes all already-decoded cues, then advances the
+source position to that raw window end before observing a newly requested Stop.
+This keeps the next inference call's PCM/context unchanged when a window has
+multiple segments. The checkpoint uses the completed source boundary rather
+than a rounded last-cue end. Legacy and existing individual-cue injected runtimes
+continue through their original callback route. A failure during batch output,
+header patching or cue notification abandons the current output transaction;
+an existing verified prefix/checkpoint is preserved and a fresh incomplete
+output is removed. No incomplete batch is committed as a resumable prefix.
+
 Checkpoint version 1 stays compatible across engine/model changes because it
 identifies source/output paths, bytes, file clocks and fingerprints plus cue and
 source progress, not backend prompt or tensor state. A verified prefix is kept
@@ -143,7 +155,7 @@ the batch; the original failure code remains nonzero. An output write failure
 never commits a bad stream. Atomic output and checkpoint replacement remain
 separate operations; these checks do not claim a power-loss-atomic pair.
 
-Nine `whisper_cancel_*` tests use exact injected phase boundaries without
+Ten `whisper_cancel_*` tests use exact injected phase boundaries without
 timing sleeps: preparation before/inside creation, decode, inference, before
 output and after a finished cue, then resume versus uninterrupted SRT/TXT.
 They assert that aborted result text is absent, source progress never passes
@@ -154,6 +166,10 @@ malformed checkpoints, changed media/edited output, failed staged writes/header
 patches, copy interruption and externally replaced targets. Existing desktop
 tests continue to cover legacy SRT, headerless TXT replay and TXT companion
 imports. No actual model or C API inference executes in these tests.
+The multi-cue regression emits distinct segment text dependent on PCM length,
+stops after the first cue and requires the complete batch/source boundary plus
+byte-equivalent uninterrupted/resumed SRT and TXT. It also injects output failure
+between cues for fresh and resumed outputs and verifies rollback/retry equivalence.
 
 ### Human short/normal/multi-window check (pending)
 
@@ -208,11 +224,11 @@ exercise successful resolution, CLI diagnostics and desktop observers before
 the pending refusal. No valid real weights are supplied. On macOS, the known
 executable-location blocker prevents non-help entrypoint setup until L6;
 its four-check staging portion records this unsupported setup launch explicitly.
-The separate CTest portion still requires all 190 applicable injected/model-free
-tests out of 192 registered, including all shared-job decoder/output/cancellation
+The separate CTest portion still requires all 191 applicable injected/model-free
+tests out of 193 registered, including all shared-job decoder/output/cancellation
 cases. Only `cli_executable_location` and `installed_process_observation` are
 explicitly excluded with source-bound reasons/owners, never counted as passes.
-Linux production executes 193 CTests; Windows executes 190. The preview-only
+Linux production executes 194 CTests; Windows executes 191. The preview-only
 cached-model guard remains required in Linux preview, not production.
 See `ci-baseline.md` for exact inventories and evidence boundaries.
 

@@ -29,14 +29,14 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
-| Linux x64 local-preview, GUI ON | 194 | 4 | Full preview inventory; actual CLI help/preview and converter. |
-| Windows x64/MSVC legacy-windows, GUI ON | 190 | 3 | Full legacy model-free inventory; actual CLI help and converter. |
-| Linux x64 production, GUI ON | 193 | 3 | Full production model-free inventory; preview-only cached-model guard does not register. |
-| Windows x64/MSVC production, GUI ON | 190 | 3 | Full production model-free inventory; no real-model transcription. |
-| macOS production, GUI ON | 190 of 192 registered | 3 | Full applicable injected/model-free inventory, with two exact native-service exclusions below; no application setup/parity claim. |
+| Linux x64 local-preview, GUI ON | 195 | 4 | Full preview inventory; actual CLI help/preview and converter. |
+| Windows x64/MSVC legacy-windows, GUI ON | 191 | 3 | Full legacy model-free inventory; actual CLI help and converter. |
+| Linux x64 production, GUI ON | 194 | 3 | Full production model-free inventory; preview-only cached-model guard does not register. |
+| Windows x64/MSVC production, GUI ON | 191 | 3 | Full production model-free inventory; no real-model transcription. |
+| macOS production, GUI ON | 191 of 193 registered | 3 | Full applicable injected/model-free inventory, with two exact native-service exclusions below; no application setup/parity claim. |
 | macOS baseline diagnostic lane | 0 application-suite tests | Diagnostic probe only | Retains independently reproduced unsupported executable location; separate from production CTest execution. |
 
-The common set has 188 identities: nine injected cancellation/recovery, five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 4 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
+The common set has 189 identities: ten injected cancellation/recovery, five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 4 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
 loopback Hub, 27 injected device-policy, 11 CLI contracts, plus nine decoder,
 preprocessing, transcript, process-observation and dependency checks. POSIX adds
 two model-cache symlink tests; Linux adds the real signal/TTY process test and
@@ -147,7 +147,7 @@ The report binds source-file hashes: `native/executable_path.cpp` has only
 Windows/Linux implementations, while the POSIX process observer uses Linux
 `/proc`. Native input/setup, actual GUI integrations, process observation and
 installed packaging remain work for the portability milestone (L6). The
-production lane separately requires 190 substantive applicable model-free
+production lane separately requires 191 substantive applicable model-free
 tests, including every injected adapter/cancellation case. A successful
 diagnostic job means the diagnostic completed, not that zero application tests
 constitute a passing macOS application suite.
@@ -158,9 +158,9 @@ constitute a passing macOS application suite.
 | `installed_process_observation` | `tests/native/installed_process_probe.cpp` reads `/proc/<pid>/task/<pid>/children`; `ProcessObservation.cmake` requires an actual spawned child to be detected/rejected. macOS has no Linux `/proc`. L6/native-extended. |
 
 These are explicit unexecuted exclusions, not passing or skipped tests. The
-gate verifies all 192 registered identities, records reason/owner/current source
+gate verifies all 193 registered identities, records reason/owner/current source
 hashes in `exclusions.json` and summary, then generates an anchored exact-name
-CTest exclusion expression and requires all 190 remaining JUnit identities to
+CTest exclusion expression and requires all 191 remaining JUnit identities to
 execute without failures/skips. Unknown, duplicate or unregistered exclusions
 fail the gate. The profile/platform selector is exercised by synthetic positive
 and negative gate cases. Any other failed test remains a failure requiring

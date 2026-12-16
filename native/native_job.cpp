@@ -38,7 +38,8 @@ FileResponse transcribe_file(const std::filesystem::path& path,
 #endif
     WhisperBackend* backend, const CueConsumer& emit,
     const RuntimeLogger& logger, const WindowProgress& progress, const StageObserver& stage,
-    const WindowInference& observe_window, std::stop_token stop) {
+    const WindowInference& observe_window, std::stop_token stop,
+    const WindowCueConsumer& emit_window = {}) {
     const auto cancelled = [&] { return interruption_requested() || stop.stop_requested(); };
     const auto check = [&] { if (cancelled()) throw Interrupted(); };
     struct FileStateGuard {
@@ -102,14 +103,25 @@ FileResponse transcribe_file(const std::filesystem::path& path,
                 }
             }
 #endif
+            bool window_delivered = false;
             if (backend && !window.processed.audio.empty()) {
                 check(); code = 5; reason = "Transcription failed."; stage("inference");
                 const auto result = transcribe_whisper_window(*backend, window, options.language, cancelled);
                 check();
                 code = 2; reason = "Output write failed.";
-                emit_window_result(result, window, [&](const auto& cue) { emit(cue); emitted = true; });
+                if (emit_window) {
+                    std::vector<SubtitleCue> cues;
+                    if (!should_suppress_transcript(result.text,window))
+                        cues = result_to_cues(result,window.start_seconds,window.source_duration_seconds);
+                    emit_window(cues,std::max(0.0,window.start_seconds + window.source_duration_seconds),window.total_seconds);
+                    emitted = emitted || !cues.empty();
+                    window_delivered = true;
+                } else {
+                    emit_window_result(result, window, [&](const auto& cue) { emit(cue); emitted = true; });
+                }
             }
-            progress(std::max(0.0, chunk.start_seconds + chunk.audio.size() / static_cast<double>(chunk.sample_rate)), chunk.total_seconds);
+            if (!window_delivered)
+                progress(std::max(0.0, chunk.start_seconds + chunk.audio.size() / static_cast<double>(chunk.sample_rate)), chunk.total_seconds);
             code = 2; reason = "Audio decode failed.";
         }
     } catch (const Interrupted&) { throw; }
@@ -155,18 +167,29 @@ ProductionRuntimeBuilder whisper_runtime_builder(WhisperBackendFactory create,
         }();
         check_interrupted();
         if (stop.stop_requested()) throw Interrupted();
-        return CliRuntime{"CPU", model.path,
-            [backend = std::move(backend), observe_window, stop, logger](const auto& path,
-                const auto& opts, auto& pp, const auto& emit, const auto& progress, const auto& stage) {
+        const auto process_file = [backend = std::move(backend), observe_window, stop, logger](
+            const std::filesystem::path& path, const CliOptions& opts, FilePreprocessor& pp,
+            const CueConsumer& emit, const WindowProgress& progress, const StageObserver& stage,
+            const WindowCueConsumer& emit_window) {
 #if TRANSCRIBE_LEGACY_OPENVINO
-                // This injection seam is model-free even in legacy builds.
-                return transcribe_file(path, opts, pp, nullptr, backend.get(), emit, logger,
-                                       progress, stage, observe_window, stop);
+            // This injection seam is model-free even in legacy builds.
+            return transcribe_file(path, opts, pp, nullptr, backend.get(), emit, logger,
+                                   progress, stage, observe_window, stop, emit_window);
 #else
-                return transcribe_file(path, opts, pp, backend.get(), emit, logger,
-                                       progress, stage, observe_window, stop);
+            return transcribe_file(path, opts, pp, backend.get(), emit, logger,
+                                   progress, stage, observe_window, stop, emit_window);
 #endif
-            }, model.name};
+        };
+        CliRuntime runtime{"CPU",model.path,
+            [process_file](const auto& path,const auto& opts,auto& pp,const auto& emit,
+                           const auto& progress,const auto& stage) {
+                return process_file(path,opts,pp,emit,progress,stage,{});
+            },model.name};
+        runtime.transcribe_windows = [process_file](const auto& path,const auto& opts,auto& pp,
+            const auto& emit_window,const auto& progress,const auto& stage) {
+            return process_file(path,opts,pp,{},progress,stage,emit_window);
+        };
+        return runtime;
     };
 }
 

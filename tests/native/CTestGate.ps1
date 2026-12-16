@@ -34,11 +34,12 @@ $linuxPreview = Get-ModelFreeTestSelection $manifest Linux local-preview
 $linuxProduction = Get-ModelFreeTestSelection $manifest Linux production
 $windowsProduction = Get-ModelFreeTestSelection $manifest Windows production
 $macProduction = Get-ModelFreeTestSelection $manifest macOS production
-Check ($linuxPreview.selected.Count -eq 194 -and $linuxPreview.exclusions.Count -eq 0) 'complete Linux preview inventory'
-Check ($linuxProduction.selected.Count -eq 193 -and 'preview_cached_models_inert' -cnotin $linuxProduction.registered) 'production cannot run preview media guard'
-Check ($windowsProduction.selected.Count -eq 190 -and $windowsProduction.exclusions.Count -eq 0) 'complete Windows production inventory'
-Check ($macProduction.registered.Count -eq 192 -and $macProduction.selected.Count -eq 190 -and
+Check ($linuxPreview.selected.Count -eq 195 -and $linuxPreview.exclusions.Count -eq 0) 'complete Linux preview inventory'
+Check ($linuxProduction.selected.Count -eq 194 -and 'preview_cached_models_inert' -cnotin $linuxProduction.registered) 'production cannot run preview media guard'
+Check ($windowsProduction.selected.Count -eq 191 -and $windowsProduction.exclusions.Count -eq 0) 'complete Windows production inventory'
+Check ($macProduction.registered.Count -eq 193 -and $macProduction.selected.Count -eq 191 -and
        $macProduction.exclusions.Count -eq 2 -and 'whisper_cancel_inference' -cin $macProduction.selected -and
+       'whisper_cancel_window_batch' -cin $macProduction.selected -and
        'cli_executable_location' -cnotin $macProduction.selected -and 'installed_process_observation' -cnotin $macProduction.selected) 'macOS selection preserves injected runtime tests and names exact blockers'
 Rejects { Get-ModelFreeTestSelection $manifest Linux legacy-windows } 'Legacy profile requires Windows'
 $badManifest = $manifest | ConvertTo-Json -Depth 12 | ConvertFrom-Json

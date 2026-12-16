@@ -612,7 +612,8 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         if (*source != stamp(path)) errors << "Source changed during transcription. Checkpoint belongs to the original media.\n";
                         point.cues = writer->count();
                         point.last_end_ms = writer->last_end_ms();
-                        point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
+                        if (!runtime.transcribe_windows)
+                            point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
                         point.complete = complete;
                         save_resume(*source,target,point);
                     } catch (const std::exception& e) {
@@ -624,20 +625,25 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 };
                 const auto initial_cues = point.cues;
                 const auto initial_seconds = point.seconds;
+                bool incomplete_window_output = false;
                 const auto save_partial = [&](bool intentional_stop) {
-                    if (!resumable || !destination || point.replay_text || !destination->stream() ||
+                    if (!resumable || !destination || incomplete_window_output || point.replay_text || !destination->stream() ||
                         (!intentional_stop && destination->replacing()) ||
                         (writer->count() <= initial_cues && point.seconds <= initial_seconds)) return;
                     destination->commit();
                     checkpoint(false);
                     errors << "Partial transcript saved: " << path_text(target) << '\n';
                 };
-                const auto progress = [&](double seconds, std::optional<double> total) {
-                    check();
+                const auto validate_progress = [&](double seconds) {
                     if (!std::isfinite(seconds) || seconds < 0 || (resumable && seconds > 3.6e9))
                         throw std::invalid_argument("Runtime returned invalid source progress.");
+                };
+                const auto advance_source = [&](double seconds) {
+                    validate_progress(seconds);
                     point.seconds = std::max(point.seconds,seconds);
                     if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
+                };
+                const auto notify_progress = [&](double seconds,std::optional<double> total) {
                     if (observer.progress) observer.progress(seconds, total);
                     if (!terminal) return;
                     std::ostringstream line; line.imbue(std::locale::classic());
@@ -645,11 +651,11 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     if (total) line << '/' << std::max(*total, seconds);
                     line << "s"; errors << line.str() << std::flush; rendered = true;
                 };
-                FileResponse response;
-                try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) {
+                const auto progress = [&](double seconds,std::optional<double> total) {
+                    check(); advance_source(seconds); notify_progress(seconds,total);
+                };
+                const auto write_cue = [&](const SubtitleCue& cue) {
                     if (!writer) throw std::logic_error("Preview attempted to emit a transcript cue.");
-                    check(); stage("output");
-                    check();
                     if (point.replay_text) {
                         if (normalize_transcript_text(cue.text) != expected_text)
                             throw std::runtime_error("Existing TXT differs from transcription. Original kept.");
@@ -668,7 +674,28 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     writer->write(cue);
                     if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
                     if (observer.cue_written && writer->count() != previous) observer.cue_written();
-                }, progress, stage);
+                };
+                FileResponse response;
+                try {
+                    if (runtime.transcribe_windows) {
+                        response = runtime.transcribe_windows(path,options,*preprocessor,
+                            [&](std::span<const SubtitleCue> cues,double end,std::optional<double> total) {
+                                check(); stage("output"); check(); validate_progress(end);
+                                // All already-decoded cues are bounded by one source window.
+                                // A new Stop cannot split its PCM/context at a cue boundary.
+                                // On any output/header/observer failure, abandon this output
+                                // transaction instead of publishing an incomplete window.
+                                incomplete_window_output = true;
+                                for (const auto& cue : cues) write_cue(cue);
+                                advance_source(end);
+                                incomplete_window_output = false;
+                                notify_progress(end,total);
+                            },progress,stage);
+                    } else {
+                        response = runtime.transcribe(path,options,*preprocessor,[&](const auto& cue) {
+                            check(); stage("output"); check(); write_cue(cue);
+                        },progress,stage);
+                    }
                     check();
                 } catch (const Interrupted&) {
                     save_partial(true);

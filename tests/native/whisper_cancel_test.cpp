@@ -41,7 +41,7 @@ void clean(const fs::path& root) {
 }
 struct Probe {
     int created = 0, destroyed = 0, begun = 0, ended = 0, active = 0, calls = 0, abort_seen = 0;
-    bool fail_second = false, stop_second = false;
+    bool fail_second = false, stop_second = false, multiple_cues = false;
     std::stop_source* stop = nullptr;
     void settled() const {
         require(created == destroyed && begun == ended && active == 0, "backend/file resource leaked");
@@ -67,6 +67,10 @@ struct Backend final : WhisperBackend {
             return {{0,50,"Uncommitted partial inference"}};
         }
         if (probe.fail_second && probe.calls == 2) throw std::runtime_error("injected inference failure");
+        if (probe.multiple_cues) {
+            const auto samples = std::to_string(audio.size());
+            return {{0,40,"First " + samples}, {40,80,"Second " + samples}};
+        }
         return {{0,100,"Speech"}};
     }
 };
@@ -145,6 +149,55 @@ void cancel(const fs::path& root, const std::string& phase) {
         const auto calls = job.probe.calls;
         require(job.run() == 0 && job.probe.calls == calls,"completed output was transcribed again");
     }
+}
+void window_output_failure(const fs::path& root,TranscriptFormat format) {
+    Job job(root,format);
+    job.probe.multiple_cues = true;
+    const auto expected = job.baseline();
+    job.probe.multiple_cues = true;
+    const auto original_observer = job.observer.cue_written;
+    job.observer.cue_written = [&] {
+        if (++job.written == 1) throw std::runtime_error("injected failure between cues in one output window");
+    };
+    require(job.run() == 2 && !fs::exists(job.target) && !fs::exists(checkpoint_path(job.target)),
+            "new incomplete output window was published after output failure");
+    job.observer.cue_written = original_observer; job.written = 0; job.phase = "written";
+    require(job.run() == 130,"complete prefix fixture did not stop");
+    const auto prefix = read(job.target), state = read(checkpoint_path(job.target));
+    const auto point = find_resume(job.media,job.target,format,3.,[]{});
+    require(point && point->seconds == 1. && point->cues == 2,"prefix did not end at a complete window");
+    job.stop = {}; job.phase.clear(); job.written = 0;
+    job.observer.cue_written = [&] {
+        if (++job.written == 1) throw std::runtime_error("injected failure between resumed window cues");
+    };
+    require(job.run() == 2 && read(job.target) == prefix && read(checkpoint_path(job.target)) == state,
+            "incomplete resumed output window changed verified prefix/checkpoint");
+    job.observer.cue_written = original_observer; job.written = 0;
+    require(job.run() == 0 && read(job.target) == expected,"retry after output failure lost window equivalence");
+}
+void window_batch(const fs::path& root) {
+    bool equivalent = true;
+    for (const auto format : {TranscriptFormat::srt,TranscriptFormat::txt}) {
+        Job job(root/(format == TranscriptFormat::srt ? "srt" : "txt"),format);
+        job.probe.multiple_cues = true;
+        const auto expected = job.baseline();
+        job.probe.multiple_cues = true;
+        job.phase = "written";
+        require(job.run() == 130,"multi-cue stop did not retain exit130");
+        const auto partial = find_resume(job.media,job.target,format,3.,[]{});
+        require(bool(partial),"multi-cue partial checkpoint missing");
+        const bool boundary = partial->seconds == 1. && partial->cues == 2;
+        job.stop = {}; job.phase.clear(); job.written = 0;
+        require(job.run() == 0,"multi-cue resume failed");
+        const bool same = read(job.target) == expected;
+        std::cout << (format == TranscriptFormat::srt ? "SRT" : "TXT")
+                  << ": stopped_seconds=" << partial->seconds << ", stopped_cues=" << partial->cues
+                  << ", uninterrupted_equivalent=" << same << '\n';
+        equivalent = equivalent && boundary && same;
+        if (boundary && same)
+            window_output_failure(job.root/"output-failure",format);
+    }
+    require(equivalent,"multi-cue window resume changed PCM/cues or committed inside the decoded window");
 }
 void failures(const fs::path& root) {
     for (const auto format : {TranscriptFormat::srt,TranscriptFormat::txt}) {
@@ -296,6 +349,7 @@ int main(int argc,char** argv) {
         else if (name == "compatibility") compatibility(root);
         else if (name == "transactions") transactions(root);
         else if (name == "silence") silence(root);
+        else if (name == "window_batch") window_batch(root);
         else throw std::runtime_error("unknown case");
         std::cout << "PASS controlled cancellation/recovery " << name << '\n';
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

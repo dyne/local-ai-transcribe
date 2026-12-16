@@ -3,6 +3,7 @@
 #include "transcript.hpp"
 #include <atomic>
 #include <istream>
+#include <span>
 #include <stop_token>
 
 namespace transcribe {
@@ -34,12 +35,19 @@ public:
 void check_interrupted();
 bool interruption_requested();
 using StageObserver = std::function<void(const char*)>;
+// Borrowed, synchronous output for one completely decoded source window.
+// Once delivery begins, all cues and source-end progress form one stop boundary.
+using WindowCueConsumer = std::function<void(std::span<const SubtitleCue>, double, std::optional<double>)>;
 struct CliRuntime {
     std::string device;
     std::filesystem::path model;
     std::function<FileResponse(const std::filesystem::path&, const CliOptions&, FilePreprocessor&,
         const CueConsumer&, const WindowProgress&, const StageObserver&)> transcribe;
     std::string model_label{};
+    // Optional bounded-window route. Legacy and existing injected callers keep
+    // the individual-cue route above and its established stop semantics.
+    std::function<FileResponse(const std::filesystem::path&, const CliOptions&, FilePreprocessor&,
+        const WindowCueConsumer&, const WindowProgress&, const StageObserver&)> transcribe_windows{};
 };
 using PreparationStarted = std::function<void(const std::string&)>;
 using CliRuntimeFactory = std::function<CliRuntime(const CliOptions&, const RuntimeLogger&, const PreparationStarted&)>;

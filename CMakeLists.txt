@@ -85,7 +85,7 @@ if(BUILD_TESTING)
     if(MSVC)
         target_compile_options(whisper-cancel-test PRIVATE /utf-8)
     endif()
-    foreach(case preparation decode inference output written failures compatibility transactions silence)
+    foreach(case preparation decode inference output written failures compatibility transactions silence window_batch)
         add_test(NAME whisper_cancel_${case} COMMAND "${CMAKE_COMMAND}"
             "-DTEST=$<TARGET_FILE:whisper-cancel-test>" "-DCASE=${case}"
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/whisper-cancel-tests/${case}"

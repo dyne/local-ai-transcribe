@@ -19,7 +19,7 @@
       "srt2txt_arguments", "srt2txt_empty", "srt2txt_file_errors", "srt2txt_invalid", "srt2txt_invalid_cleanup", "srt2txt_invalid_utf8", "srt2txt_later_cleanup", "srt2txt_long", "srt2txt_numeric_captions", "srt2txt_output", "srt2txt_output_override", "srt2txt_placeholder", "srt2txt_recursive", "srt2txt_recursive_errors", "srt2txt_replace_empty", "srt2txt_same_input", "srt2txt_stdout", "srt2txt_streaming", "srt2txt_styles_entities", "srt2txt_symlinks", "srt2txt_timing", "srt2txt_unicode_paths",
       "ssg_public_consumer", "transcript_incremental_writer",
       "whisper_adapter_batch", "whisper_adapter_boundaries", "whisper_adapter_media", "whisper_adapter_timestamps", "whisper_adapter_validation",
-      "whisper_cancel_compatibility", "whisper_cancel_decode", "whisper_cancel_failures", "whisper_cancel_inference", "whisper_cancel_output", "whisper_cancel_preparation", "whisper_cancel_silence", "whisper_cancel_transactions", "whisper_cancel_written"
+      "whisper_cancel_compatibility", "whisper_cancel_decode", "whisper_cancel_failures", "whisper_cancel_inference", "whisper_cancel_output", "whisper_cancel_preparation", "whisper_cancel_silence", "whisper_cancel_transactions", "whisper_cancel_window_batch", "whisper_cancel_written"
     ],
     "posix": ["models_blob_links", "models_broken_blob_links"],
     "linux": ["cli_external_signals_and_tty"],

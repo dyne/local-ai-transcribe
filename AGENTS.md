@@ -135,6 +135,12 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   state on success, abort and error. The upstream model initializer has no abort
   callback; stop is checked before and after that synchronous call, never by
   feeding truncated model bytes to its loader.
+- Whisper output uses a complete decoded window as its stop/checkpoint boundary.
+  After one stop check, write its bounded cue batch and raw source-window end
+  before observing another stop; never resume inside that batch at a cue end.
+  Output/header/observer failure during delivery abandons the current output
+  transaction and keeps any prior verified prefix/checkpoint. Legacy and older
+  injected individual-cue runtimes retain their existing callback semantics.
 - Resume preserves the v1 source/output-bound checkpoint across engine/model
   selection changes; only remaining audio uses the current selection. Keep the
   original TXT creation header and imported prefix bytes. Standalone legacy TXT
