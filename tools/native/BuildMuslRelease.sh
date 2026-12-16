@@ -32,6 +32,7 @@ curl --fail --silent --show-error --location --max-time 60 \
 printf '5b2143da8047c611640b6ba04481c5843fe4e76f8319de0db69ea4d8dfea5e52  %s\n' "$work/sdk-source-archives.tsv" | sha256sum --check
 cmake -DWORK="$work/elf-contract" -P "$source_directory/tests/native/MuslContracts.cmake"
 cmake -DWORK="$work/ffmpeg-link-contract" -P "$source_directory/tests/native/FFmpegStaticLink.cmake"
+cmake -DWORK="$work/ffmpeg-header-contract" -P "$source_directory/tests/native/FFmpegHeaders.cmake"
 "$compiler_c" --version > "$work/evidence/compiler.txt"
 "$compiler_c" -dumpmachine >> "$work/evidence/compiler.txt"
 cmake -DDESTINATION="$work/ffmpeg" -DTRANSCRIBE_FFMPEG_STATIC=ON \
@@ -47,6 +48,8 @@ cmake -S "$source_directory" -B "$work/build" -G Ninja \
     -DTRANSCRIBE_MUSL_SOURCE_MANIFEST="$work/sdk-source-archives.tsv" \
     -DBUILD_TESTING=ON -DTRANSCRIBE_FFMPEG_ROOT="$work/ffmpeg/install" \
     -DTRANSCRIBE_SOURCE_REVISION="$revision"
+cmake -DBUILD="$work/build" -DFFMPEG_ROOT="$work/ffmpeg/install" \
+    -DEVIDENCE="$work/evidence/ffmpeg-header-audit.txt" -P "$source_directory/tests/native/AuditFFmpegHeaders.cmake"
 cmake --build "$work/build" --parallel 2 --verbose
 cmake -DSOURCE="$source_directory" -DBUILD="$work/build" -DWORK="$work/profile" \
     -DPROFILE=production -P "$source_directory/tests/native/BuildProfile.cmake"

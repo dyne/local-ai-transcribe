@@ -21,6 +21,12 @@ dependency graph (Opus selects swresample), followed by system math/thread
 support. A standalone contract builds and runs six tiny static host archive
 consumers, including the direct-avutil media-test order, and rejects an
 intentionally incorrect order. It compiles no application or production library.
+The SDK also contains FFmpeg9 headers. In this variant a regular interface
+target exports the pinned7 headers as ordinary includes ahead of the generic
+SDK system directory. C/C++ synthetic header-layout contracts cover direct and
+transitive consumers. Before compiling production, CI audits every generated
+compile entry whose source includes FFmpeg headers and requires that precedence;
+its source hashes and complete compile commands are retained with the evidence.
 
 The SDK's prebuilt SDL3 disables document dialogs. This application instead
 builds its existing pinned SDL3 source with dialogs enabled and uses the SDK's

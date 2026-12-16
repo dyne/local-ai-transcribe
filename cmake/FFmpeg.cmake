@@ -13,6 +13,14 @@ if(TRANSCRIBE_FFMPEG_ROOT)
 endif()
 find_path(TRANSCRIBE_FFMPEG_INCLUDE_DIR libavformat/avformat.h
     ${ffmpeg_search} PATH_SUFFIXES include include/x86_64-linux-gnu REQUIRED)
+if(TRANSCRIBE_MUSL_SDK)
+    # Imported includes are SYSTEM by default, after the toolchain's generic
+    # SDK includes (which contain another FFmpeg ABI). A regular interface
+    # target supplies the selected prefix as an ordinary include for every
+    # direct and transitive consumer, independent of target creation order.
+    add_library(transcribe-ffmpeg-headers INTERFACE)
+    target_include_directories(transcribe-ffmpeg-headers INTERFACE "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
+endif()
 set(ffmpeg_components avformat avcodec avutil)
 if(TRANSCRIBE_FFMPEG_STATIC)
     list(APPEND ffmpeg_components swresample)
@@ -49,7 +57,11 @@ foreach(component IN LISTS ffmpeg_components)
         add_library(FFmpeg::${component} UNKNOWN IMPORTED)
         set_target_properties(FFmpeg::${component} PROPERTIES IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}")
     endif()
-    set_target_properties(FFmpeg::${component} PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
+    if(TRANSCRIBE_MUSL_SDK)
+        target_link_libraries(FFmpeg::${component} INTERFACE transcribe-ffmpeg-headers)
+    else()
+        set_target_properties(FFmpeg::${component} PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${TRANSCRIBE_FFMPEG_INCLUDE_DIR}")
+    endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT WIN32)
         # DT_RUNPATH does not cover libavcodec's transitive libswresample.
         # Propagate the same transitive SDK search policy already used by the
