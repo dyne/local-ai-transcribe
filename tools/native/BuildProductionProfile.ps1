@@ -2,7 +2,6 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Work,
-    [Parameter(Mandatory)][ValidateSet('ON', 'OFF')][string]$Gui,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision
 )
 $ErrorActionPreference = 'Stop'
@@ -31,7 +30,7 @@ Invoke-Native cmake ($ffmpegArguments + @('-P', "$source/cmake/BuildFFmpeg.cmake
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
     '-DBUILD_TESTING=OFF', '-DTRANSCRIBE_PROFILE=production',
-    "-DTRANSCRIBE_BUILD_GUI=$Gui", "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install",
+    '-DTRANSCRIBE_BUILD_GUI=ON', "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install",
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 Invoke-Native cmake $options
@@ -41,7 +40,7 @@ Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/e
     '-DPROFILE=production', '-P', "$source/tests/native/BuildProfile.cmake")
 @{
     observedAt = [DateTime]::UtcNow.ToString('o'); revision = $Revision
-    profile = 'production'; gui = $Gui; checks = 4; failed = 0; skipped = 0
+    profile = 'production'; gui = 'ON'; checks = 4; failed = 0; skipped = 0
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     coverage = 'CPU compilation, graph, staged help and content only; no models, inference or application parity.'

@@ -133,7 +133,7 @@ make an observed candidate pass.
 | HF OpenVINO snapshots/defaults and HF_TOKEN | Cache identity and offline/no-fallback are public; model artifact format/default identity changes need explicit documented policy. |
 
 The former compile-only Windows PR check is replaced by the Windows/Linux
-GUI-on/CLI-only gates in `model-free.yml`, using BUILD_TESTING=ON and an exact
+GUI-enabled gates in `model-free.yml`, using BUILD_TESTING=ON and an exact
 executed inventory. See `ci-baseline.md` for platform differences, diagnostic
 limits and evidence. Package-only release builds remain separate. Automated runtime contracts use
 injected cues, loopback metadata/files and synthetic PCM. No workflow invokes

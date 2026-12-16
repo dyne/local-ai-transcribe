@@ -322,8 +322,9 @@ The script acquires SHA-256-pinned native GenAI/runtime/tokenizer archives and
 builds pinned FFmpeg, SSG/FFTW, curl and JSON sources. Its build PATH excludes
 Python. `-TestOnly` builds with `BUILD_TESTING=ON`, runs the exact model-free
 CTest inventory and application/converter checks, then returns before packaging
-or real-model validation. Select `-Gui ON` or `-Gui OFF` for the desktop or
-CLI-only configuration. `-BuildOnly` produces `local-ai-transcribe` and `srt2txt`, then returns
+or real-model validation. Builds use `-Gui ON`; exercise command-line arguments
+and `srt2txt` from that same desktop build. `-BuildOnly` produces
+`local-ai-transcribe` and `srt2txt`, then returns
 before tests, inference or packaging. `-PackageOnly` instead builds the native
 archive and checksum, then returns before tests, installed checks or inference.
 These three modes are mutually exclusive. Reuse an SDK archive with
@@ -336,7 +337,8 @@ For Windows CMake builds, acquire the SDK with `cmake/AcquireNativeSDK.cmake`,
 -P cmake/BuildFFmpeg.cmake`, then configure with
 `CMAKE_PREFIX_PATH=<sdk>/runtime/cmake;<ffmpeg>/install`,
 `TRANSCRIBE_PROFILE=legacy-windows`, `TRANSCRIBE_NATIVE_SDK_ROOT=<sdk>` and
-`TRANSCRIBE_FFMPEG_ROOT=<ffmpeg>/install`. Use `-DBUILD_TESTING=OFF` for a
+`TRANSCRIBE_FFMPEG_ROOT=<ffmpeg>/install` and `TRANSCRIBE_BUILD_GUI=ON`.
+Use `-DBUILD_TESTING=OFF` for a
 compile-only build. Build with `cmake --build <build> --parallel 2 --verbose`.
 Enable the ccache compiler launcher when available. `make build`, `make test`
 and `make package` wrap the native CMake targets; pass `CMAKE_OPTIONS` and
@@ -350,7 +352,7 @@ build requires no OpenVINO SDK, OpenCL loader, or model.
 
 ```sh
 cmake -DDESTINATION="$PWD/build/ffmpeg" -P cmake/BuildFFmpeg.cmake
-cmake -S . -B build/preview -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRANSCRIBE_PROFILE=local-preview \
+cmake -S . -B build/preview -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRANSCRIBE_PROFILE=local-preview -DTRANSCRIBE_BUILD_GUI=ON \
   -DTRANSCRIBE_FFMPEG_ROOT="$PWD/build/ffmpeg/install" -DBUILD_TESTING=OFF
 cmake --build build/preview --parallel 2
 ./build/preview/local-ai-transcribe
@@ -359,8 +361,8 @@ cmake --build build/preview --parallel 2
 
 Set `-DBUILD_TESTING=ON` to run `ctest --test-dir build/preview --no-tests=error
 --output-on-failure`. The synthetic loopback Hub tests require OpenSSL development
-files and run independently of the app. Use `-DTRANSCRIBE_BUILD_GUI=OFF` for a
-terminal-only build.
+files and run independently of the app. Local checks, CI and packaging use
+`TRANSCRIBE_BUILD_GUI=ON`; the same application exposes the CLI entrypoint.
 
 Preview accepts `--device list` as an inert query and rejects `--model`,
 `--language`, `--offline` and device selection. Cached files and environment
@@ -383,7 +385,7 @@ The interim production CPU profile links verified whisper.cpp source at
 initialization until the shared runtime migration. It is not a usable
 transcriber yet. The existing Windows build/package script explicitly uses
 `legacy-windows` and preserves its migration behavior. Production CI compiles
-GUI-on/CLI-only on Linux, macOS and Windows and checks target graphs, staged help
+GUI-enabled builds on Linux, macOS and Windows and checks target graphs, staged help
 and content with an explicit codec-library environment. These checks do not
 qualify relocatable packages or macOS application parity.
 
@@ -460,7 +462,7 @@ libraries. Models are acquired separately on Windows.
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
 
 GitHub Actions runs the complete model-independent Windows and Linux test
-inventories in GUI-on/CLI-only configurations, plus macOS baseline dependency
+inventories in GUI-enabled configurations, plus macOS baseline dependency
 diagnostics. The [CI baseline](tests/reference/ci-baseline.md) documents exact
 counts, evidence and the `Model-free required` status. On pushes to `main`, including merges,
 `.github/workflows/build-and-release.yaml` reuses that build with `-PackageOnly`

@@ -2,10 +2,11 @@
 
 `model-free.yml` runs for pull requests, pushes to main/port/whisper-cpp, and
 manual dispatch. It calls the reusable Windows workflow and requires Linux
-GUI-on/CLI-only suites plus macOS dependency diagnostics. The final **Model-free
-required** status rejects failed, skipped or cancelled lanes.
-The profile boundary adds six required production CPU compilation/staged-help
-lanes (three OSes, GUI ON/OFF), without replacing any baseline inventory or macOS
+GUI-enabled suites plus macOS dependency diagnostics. The same application
+artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
+The final **Model-free required** status rejects failed, skipped or cancelled lanes.
+The profile boundary adds three required production CPU compilation/staged-help
+lanes (three OSes, GUI ON), preserving GUI-enabled baseline inventories and macOS
 diagnostic. Their model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
 
@@ -29,9 +30,7 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
 | Linux x64, GUI ON | 137 | 4 | Original 136 plus cached-model preview guard; injected desktop jobs, actual CLI help/preview and converter. |
-| Linux x64, GUI OFF | 135 | 4 | Original 134 plus cached-model preview guard; excludes two desktop tests. |
 | Windows x64/MSVC, GUI ON | 133 | 3 | Original model-independent suite including injected desktop jobs; actual CLI help and converter, no transcription. |
-| Windows x64/MSVC, GUI OFF | 131 | 3 | Same suite excluding two desktop tests; actual CLI help and converter, no transcription. |
 | macOS hosted runner | 0 application-suite tests | Diagnostic probe only | Tool/dependency versions and native executable-location failure reproduced; application coverage remains unsupported at this baseline. |
 
 The common set has 131 identities: 22 srt2txt, 34 model-resolution, 28 synthetic
@@ -40,8 +39,12 @@ preprocessing, transcript, process-observation and dependency checks. POSIX adds
 two model-cache symlink tests; Linux adds the real signal/TTY process test and
 `preview_cached_models_inert`. The latter runs only the local-preview profile;
 production lanes have BUILD_TESTING OFF and perform their separate model-free
-profile checks. The original L1 baseline counts were Linux GUI ON/OFF 136/134.
-GUI-on adds `desktop_pcm_waveform` and `desktop_batch_notifications`. Windows
+profile checks. Current suites always include `desktop_pcm_waveform` and
+`desktop_batch_notifications`. Historical L1 Linux GUI ON/OFF counts were
+136/134; earlier L2 CLI-only Linux135/Windows131 results describe those prior
+candidates. From the GUI-only scope revision forward, no separate CLI-only
+build/test lane is required or offered. The low-level CMake option is retained
+for compatibility. Windows
 does not register the POSIX model-link tests or Linux-only TTY test; those are
 explicit platform inventory differences, not skipped passes. The existing
 `srt2txt_symlinks` and symlink subcases must actually execute: unavailable link

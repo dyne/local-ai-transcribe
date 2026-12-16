@@ -9,7 +9,7 @@ param(
     [switch]$BuildOnly,
     [switch]$PackageOnly,
     [switch]$TestOnly,
-    [ValidateSet('ON', 'OFF')][string]$Gui = 'ON',
+    [ValidateSet('ON')][string]$Gui = 'ON',
     [switch]$HumanQualification,
     [ValidateSet('NPU', 'ModelIndependent')][string]$Validation = 'NPU',
     [string]$HubCache,

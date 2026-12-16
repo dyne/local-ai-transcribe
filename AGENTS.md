@@ -126,8 +126,10 @@ with `-DTRANSCRIBE_FFMPEG_ROOT=<prefix>`. Enable ccache when available. Run
 `ctest --test-dir <build> --no-tests=error --output-on-failure`.
 `BUILD_TESTING=ON` includes the independent contracts. Preview-only
 `BUILD_TESTING=OFF` omits the Hub fixture transport and its TLS dependencies.
-`TRANSCRIBE_BUILD_GUI=OFF` builds the same platform-specific CLI behavior
-without SDL3, Dear ImGui, ImKit, or Clay.
+Use `TRANSCRIBE_BUILD_GUI=ON` for current builds, tests, packaging and
+qualification. Exercise CLI arguments and `srt2txt` from that same build.
+The lower-level CMake GUI option remains for compatibility; do not offer or
+run a separate CLI-only configuration in this workflow.
 Use a fresh preview build directory when working from an older Linux build
 that previously included inference binaries.
 Do not add or regenerate committed media, binary or frozen-transcript fixtures.
@@ -146,12 +148,12 @@ Never ship `.py`, bytecode, wheels, libpython or an interpreter in binary packag
 
 GitHub Actions may acquire the pinned OpenVINO SDK and FFmpeg/source build
 dependencies to compile the Windows x64 app and companion. PRs run
-`model-free.yml`, which requires Windows and Linux GUI-on/CLI-only suites and
+`model-free.yml`, which requires Windows and Linux GUI-enabled suites and
 macOS baseline diagnostics. Windows reuses `native-preprocessing.yml` with
-`BuildAndPackage.ps1 -TestOnly`, `BUILD_TESTING=ON` and the selected `-Gui`.
+`BuildAndPackage.ps1 -TestOnly`, `BUILD_TESTING=ON` and `-Gui ON`.
 `-TestOnly` returns after the model-free gate, before packaging or NPU validation.
 `-BuildOnly` remains an explicit compile-only tool, not a passing test result.
-The model-free workflow also requires production CPU GUI-on/CLI-only builds
+The model-free workflow also requires production CPU GUI-enabled builds
 on Linux, macOS and Windows. These invoke `BuildProductionProfile.ps1` and
 `tests/native/BuildProfile.cmake` for graph/library, staged-help and content
 inspection only. They load no model. Their explicit FFmpeg search environment

@@ -1,7 +1,8 @@
 # Build profile boundary
 
 The default is `TRANSCRIBE_PROFILE=local-preview` on every OS. The named
-`local-preview` and `production` configure/build presets use separate trees.
+`local-preview` and `production` configure/build presets use separate trees
+and explicitly select TRANSCRIBE_BUILD_GUI=ON.
 `production` is explicit and CPU-only at this milestone. `legacy-windows`
 preserves the previous OpenVINO runtime and package entrypoint, selected
 explicitly by BuildAndPackage.ps1. OS conditions still select filesystem,
@@ -57,9 +58,10 @@ No inference/parity or release qualification is established.
 
 ## Automated coverage
 
-The inherited exact Linux preview and legacy Windows model-free inventories
-and macOS baseline diagnostics remain required. Production adds six CPU lanes:
-Linux/macOS/Windows, each GUI ON/OFF. BUILD_TESTING is OFF in these production
+The inherited exact Linux preview and legacy Windows GUI-enabled model-free
+inventories and macOS baseline diagnostics remain required. Production adds
+three GUI-enabled CPU lanes: Linux/macOS/Windows. CLI and converter help come
+from each same desktop build. BUILD_TESTING is OFF in these production
 lanes; they do not represent a full application-suite pass. Each runs
 BuildProductionProfile.ps1 and tests/native/BuildProfile.cmake:
 
@@ -69,7 +71,7 @@ BuildProductionProfile.ps1 and tests/native/BuildProfile.cmake:
 3. Launch staged srt2txt --help.
 4. Inspect the staged file inventory for weights, Python and inference tools.
 
-The Linux preview lanes run the same four checks with a forbidden production
+The Linux preview lane runs the same four checks with a forbidden production
 graph and preview help identity. Capture graph, inventory, stdout/stderr,
 source SHA, toolchain/cache, FFmpeg and whisper source identities.
 The shared checker reads TRANSCRIBE_FFMPEG_ROOT from the candidate cache and

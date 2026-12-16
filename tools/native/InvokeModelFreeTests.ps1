@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][string]$Build,
     [Parameter(Mandatory)][string]$Evidence,
-    [Parameter(Mandatory)][ValidateSet('ON', 'OFF')][string]$Gui,
+    [ValidateSet('ON')][string]$Gui = 'ON',
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision
 )
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 if ($manifest.schemaVersion -ne 1) { throw 'Unsupported test inventory schema.' }
 [string[]]$expected = @($manifest.groups.common)
 if ($IsLinux) { $expected += $manifest.groups.posix; $expected += $manifest.groups.linux }
-if ($Gui -eq 'ON') { $expected += $manifest.groups.gui }
+$expected += $manifest.groups.gui
 $expected = @($expected | Sort-Object -CaseSensitive)
 $record = [ordered]@{
     sourceRevision = $Revision; source = $source; build = $Build; gui = $Gui

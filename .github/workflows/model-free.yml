@@ -15,13 +15,9 @@ jobs:
     with:
       package: false
   linux:
-    name: Linux model-free (GUI ${{ matrix.gui }})
+    name: Linux desktop model-free (GUI ON)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        gui: ['ON', 'OFF']
     steps:
       - uses: actions/checkout@v6.0.2
         with:
@@ -40,18 +36,18 @@ jobs:
         run: |
           set -euo pipefail
           cmake -DDESTINATION="$RUNNER_TEMP/ffmpeg" -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
-          cmake -S . -B "$RUNNER_TEMP/preview" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=local-preview -DTRANSCRIBE_BUILD_GUI=${{ matrix.gui }} -DTRANSCRIBE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
+          cmake -S . -B "$RUNNER_TEMP/preview" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=local-preview -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
           cmake --build "$RUNNER_TEMP/preview" --parallel 2 --verbose
       - name: Require exact executed inventory and JUnit results
         shell: pwsh
         run: |
-          ./tools/native/InvokeModelFreeTests.ps1 -Build "$env:RUNNER_TEMP/preview" -Evidence "$env:RUNNER_TEMP/model-free-results" -Gui '${{ matrix.gui }}' -Revision (git rev-parse HEAD)
+          ./tools/native/InvokeModelFreeTests.ps1 -Build "$env:RUNNER_TEMP/preview" -Evidence "$env:RUNNER_TEMP/model-free-results" -Gui ON -Revision (git rev-parse HEAD)
           cmake "-DSOURCE=$env:GITHUB_WORKSPACE" "-DBUILD=$env:RUNNER_TEMP/preview" "-DWORK=$env:RUNNER_TEMP/profile-results" -DPROFILE=local-preview -P tests/native/BuildProfile.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: linux-model-free-gui-${{ matrix.gui }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: linux-model-free-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/model-free-results/*.json
@@ -69,14 +65,13 @@ jobs:
             ${{ runner.temp }}/profile-results/
             ${{ runner.temp }}/model-free-results/preview-guard/
   production:
-    name: Production CPU (${{ matrix.os }}, GUI ${{ matrix.gui }})
+    name: Production desktop CPU (${{ matrix.os }}, GUI ON)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-2025]
-        gui: ['ON', 'OFF']
     steps:
       - uses: actions/checkout@v6.0.2
         with:
@@ -111,11 +106,11 @@ jobs:
             Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
             Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
           }
-          ./tools/native/BuildProductionProfile.ps1 -Work "$env:RUNNER_TEMP/production" -Gui '${{ matrix.gui }}' -Revision (git rev-parse HEAD)
+          ./tools/native/BuildProductionProfile.ps1 -Work "$env:RUNNER_TEMP/production" -Revision (git rev-parse HEAD)
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: production-${{ matrix.os }}-gui-${{ matrix.gui }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: production-${{ matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/production/evidence/
