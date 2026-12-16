@@ -14,6 +14,7 @@
 #include <mutex>
 #include <sstream>
 #include <thread>
+#include <vector>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -167,20 +168,35 @@ HubDownloadOptions options(const std::string& endpoint) {
     return result;
 }
 int child(const fs::path& executable,const std::string& endpoint,const fs::path& cache, bool ggml=false) {
+    static std::atomic<unsigned> sequence{};
+    const auto diagnostic=cache.parent_path()/("ggml-child-"+std::to_string(sequence.fetch_add(1))+".log");
+    const auto report=[&](int result) {
+        if(ggml && result!=0) {
+            std::ifstream input(diagnostic,std::ios::binary);
+            std::string bytes(4096,'\0');input.read(bytes.data(),static_cast<std::streamsize>(bytes.size()));
+            bytes.resize(static_cast<std::size_t>(input.gcount()));
+            static std::mutex diagnostic_mutex;std::lock_guard guard(diagnostic_mutex);
+            std::cerr<<"GGML child exit="<<result<<"; diagnostic="<<utf8(diagnostic)<<"\n"<<bytes<<'\n';
+        }
+        return result;
+    };
 #ifdef _WIN32
     const auto endpoint_path=path_utf8(endpoint);
     auto command=L"\""+executable.wstring()+(ggml ? L"\" --ggml-client \"" : L"\" --client \"")+endpoint_path.wstring()+L"\" \""+cache.wstring()+L"\"";
+    if(ggml) command+=L" \""+diagnostic.wstring()+L"\"";
     STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
     require(CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process),"spawn native client");
     const auto waited=WaitForSingleObject(process.hProcess,30000);
     if(waited!=WAIT_OBJECT_0) { TerminateProcess(process.hProcess,1); WaitForSingleObject(process.hProcess,5000); }
     DWORD result{};GetExitCodeProcess(process.hProcess,&result);
-    CloseHandle(process.hThread);CloseHandle(process.hProcess);require(waited==WAIT_OBJECT_0,"client completed within bound");return static_cast<int>(result);
+    CloseHandle(process.hThread);CloseHandle(process.hProcess);require(waited==WAIT_OBJECT_0,"client completed within bound");return report(static_cast<int>(result));
 #else
-    const auto exe=executable.string(),root=cache.string();
-    std::array<char*,5> args{const_cast<char*>(exe.c_str()),const_cast<char*>(ggml ? "--ggml-client" : "--client"),const_cast<char*>(endpoint.c_str()),const_cast<char*>(root.c_str()),nullptr};
+    const auto exe=executable.string(),root=cache.string(),diagnostic_arg=diagnostic.string();
+    std::vector<char*> args{const_cast<char*>(exe.c_str()),const_cast<char*>(ggml ? "--ggml-client" : "--client"),const_cast<char*>(endpoint.c_str()),const_cast<char*>(root.c_str())};
+    if(ggml) args.push_back(const_cast<char*>(diagnostic_arg.c_str()));
+    args.push_back(nullptr);
     pid_t pid{};require(posix_spawn(&pid,exe.c_str(),nullptr,nullptr,args.data(),environ)==0,"spawn native client");
-    int status{};require(waitpid(pid,&status,0)==pid,"wait native client");return WIFEXITED(status)?WEXITSTATUS(status):1;
+    int status{};require(waitpid(pid,&status,0)==pid,"wait native client");return report(WIFEXITED(status)?WEXITSTATUS(status):1);
 #endif
 }
 const std::string ggml_bytes="lmgg"+std::string(262144,'g');
@@ -304,11 +320,21 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
         resolution.download=[&](const auto&){return GgmlModelArtifact{root,"other","wrong","", "test"};};
         bool failed=false;try{(void)resolve();}catch(const ModelSetupError& e){failed=std::string(e.what()).find("identity does not match")!=std::string::npos;}
         require(failed && hub_requests==0,"wrong downloader identity cannot substitute weights");
+    } else if(scenario=="ggml_unicode_child") {
+        const auto result=child(executable,hub.endpoint(),cache,true);
+        require(result==0,"Unicode native client exit="+std::to_string(result));
+        require(resolve(true).path==fs::canonical(published) && model_file_digest(published,false)==identity.sha256,
+                "child Unicode argument round-trip publishes the exact expected cache identity");
+        require(hub_requests==1 && cdn_requests==1,"one fetch by Unicode native client");
+        std::cout<<"unicode_child_exit="<<result<<"; verified_sha256="<<identity.sha256<<'\n';
     } else if(scenario=="ggml_concurrent") {
         auto a=std::async(std::launch::async,[&]{return child(executable,hub.endpoint(),cache,true);});
         auto b=std::async(std::launch::async,[&]{return child(executable,hub.endpoint(),cache,true);});
-        const auto ar=a.get(),br=b.get();require(ar==0 && br==0,"both GGML processes settled");
+        const auto ar=a.get(),br=b.get();require(ar==0 && br==0,"both GGML processes settled: first="+std::to_string(ar)+", second="+std::to_string(br));
         require(hub_requests==1 && cdn_requests==1,"one fetch shared by concurrent GGML clients");
+        require(resolve(true).path==fs::canonical(published) && model_file_digest(published,false)==identity.sha256,
+                "both native clients share the verified published cache identity");
+        std::cout<<"native_child_exits="<<ar<<','<<br<<"; verified_sha256="<<identity.sha256<<'\n';
     } else if(scenario=="ggml_lock_cancel") {
         auto first=std::async(std::launch::async,[&]{return download_hub_ggml(identity,cache,synthetic,settings);});
         try {
@@ -532,22 +558,38 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
     if(scenario=="invalid_auxiliary")std::cout<<"unsafe_auxiliary_shapes="<<unsafe_auxiliary.size()<<'\n';
     std::cout<<scenario<<": passed; requests="<<traces.size()<<'\n';
 }
-} // namespace
-int main(int argc,char** argv) {
+int entry(const std::vector<std::string>& argv) {
+    std::ofstream child_log;
     try {
         Network network;
-        if(argc==4&&std::string(argv[1])=="--ggml-client") {
-            download_hub_ggml(ggml_identity(),path_utf8(argv[3]),synthetic,options(argv[2]));return 0;
+        if(argv.size()==5 && argv[1]=="--ggml-client") {
+            child_log.open(path_utf8(argv[4]),std::ios::binary);
+            require(bool(child_log),"open GGML child diagnostics");
+            const auto cache=path_utf8(argv[3]);
+            child_log<<"cache_utf8="<<utf8(cache)<<'\n'<<std::flush;
+            const auto artifact=download_hub_ggml(ggml_identity(),cache,synthetic,options(argv[2]));
+            child_log<<"verified_sha256="<<artifact.sha256<<'\n'<<std::flush;
+            require(bool(child_log),"write GGML child diagnostics");return 0;
         }
-        if(argc==4&&std::string(argv[1])=="--client") {
+        if(argv.size()==4 && argv[1]=="--client") {
             download_hub_export(repo,path_utf8(argv[3]),synthetic,options(argv[2]));return 0;
         }
-        if(argc!=3)return 2;
+        if(argv.size()!=3)return 2;
         const auto root=fs::absolute(path_utf8(argv[2]));fs::create_directories(root);
         require(model_bytes_digest("abc",false)=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","SHA256 known vector");
         require(model_bytes_digest("abc",true)=="f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f","Git blob SHA1 known vector");
         if(std::string_view(argv[1]).starts_with("ggml_")) run_ggml(argv[1],root,fs::absolute(path_utf8(argv[0])));
         else run(argv[1],root,fs::absolute(path_utf8(argv[0])));
         return 0;
-    }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
+    }catch(const std::exception& error){if(child_log.is_open())child_log<<error.what()<<'\n';std::cerr<<error.what()<<'\n';return 1;}
 }
+} // namespace
+#ifdef _WIN32
+int wmain(int argc,wchar_t** argv) {
+    std::vector<std::string> arguments;
+    for(int i=0;i<argc;++i) arguments.push_back(utf8(fs::path(argv[i])));
+    return entry(arguments);
+}
+#else
+int main(int argc,char** argv) {return entry({argv,argv+argc});}
+#endif

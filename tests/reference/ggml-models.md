@@ -72,6 +72,11 @@ timeout, corrupt transfers and two native concurrent clients. Two cases run
 the production setup factory's default resolver/downloader composition with
 only a synthetic manifest and loopback options injected; they verify progress,
 selected name/path, engine refusal and cancellation before selection.
+The serial Unicode-child case isolates argument round-trip from cache locking.
+Windows fixture clients use the same wide entrypoint and explicit UTF-8 argument
+conversion as the app. Concurrent-client failures retain both exit codes and
+bounded per-child diagnostics; success records both exits and the verified cache
+digest. Two native clients and the single-fetch assertion remain required.
 
 ## Pending human qualification
 

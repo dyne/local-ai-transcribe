@@ -43,7 +43,7 @@ if(WIN32)
     target_link_libraries(hub-download-test PRIVATE ws2_32)
 endif()
 foreach(case ggml_shared_setup ggml_shared_cancel ggml_cold ggml_offline ggml_retry ggml_network_failure ggml_bad_hash ggml_bad_size
-    ggml_cancel ggml_hash_cancel ggml_lock_cancel ggml_auth_failure ggml_redirect ggml_limits ggml_wrong_identity ggml_concurrent ggml_timeout ggml_unsafe_cache
+    ggml_cancel ggml_hash_cancel ggml_lock_cancel ggml_auth_failure ggml_redirect ggml_limits ggml_wrong_identity ggml_concurrent ggml_unicode_child ggml_timeout ggml_unsafe_cache
     cold retry_partial retry_status partial_failure bad_digest bad_length
     unsafe_path windows_path reserved_path duplicate mutable_revision missing_required
     no_digests concurrent ref_replacement partial_snapshot corrupt_blob unicode_cache aux_spaces aux_utf8 aux_combined
