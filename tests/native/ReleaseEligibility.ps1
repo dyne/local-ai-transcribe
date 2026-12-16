@@ -13,7 +13,10 @@ function Ref([string]$Root,[string]$Path) { Get-ReleaseFile $Root $Path }
 & "$PSScriptRoot/ProductionQualification.ps1" -Work "$Work/schema" > "$Work/schema.log"
 $template=Get-Content -Raw "$Work/schema/synthetic-schema-record.json" | ConvertFrom-Json -AsHashtable
 $inventory=Get-Content -Raw "$PSScriptRoot/ctest-inventory.json" | ConvertFrom-Json
-$inventorySHA=(Get-FileHash "$PSScriptRoot/ctest-inventory.json").Hash.ToLowerInvariant()
+$inventoryLF=[IO.File]::ReadAllText("$PSScriptRoot/ctest-inventory.json").Replace("`r`n","`n")
+$hashAlgorithm=[Security.Cryptography.SHA256]::Create()
+try { $inventorySHA=[Convert]::ToHexString($hashAlgorithm.ComputeHash([Text.Encoding]::UTF8.GetBytes($inventoryLF))).ToLowerInvariant() }
+finally { $hashAlgorithm.Dispose() }
 $targets=@(); $humanTargets=@()
 foreach ($definition in Get-ReleaseTargets) {
     $directory="$baseline/$($definition.platform)"
@@ -73,6 +76,21 @@ foreach ($entry in @(@('terminal-review','terminal-review','00:01'),@('human-qua
 $results=[Collections.Generic.List[object]]::new()
 $eligibility=Test-ReleaseEligibility $baseline $revision $repository $version -AllowSynthetic
 $results.Add(@{name='complete-synthetic-dry-run';passed=$true})
+$crlfRoot="$Work/windows-crlf-inventory"
+Copy-Item -LiteralPath $baseline -Destination $crlfRoot -Recurse
+$crlfMatrix=Get-Content -Raw "$crlfRoot/matrix.json"|ConvertFrom-Json -AsHashtable
+$windowsTarget=$crlfMatrix.targets|Where-Object platform -CEQ 'windows-x64'
+$windowsSuitePath="$crlfRoot/$($windowsTarget.ctest.path)"
+$windowsSuite=Get-Content -Raw $windowsSuitePath|ConvertFrom-Json -AsHashtable
+$canonicalInventory=[IO.File]::ReadAllText("$PSScriptRoot/ctest-inventory.json").Replace("`r`n","`n")
+$crlfInventory="$crlfRoot/native-windows-inventory.json"
+[IO.File]::WriteAllText($crlfInventory,$canonicalInventory.Replace("`n","`r`n"),[Text.UTF8Encoding]::new($false))
+$windowsSuite.inventorySHA256=(Get-FileHash $crlfInventory).Hash.ToLowerInvariant()
+Write-Json $windowsSuitePath $windowsSuite
+$windowsTarget.ctest=Ref $crlfRoot $windowsSuitePath
+Write-Json "$crlfRoot/matrix.json" $crlfMatrix
+$null=Assert-ReleaseMatrix $crlfRoot $revision $repository $version -AllowSynthetic
+$results.Add(@{name='native-windows-crlf-inventory-raw-hash';passed=$true})
 function Reject([string]$Name,[scriptblock]$Mutation,[string]$Expected) {
     $root="$Work/$Name"
     Copy-Item -LiteralPath $baseline -Destination $root -Recurse
@@ -98,6 +116,7 @@ Reject 'changed-archive' {param($root) Add-Content "$root/assets/local-ai-transc
 Reject 'historical-installed-source' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[0].installed.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.sourceRevision='9'*40;Write-Json $p $r;$m.targets[0].installed=Ref $root $p;Save-Matrix $root $m} 'another source, run or archive'
 Reject 'historical-installed-run' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[0].installed.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.inputIdentity.runId='99';Write-Json $p $r;$m.targets[0].installed=Ref $root $p;Save-Matrix $root $m} 'another source, run or archive'
 Reject 'failed-ctest' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[0].ctest.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.counts.failed=1;Write-Json $p $r;$m.targets[0].ctest=Ref $root $p;Save-Matrix $root $m} 'CTest evidence differs or failed'
+Reject 'wrong-inventory-content' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[1].ctest.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.inventorySHA256='9'*64;Write-Json $p $r;$m.targets[1].ctest=Ref $root $p;Save-Matrix $root $m} 'CTest evidence differs or failed'
 Reject 'missing-capture' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$m.targets[0].captures=@($m.targets[0].captures|Select-Object -Skip 1);Save-Matrix $root $m} 'Missing native GUI capture'
 Reject 'missing-review' {param($root) Remove-Item "$root/terminal-review.json"} 'does not exist'
 Reject 'missing-human' {param($root) Remove-Item "$root/human-qualification.json"} 'does not exist'

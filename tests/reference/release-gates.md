@@ -20,6 +20,9 @@ full production CTest/JUnit and inventory identities, native GUI capture files,
 installed/runtime receipts, and their paths/digests in `matrix.json`. It verifies
 the exact applicable CTest identities and all four 1120/460-wide, 1x/2x native
 capture directories. Every target must match the source, run and attempt;
+the recorded raw inventory SHA is retained. Only the trusted source's LF bytes
+or their exact Windows CRLF encoding are accepted; a different inventory fails,
+and the full JUnit identity/count/failure/skip checks remain required.
 installed input IDs/digests and archive SHA bind producer to consumer. The matrix
 does not convert a PR merge artifact into an artifact of a later main/review SHA.
 Rebuild/requalify that exact SHA when necessary. Do not edit/stamp/repack archives

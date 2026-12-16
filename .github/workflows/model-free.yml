@@ -232,8 +232,8 @@ jobs:
           path: ${{ runner.temp }}/release-evidence/inputs
       - uses: actions/download-artifact@v6
         with:
-          pattern: linux-x86_64-musl-*
-          path: ${{ runner.temp }}/release-evidence/inputs
+          name: linux-x86_64-musl-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence/inputs/linux-x86_64-musl-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
       - uses: actions/download-artifact@v6
         with:
           pattern: current-installed-*

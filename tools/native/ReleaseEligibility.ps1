@@ -35,7 +35,15 @@ function Assert-ReleaseMatrix([string]$Root,[string]$Revision,[string]$Repositor
     if ($matrix.kind -cne 'observed' -and -not ($AllowSynthetic -and $matrix.kind -ceq 'synthetic')) { throw 'Synthetic matrix cannot authorize publication.' }
     Import-Module "$PSScriptRoot/CTestGate.psm1" -Force
     $inventory=Get-Content -Raw "$PSScriptRoot/../../tests/native/ctest-inventory.json" | ConvertFrom-Json
-    $inventorySHA=(Get-FileHash "$PSScriptRoot/../../tests/native/ctest-inventory.json").Hash.ToLowerInvariant()
+    # Windows checkout may use CRLF. Preserve the producer's actual raw hash;
+    # accept only encodings derived from this trusted source, never arbitrary
+    # inventories. Exact selected identities are still checked against JUnit.
+    $inventoryLF=[IO.File]::ReadAllText("$PSScriptRoot/../../tests/native/ctest-inventory.json").Replace("`r`n","`n")
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {
+        $inventoryLFHash=[Convert]::ToHexString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($inventoryLF))).ToLowerInvariant()
+        $inventoryCRLFHash=[Convert]::ToHexString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($inventoryLF.Replace("`n","`r`n")))).ToLowerInvariant()
+    } finally { $sha.Dispose() }
     $assets=@{}; $packageInputs=@()
     if (@($matrix.targets).Count -ne 4) { throw 'Release requires exactly four desktop artifacts.' }
     foreach ($definition in Get-ReleaseTargets) {
@@ -54,7 +62,9 @@ function Assert-ReleaseMatrix([string]$Root,[string]$Revision,[string]$Repositor
         if ($definition.os -ceq 'Linux' -and ($metadata.action -cne 'abc4ba007dfe8305b78ca772445db4418090e64f' -or $metadata.toolchainSHA256 -cne '53d059be3b7ade7411c402fc57319400971490b4d4bc9b433a6f52e059c111ac')) { throw 'Linux distribution requires the approved static-x11 action/toolchain.' }
         $suite=Get-Content -Raw (Assert-ReleaseFile $Root $target.ctest) | ConvertFrom-Json
         $selection=Get-ModelFreeTestSelection -Manifest $inventory -Platform $definition.os -Profile production
-        if ($suite.sourceRevision -cne $Revision -or $suite.status -cne 'passed' -or $suite.gui -cne 'ON' -or $suite.profile -cne 'production' -or $suite.inventorySHA256 -cne $inventorySHA -or
+        $allowedInventoryHashes=@($inventoryLFHash)
+        if ($definition.os -ceq 'Windows') { $allowedInventoryHashes += $inventoryCRLFHash }
+        if ($suite.sourceRevision -cne $Revision -or $suite.status -cne 'passed' -or $suite.gui -cne 'ON' -or $suite.profile -cne 'production' -or $suite.inventorySHA256 -cnotin $allowedInventoryHashes -or
             $suite.ctestExit -ne 0 -or $suite.counts.executed -ne @($selection.selected).Count -or $suite.counts.failed -ne 0 -or $suite.counts.skipped -ne 0) { throw 'Full exact model-free CTest evidence differs or failed.' }
         $null=Assert-CTestReport -Path (Assert-ReleaseFile $Root $target.junit) -Expected $selection.selected -CTestExit 0
         foreach ($size in @('1120-1','1120-2','460-1','460-2')) {
