@@ -6,6 +6,26 @@ the full exact model-free inventory: Windows198 and macOS200, with no macOS
 exclusions. Linux production/musl defaults are separate and unchanged. No
 workflow acquires, initializes or transcribes real model weights.
 
+macOS production forces curl's `CURL_ZLIB`, `CURL_BROTLI` and `CURL_ZSTD`
+cache strings to `OFF`, including preexisting `AUTO` entries. These optional
+HTTP compression dependencies must not enter either the shipped app or its
+separate package-asset journey executable through host discovery. The pinned
+curl macro creates cache strings, so parent normal variables alone do not
+enforce that policy. HTTPS/OpenSSL and strict runtime ownership checks remain
+enabled; unowned Homebrew libraries are not copied as a workaround.
+
+Only the Arm package lane selects the runner's installed Xcode 26.3 through
+`DEVELOPER_DIR` and its resolved C/C++ compilers. The dated macos-15 Arm image
+defaults to Xcode 16.4, whose libc++ omits the required C++20 cancellation types
+without experimental switches. Xcode 26 supplies them without that switch.
+Before dependency builds, the Arm lane logs Xcode, SDK, compiler and actual
+host runtime, then compiles, links and runs `stop_source`, `stop_token` and
+`jthread` cancellation with a ten-second process bound. The explicit deployment
+target is 15.0; this is a build target, while execution evidence applies to the
+actual hosted macOS version. Package load-command metadata records the actual
+SDK/minimum version. Intel packaging and the independent diagnostic keep their
+existing defaults. No cancellation implementation or test inventory changes.
+
 `BuildDesktopRelease.ps1` reuses `BuildProductionProfile.ps1` and the existing
 `native-package` target. Windows keeps `local-ai-transcribe-windows-x64.zip`.
 macOS produces `local-ai-transcribe-macos-arm64.zip` and

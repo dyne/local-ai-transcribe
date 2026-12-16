@@ -100,6 +100,20 @@ jobs:
           done
           brew list --versions openssl@3 || brew install openssl@3
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - name: Select installed Arm Xcode and verify C++20 cancellation
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        shell: pwsh
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+        run: |
+          ./tools/native/MacCancellationPreflight.ps1 -Evidence "$env:RUNNER_TEMP/arm-toolchain"
+          "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
+          "MACOSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET" >> $env:GITHUB_ENV
+          "CC=$(& xcrun --find clang)" >> $env:GITHUB_ENV
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve selected Xcode C compiler.' }
+          "CXX=$(& xcrun --find clang++)" >> $env:GITHUB_ENV
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve selected Xcode C++ compiler.' }
       - name: Ensure Windows FFmpeg orchestration tools
         if: runner.os == 'Windows'
         shell: pwsh
@@ -145,6 +159,7 @@ jobs:
             ${{ runner.temp }}/production/build/process-observation/
             ${{ runner.temp }}/production/openssl-source.json
             ${{ runner.temp }}/production/openssl-formula.rb
+            ${{ runner.temp }}/arm-toolchain/
   macos-diagnostics:
     name: macOS baseline dependency diagnostics
     runs-on: macos-26-intel

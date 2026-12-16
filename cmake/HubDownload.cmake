@@ -22,6 +22,12 @@ function(transcribe_add_hub_dependencies)
     set(USE_NGHTTP2 OFF)
     set(USE_NGTCP2 OFF)
     if(APPLE AND TRANSCRIBE_PROFILE STREQUAL "production")
+        # curl_dependency_option uses CACHE STRING AUTO rather than option().
+        # Pin its cache entries too: normal OFF variables alone can be removed
+        # when curl creates these entries, enabling unowned host dependencies.
+        foreach(dependency CURL_ZLIB CURL_BROTLI CURL_ZSTD)
+            set(${dependency} OFF CACHE STRING "macOS package excludes optional host compression libraries" FORCE)
+        endforeach()
         # Model origins have ASCII hostnames; UTF-8 URL paths do not require
         # IDN conversion. Do not discover an unowned Homebrew libidn2 closure.
         set(USE_LIBIDN2 OFF)
