@@ -26,6 +26,7 @@ struct DesktopFrame {
 struct DesktopTestHooks {
     int width=1120,height=740;
     float font_scale=1;
+    bool fit_native_viewport=false;
     std::filesystem::path preferences;
     CliRuntimeFactory runtime;
     Job::RuntimeProvider runtime_provider;

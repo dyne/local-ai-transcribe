@@ -132,6 +132,7 @@ try {
         $start.RedirectStandardOutput = $true
         $start.RedirectStandardError = $true
         $start.ArgumentList.Add("$Evidence/desktop-native")
+        $start.ArgumentList.Add('--native-session')
         $start.Environment['SDL_RENDER_DRIVER'] = 'software'
         $process = [Diagnostics.Process]::Start($start)
         $stdout = $process.StandardOutput.ReadToEndAsync()

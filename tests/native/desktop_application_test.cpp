@@ -2,6 +2,8 @@
 #include "native_job.hpp"
 #include "resume.hpp"
 #include <SDL3/SDL.h>
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL_main.h>
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -67,6 +69,8 @@ struct Journey {
     std::string stopped_body;
     std::string native_preferences,dispatch;
     int expected_width=0;
+    int observed_width=0,observed_height=0;
+    bool native_session=false;
     float expected_scale=1;
     int step=0,cooldown=12,dialogs=0;
     bool release=false;
@@ -91,20 +95,32 @@ struct Journey {
         std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> surface(SDL_RenderReadPixels(f.renderer,nullptr),SDL_DestroySurface);
         require(bool(surface),SDL_GetError());require(SDL_SavePNG(surface.get(),path_text(file).c_str()),SDL_GetError());
         int width=0,height=0;SDL_GetWindowSize(f.window,&width,&height);
-        require(width==expected_width && height==740 && ImGui::GetStyle().FontScaleMain==expected_scale,"capture geometry/font scale differs from requested case");
         int x=0,y=0;SDL_GetWindowPosition(f.window,&x,&y);
         const auto display=SDL_GetDisplayForWindow(f.window);
+        SDL_Rect bounds{},usable{};SDL_GetDisplayBounds(display,&bounds);SDL_GetDisplayUsableBounds(display,&usable);
         const auto* mode=SDL_GetCurrentDisplayMode(display);
         const auto* display_name=SDL_GetDisplayName(display);
         json controls=json::array();
         for(const auto& item:f.controls)controls.push_back({{"label",item.label},{"rect",{item.x,item.y,item.width,item.height}},{"visible",item.visible},{"enabled",item.enabled}});
         captures.push_back({{"name",name},{"file",path_text(file)},{"window",{width,height}},{"pixels",{surface->w,surface->h}},
+            {"requestedWindow",{expected_width,740}},{"geometryPolicy",native_session?"native supported viewport":"exact deterministic capture"},
+            {"displayBounds",{bounds.x,bounds.y,bounds.w,bounds.h}},{"displayUsableBounds",{usable.x,usable.y,usable.w,usable.h}},
             {"driver",SDL_GetCurrentVideoDriver()},{"renderer",SDL_GetRendererName(f.renderer)},{"density",SDL_GetWindowPixelDensity(f.window)},
             {"position",{x,y}},{"displayName",display_name?display_name:"unavailable"},
             {"displayMode",mode?json{{"width",mode->w},{"height",mode->h},{"refresh",mode->refresh_rate}}:json(nullptr)},
             {"displayScale",SDL_GetWindowDisplayScale(f.window)},
             {"font_scale",ImGui::GetStyle().FontScaleMain},{"windows",f.job.windows},{"seconds",f.job.completed_seconds},{"stage",f.job.stage},
             {"device",f.job.device},{"error",f.job.error},{"source",f.source_description},{"cursor",f.signal[0]},{"spectrumLevel",f.signal[1]},{"controls",controls}});
+        // Record geometry even when validation fails, so a clamped native
+        // window never masquerades as an exact-size capture.
+        require(ImGui::GetStyle().FontScaleMain==expected_scale,"capture font scale differs from requested case");
+        if(native_session) {
+            const std::string_view driver=SDL_GetCurrentVideoDriver();
+            require(driver=="x11" || driver=="windows" || driver=="cocoa","native session did not use a supported native video driver");
+            require(width>=460 && height>=510 && width<=expected_width && height<=740 && width<=bounds.w && height<=bounds.h,"native viewport outside requested/display supported limits");
+            if(!observed_width){observed_width=width;observed_height=height;}
+            require(width==observed_width && height==observed_height,"native viewport changed during the journey");
+        } else require(width==expected_width && height==740,"capture geometry differs from exact requested case");
     }
     bool click(const DesktopFrame& f,std::string_view label,int direction=1,bool activate=true) {
         for(const auto& item:f.controls)if(item.label==label && !item.visible)direction=item.y<0 ? -1 : 1;
@@ -190,17 +206,17 @@ struct Journey {
         }
     }
 };
-int run(const fs::path& root,int only_width=0,float only_scale=0) {
+int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_session=false) {
     json results=json::array();
     for(const int width:{1120,460})for(const float scale:{1.f,2.f}) {
         if(only_width && (width!=only_width || scale!=only_scale))continue;
         Journey journey;journey.directory=root/(std::to_string(width)+"-"+std::to_string(static_cast<int>(scale)));
-        journey.expected_width=width;journey.expected_scale=scale;
+        journey.expected_width=width;journey.expected_scale=scale;journey.native_session=native_session;
         fs::create_directories(journey.directory);
         journey.media=journey.directory/fs::path(u8"音声 longue source name for horizontal scrolling.wav");pcm(journey.media,32);
         journey.invalid=journey.directory/"corrupt.wav";std::ofstream(journey.invalid)<<"invalid synthetic audio";
         journey.folder=journey.directory/"batch";pcm(journey.folder/"first.WAV",2);pcm(journey.folder/"nested/second.wav",2);std::ofstream(journey.folder/"ignored.jpg")<<"ignored";
-        DesktopTestHooks hooks;hooks.width=width;hooks.height=740;hooks.font_scale=scale;hooks.preferences=journey.directory/"settings";
+        DesktopTestHooks hooks;hooks.width=width;hooks.height=740;hooks.font_scale=scale;hooks.fit_native_viewport=native_session;hooks.preferences=journey.directory/"settings";
         std::ofstream(hooks.preferences)<<"srt\n1 1\n";
         hooks.choose=[&](bool folder){++journey.dialogs;if(journey.dialogs==2)return fs::path{};if(journey.dialogs==3)return journey.invalid;
             if(journey.dialogs==4){
@@ -227,11 +243,32 @@ int run(const fs::path& root,int only_width=0,float only_scale=0) {
         int restarted=0;hooks.frame=[&](const auto& frame){require(frame.format==1 && !frame.settings.silence_detect && frame.settings.chunk_seconds==1,"settings did not survive restart");++restarted;SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);};
         require(run_desktop_test(hooks)==0 && restarted>0,"settings restart failed");
         require(journey.gate->inflight==0,"fabricated operation remains in flight");
-        results.push_back({{"width",width},{"height",740},{"scale",scale},{"captures",journey.captures.size()},{"dialogs",journey.dialogs},{"settingsRestart",true},{"opened",path_text(journey.opened)},{"dispatch",journey.dispatch},{"nativePreferences",journey.native_preferences},
+        results.push_back({{"requestedWindow",{width,740}},{"actualWindow",{native_session?journey.observed_width:width,native_session?journey.observed_height:740}},{"geometryPolicy",native_session?"native supported viewport":"exact deterministic capture"},{"scale",scale},{"captures",journey.captures.size()},{"dialogs",journey.dialogs},{"settingsRestart",true},{"opened",path_text(journey.opened)},{"dispatch",journey.dispatch},{"nativePreferences",journey.native_preferences},
             {"gateEntered",journey.gate->entered.load()},{"gateReleased",journey.gate->released.load()},{"remainingInflight",journey.gate->inflight.load()}});
     }
     std::ofstream(root/"summary.json")<<json{{"platform",SDL_GetPlatform()},{"binaryArchitecture",binary_architecture},{"SDLVersion",SDL_GetVersion()},{"results",results},{"input","public ImGui pointer/button and SDL wheel event queues; actual widgets/framebuffer"},{"inference","none: fabricated backend output over generated PCM only"},{"nativeDialogs","injected; actual OS dialog interaction not claimed"},{"defaultOpener","validated artifact/dispatch target; associated external application not claimed"}}.dump(2);
     require(results.size()==(only_width?1u:4u),"unexpected GUI case inventory");return static_cast<int>(results.size());
 }
+int probe_display(const fs::path& destination) {
+    SDL_SetMainReady();
+    SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;
+    bool ok=SDL_Init(SDL_INIT_VIDEO);
+    if(ok){window=SDL_CreateWindow("Owned display readiness probe",64,64,SDL_WINDOW_HIDDEN);ok=window!=nullptr;}
+    if(ok){renderer=SDL_CreateRenderer(window,nullptr);ok=renderer!=nullptr;}
+    const auto* driver=SDL_GetCurrentVideoDriver();
+    ok=ok && driver && std::string_view(driver)=="x11";
+    const json result={{"ready",ok},{"driver",driver?driver:"unavailable"},{"error",ok?"":SDL_GetError()},
+        {"utc_ms",std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()}};
+    std::ofstream(destination)<<result.dump(2);
+    SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();
+    return ok?0:1;
 }
-int main(int argc,char** argv){try{require(argc==2||argc==4,"work directory and optional width/scale required");const auto root=fs::absolute(path_from_utf8(argv[1]))/("run-"+std::to_string(std::chrono::system_clock::now().time_since_epoch().count()));fs::create_directories(root);const int cases=run(root,argc==4?std::stoi(argv[2]):0,argc==4?std::stof(argv[3]):0);std::cout<<"Desktop application:"<<cases<<" journeys,"<<cases*6<<" required states,settings restart,0failed;fabricated output only. Evidence:"<<path_text(root)<<'\n';return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+}
+int main(int argc,char** argv){try{
+    if(argc==3 && std::string_view(argv[1])=="--probe-display")return probe_display(path_from_utf8(argv[2]));
+    const bool native=argc==3 && std::string_view(argv[2])=="--native-session";
+    require(argc==2||argc==4||native,"work directory and optional width/scale or --native-session required");
+    const auto root=fs::absolute(path_from_utf8(argv[1]))/("run-"+std::to_string(std::chrono::system_clock::now().time_since_epoch().count()));fs::create_directories(root);
+    const int cases=run(root,argc==4?std::stoi(argv[2]):0,argc==4?std::stof(argv[3]):0,native);
+    std::cout<<"Desktop application:"<<cases<<" journeys,"<<cases*6<<" required states,settings restart,0failed;fabricated output only. Evidence:"<<path_text(root)<<'\n';return 0;
+}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -18,11 +18,19 @@ binary=$1
 evidence=$2
 mkdir -p -- "$evidence"
 display_pid=
+display_number=null
+ready=false
+probe_attempts=0
+started=$(date -u +%FT%TZ)
+ready_at=
+stage=starting-display
 # Invoked indirectly by the EXIT trap below.
 # shellcheck disable=SC2317
 cleanup() {
     local status=$?
     trap - EXIT
+    printf '{"display":%s,"ownedXvfbPid":%s,"exit":%s,"startedAt":"%s","readyAt":"%s","completedAt":"%s","ready":%s,"connectionAttempts":%s,"readinessDeadlineSeconds":30,"stage":"%s","inputRequested":"synthetic ImGui events","renderingRequested":"SDL X11 window; software renderer","nativeDialogs":"injected, not OS-dialog qualification"}\n' \
+        "$display_number" "${display_pid:-null}" "$status" "$started" "$ready_at" "$(date -u +%FT%TZ)" "$ready" "$probe_attempts" "$stage" >"$evidence/session.json"
     if [[ -n $display_pid ]] && kill -0 "$display_pid" 2>/dev/null; then
         kill -TERM "$display_pid" || : # It may have exited after the probe.
         for ((shutdown=0;shutdown<50;shutdown++)); do
@@ -42,28 +50,33 @@ trap 'exit 143' TERM
 Xvfb -displayfd 3 -screen 0 1600x1400x24 -nolisten tcp -ac \
     3>"$evidence/display" >"$evidence/xvfb.log" 2>&1 &
 display_pid=$!
-for ((attempt=0;attempt<100;attempt++)); do
-    [[ -s $evidence/display ]] && break
+deadline=$((SECONDS+30))
+while ((SECONDS<deadline)); do
     if ! kill -0 "$display_pid" 2>/dev/null; then
         printf '%s\n' 'Owned Xvfb exited before readiness.' >&2
         exit 2
     fi
-    sleep .05
+    # displayfd publication and a live PID alone do not prove a client can
+    # connect. Probe the actual SDL X11 window/renderer on this owned display.
+    if read -r candidate < "$evidence/display" && [[ $candidate =~ ^[0-9]+$ ]]; then
+        display_number=$candidate
+        ((probe_attempts+=1))
+        if DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software \
+            timeout --signal=TERM --kill-after=1 2 "$binary" --probe-display "$evidence/probe-$probe_attempts.json" \
+            >"$evidence/probe-$probe_attempts.log" 2>&1; then
+            ready=true;ready_at=$(date -u +%FT%TZ);break
+        fi
+    fi
+    sleep .25
 done
-if [[ ! -s $evidence/display ]]; then
-    printf '%s\n' 'Owned Xvfb did not become ready within five seconds.' >&2
+if [[ $ready != true ]] || ! kill -0 "$display_pid" 2>/dev/null; then
+    printf '%s\n' 'Owned Xvfb did not accept an SDL X11 client within the 30-second readiness deadline.' >&2
     exit 2
 fi
-read -r display_number < "$evidence/display"
-if [[ ! $display_number =~ ^[0-9]+$ ]]; then
-    printf '%s\n' 'Owned Xvfb did not report a display number.' >&2
-    exit 2
-fi
-started=$(date -u +%FT%TZ)
+stage=application
 status=0
 DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software XDG_DATA_HOME="$evidence/data" \
-    timeout --signal=TERM --kill-after=5 180 "$binary" "$evidence/journeys" \
+    timeout --signal=TERM --kill-after=5 180 "$binary" "$evidence/journeys" --native-session \
     >"$evidence/application.log" 2>&1 || status=$?
-printf '{"display":%s,"ownedXvfbPid":%s,"exit":%s,"startedAt":"%s","completedAt":"%s","input":"synthetic ImGui events","rendering":"actual SDL X11 window; software renderer","nativeDialogs":"injected, not OS-dialog qualification"}\n' \
-    "$display_number" "$display_pid" "$status" "$started" "$(date -u +%FT%TZ)" >"$evidence/session.json"
+stage=completed
 exit "$status"

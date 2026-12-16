@@ -306,7 +306,15 @@ int run_desktop() {
     const int height = bounds.h > 0 ? std::min(static_cast<int>(740 * scale), bounds.h - 32) : 740;
     int initial_width=std::max(width,460),initial_height=std::max(height,510);
 #ifdef TRANSCRIBE_DESKTOP_TESTING
-    if(test_hooks) { initial_width=test_hooks->width;initial_height=test_hooks->height; }
+    if(test_hooks) {
+        initial_width=test_hooks->width;initial_height=test_hooks->height;
+        if(test_hooks->fit_native_viewport && bounds.w>0 && bounds.h>0) {
+            // Native CI desktops may expose a small usable Cocoa viewport.
+            // Fit only this test host; the dummy capture matrix stays exact.
+            initial_width=std::min(initial_width,bounds.w-24);
+            initial_height=std::min(initial_height,bounds.h-32);
+        }
+    }
 #endif
     SDL_Window* window = SDL_CreateWindow("Local AI Transcribe", initial_width, initial_height,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);

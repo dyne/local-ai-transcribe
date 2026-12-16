@@ -16,8 +16,8 @@ folder filtering and settings reload. Generated 16 kHz PCM and fixed timed cues
 exercise the real media/job/output path; they are not an ASR quality result.
 The fake adapter never invokes whisper.cpp's model loader or inference API.
 
-Four cases require 1120×740 and 460×740 logical windows, each at 1× and 2×
-font scale. Every case retains idle, active, stopped, error, settings and log
+The deterministic capture gate requires 1120×740 and 460×740 logical windows,
+each at 1× and 2× font scale. Every case retains idle, active, stopped, error, settings and log
 PNG framebuffer captures, plus completed and moving-signal captures. JSON
 traces record widget rectangles/visibility, original observation times,
 window/pixel dimensions, density, SDL video/renderer, source metadata, confirmed
@@ -34,6 +34,19 @@ SDL host and software rendering. No existing user's Linux display is accessed.
 Missing Xvfb or an unavailable/failing native session is a failure with retained
 diagnostics, never a successful skip. The two routes have separate artifacts
 and coverage; dummy captures do not establish native window integration.
+Xvfb readiness has a 30-second process-aware deadline and bounded SDL X11
+connection/window/renderer probes. The display number alone is insufficient;
+per-attempt diagnostics and startup/deadline outcomes remain artifacts.
+
+Native sessions pass `--native-session` to the separate test host. They fit
+the requested window within the isolated desktop's usable bounds, preserving
+both font scales and all interaction/output assertions. Each capture records
+requested dimensions, actual logical/pixel dimensions, display/usable bounds,
+density and scale before geometry validation. A native viewport must remain
+stable, at least 460×510, and within the requested/display dimensions; a smaller
+host viewport is reported as such, never as the exact deterministic matrix.
+The host must use X11, Windows or Cocoa; there is no dummy fallback. This does
+not alter a user's display resolution or grant a native display capability.
 
 All three desktops, including standard macOS Intel and Arm runners, retain
 actual architecture/OS evidence in CI. A runner label alone is not proof of
