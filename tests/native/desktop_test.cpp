@@ -82,12 +82,17 @@ void batch_contract(const fs::path& root) {
             emit({.25, 1.5, "Text from test audio"});
             progress(3., 3.);
             return FileResponse{};
-        }};
+        }, "large-v3-turbo"};
     };
     CliOptions options;
     options.inputs = {root};
     options.recursive = true;
     options.format = TranscriptFormat::txt;
+    std::string selected_model;
+    options.runtime.on_model_selected = [&](auto device, auto model) {
+        require(device == "CPU", "resolved desktop device");
+        selected_model = model;
+    };
     std::size_t discovered = 0, skipped = 0, saved = 0, cues = 0;
     std::vector<std::string> model_activity;
     std::vector<double> seconds;
@@ -104,6 +109,10 @@ void batch_contract(const fs::path& root) {
         seconds.push_back(value);
     };
     require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 0, "batch failed");
+    require(selected_model == "large-v3-turbo" &&
+            errors.str().find("Selected model: large-v3-turbo") != std::string::npos &&
+            errors.str().find("Using model: fixture") != std::string::npos,
+            "shared CLI/desktop selected identity and path");
     require(discovered == 2 && setups == 1 && skipped == 1 && saved == 1 && cues == 1, "incorrect UI counts");
     require(seconds == std::vector{0., 3.}, "incorrect progress sequence");
     require(model_activity == std::vector<std::string>{"Using cached model", "Done"},
@@ -114,7 +123,7 @@ void batch_contract(const fs::path& root) {
     std::ifstream written(root / "nested" / "new.txt");
     std::string generated{std::istreambuf_iterator<char>(written),{}};
     require(generated.starts_with("# Transcription of new.WAV - 00:00:03.000") &&
-            generated.find(" - Model: fixture (CPU)") != std::string::npos &&
+            generated.find(" - Model: large-v3-turbo (CPU)") != std::string::npos &&
             generated.ends_with("\n\nText from test audio\n"), "TXT header or text differs");
 
     const auto cancelled = root / "cancel.wav";

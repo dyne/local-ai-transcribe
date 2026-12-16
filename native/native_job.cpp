@@ -5,6 +5,7 @@
 #endif
 #if !TRANSCRIBE_LOCAL_PREVIEW && !TRANSCRIBE_LEGACY_OPENVINO
 #include <whisper.h>
+#include "production_setup.hpp"
 #endif
 
 #include <algorithm>
@@ -153,12 +154,9 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
         }};
     };
 #else
-    // L2 establishes the linked dependency boundary. The shared engine adapter
-    // follows in L4; never impersonate a preview or initialize weights here.
-    return [](const CliOptions&, const RuntimeLogger& logger, const PreparationStarted&) -> CliRuntime {
-        if (logger) logger(std::string("whisper.cpp ") + whisper_version());
-        throw std::runtime_error("Production whisper.cpp runtime migration is pending; no model was loaded.");
-    };
+    // Both entrypoints verify/report the chosen artifact through the shared
+    // model-free setup seam. The engine adapter still follows in L4.
+    return production_setup_factory(whisper_version(), stop);
 #endif
 }
 } // namespace transcribe

@@ -49,7 +49,7 @@ target_link_libraries(transcribe-native-job PUBLIC transcribe-cli PRIVATE transc
 if(TRANSCRIBE_LEGACY_RUNTIME)
     target_link_libraries(transcribe-native-job PRIVATE transcribe-openvino-runtime)
 elseif(TRANSCRIBE_PROFILE STREQUAL "production")
-    target_link_libraries(transcribe-native-job PRIVATE whisper)
+    target_link_libraries(transcribe-native-job PRIVATE whisper transcribe-production-setup)
 endif()
 set_target_properties(transcribe-native-job PROPERTIES CXX_EXTENSIONS OFF)
 add_executable(local-ai-transcribe native/main.cpp)

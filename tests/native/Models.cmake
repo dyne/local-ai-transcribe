@@ -20,6 +20,18 @@ foreach(case IN LISTS model_cases)
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
 endforeach()
 
+add_executable(model-ggml-test tests/native/ggml_models_test.cpp)
+target_link_libraries(model-ggml-test PRIVATE transcribe-ggml-models transcribe-model-digest)
+set_target_properties(model-ggml-test PROPERTIES CXX_EXTENSIONS OFF)
+foreach(case manifest local_unicode renamed_local multiple_siblings explicit_tiny bundled_priority corrupt_bundled directory_ambiguous
+    corrupt_header invalid_checksum wrong_size missing_file legacy_ir legacy_id
+    offline_miss unsafe_selector credential_safe broken_link blob_link escaped_link)
+    add_test(NAME ggml_models_${case} COMMAND "${CMAKE_COMMAND}"
+        "-DTEST=$<TARGET_FILE:model-ggml-test>" "-DCASE=${case}"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/ggml-model-tests/${case}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
+endforeach()
+
 find_package(Threads REQUIRED)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(deny-network-run tests/native/deny_network.c)

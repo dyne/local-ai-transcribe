@@ -11,11 +11,13 @@ terminal, picker, TLS and DLL services.
 Preview neither fetches nor links whisper.cpp, ggml or OpenVINO and does not
 build native-model-fetch, including on Windows. The existing CliRuntimeFactory
 and CliRuntime remain the injected execution seam. Production links whisper
-statically and uses whisper_version only when its interim factory is requested;
-it then refuses setup before any model initialization. Shared real engine
-integration is L4. Interim production help reports setup options unavailable,
-without advertising legacy model formats, device defaults or downloads.
-The staged help gate rejects those promises; legacy Windows help is preserved.
+statically and reports whisper_version when its interim factory is requested.
+That common CLI/desktop factory verifies the selected GGML identity, reports
+the name/path to diagnostics and the desktop observer, then refuses engine
+creation before any model initialization. Shared real engine integration is L4.
+Interim production help describes exact local/pinned-Hub model verification
+and offline resolution while explicitly refusing inference; it advertises no
+legacy formats, device defaults or acquisition. Legacy Windows is preserved.
 No model or cache can turn preview into
 production. Cached-model adversarial validation uses the required Linux
 `preview_cached_models_inert` test. It populates a synthetic complete export
@@ -70,6 +72,17 @@ BuildProductionProfile.ps1 and tests/native/BuildProfile.cmake:
 2. Launch staged application --help with production identity.
 3. Launch staged srt2txt --help.
 4. Inspect the staged file inventory for weights, Python and inference tools.
+
+Linux and Windows production lanes additionally launch the staged executable
+with synthetic missing, legacy IR and invalid-GGML files (seven total checks).
+Each must report the actionable identity error before the pending engine
+refusal and leave transcripts absent. The graph requires the production
+factory's shared resolver link. Four synthetic factory CTest cases also
+exercise successful resolution, CLI diagnostics and desktop observers before
+the pending refusal. No valid real weights are supplied. On macOS, the known
+executable-location blocker prevents non-help entrypoint setup until L6;
+its four-check production lane establishes resolver compilation/graph only,
+and records this unsupported launch coverage explicitly.
 
 The Linux preview lane runs the same four checks with a forbidden production
 graph and preview help identity. Capture graph, inventory, stdout/stderr,

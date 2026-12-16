@@ -40,8 +40,8 @@ Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/e
     '-DPROFILE=production', '-P', "$source/tests/native/BuildProfile.cmake")
 @{
     observedAt = [DateTime]::UtcNow.ToString('o'); revision = $Revision
-    profile = 'production'; gui = 'ON'; checks = 4; failed = 0; skipped = 0
+    profile = 'production'; gui = 'ON'; checks = $(if ($IsMacOS) { 4 } else { 7 }); failed = 0; skipped = 0
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
-    coverage = 'CPU compilation, graph, staged help and content only; no models, inference or application parity.'
+    coverage = 'CPU compilation, graph and staged help/content. Linux/Windows additionally launch synthetic missing/legacy/invalid identity errors; macOS setup launch blocked by known executable-location service until L6. No model initialization, inference or application parity.'
 } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Work/evidence/summary.json"

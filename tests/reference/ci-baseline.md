@@ -29,11 +29,11 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
-| Linux x64, GUI ON | 137 | 4 | Original 136 plus cached-model preview guard; injected desktop jobs, actual CLI help/preview and converter. |
-| Windows x64/MSVC, GUI ON | 133 | 3 | Original model-independent suite including injected desktop jobs; actual CLI help and converter, no transcription. |
+| Linux x64, GUI ON | 161 | 4 | Prior 137 plus 20 synthetic GGML identity and 4 shared production setup cases; injected desktop jobs, actual CLI help/preview and converter. |
+| Windows x64/MSVC, GUI ON | 157 | 3 | Prior 133 plus 20 synthetic GGML identity and 4 shared production setup cases; actual CLI help and converter, no transcription. |
 | macOS hosted runner | 0 application-suite tests | Diagnostic probe only | Tool/dependency versions and native executable-location failure reproduced; application coverage remains unsupported at this baseline. |
 
-The common set has 131 identities: 22 srt2txt, 34 model-resolution, 28 synthetic
+The common set has 155 identities: 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 4 shared model-free production setup, 28 synthetic
 loopback Hub, 27 injected device-policy, 11 CLI contracts, plus nine decoder,
 preprocessing, transcript, process-observation and dependency checks. POSIX adds
 two model-cache symlink tests; Linux adds the real signal/TTY process test and

@@ -1,4 +1,13 @@
 add_executable(cli-test-driver tests/native/cli_driver.cpp)
+add_executable(production-setup-test tests/native/production_setup_test.cpp)
+target_link_libraries(production-setup-test PRIVATE transcribe-production-setup transcribe-model-digest)
+set_target_properties(production-setup-test PROPERTIES CXX_EXTENSIONS OFF)
+foreach(case cli desktop legacy missing)
+    add_test(NAME ggml_setup_${case} COMMAND "${CMAKE_COMMAND}"
+        "-DTEST=$<TARGET_FILE:production-setup-test>" "-DCASE=${case}"
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/production-setup-tests/${case}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/RunModelCase.cmake")
+endforeach()
 target_link_libraries(cli-test-driver PRIVATE transcribe-cli)
 add_executable(cli-test-driver-no-profile tests/native/cli_driver.cpp)
 target_compile_definitions(cli-test-driver-no-profile PRIVATE TRANSCRIBE_TEST_NO_PROFILE)

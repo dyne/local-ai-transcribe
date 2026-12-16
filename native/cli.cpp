@@ -92,7 +92,9 @@ options:
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
 )";
 #else
-    else out << "  Runtime setup options are unavailable while the shared adapter is pending.\n";
+    else out << "  --model MODEL         Verify an exact local GGML file or pinned repo@revision/filename.\n"
+                "  --offline             Resolve only local/cached artifacts; acquisition is not yet available.\n"
+                "  Model identity verification is available; inference remains unavailable.\n";
 #endif
     out << R"(
   --chunk-seconds CHUNK_SECONDS
@@ -518,7 +520,10 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         } catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
         if (!options.preview) {
             if (observer.device) observer.device(runtime.device);
-            errors << "Using device: " << runtime.device << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
+            const auto label = runtime.model_label.empty() ? path_text(runtime.model.filename()) : runtime.model_label;
+            if (options.runtime.on_model_selected) options.runtime.on_model_selected(runtime.device, label);
+            errors << "Using device: " << runtime.device << "\nSelected model: " << label
+                   << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
         }
         if (options.output_dir && !options.preview) {
             try { fs::create_directories(*options.output_dir); }
