@@ -154,7 +154,7 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
     };
 #else
     // L2 establishes the linked dependency boundary. The shared engine adapter
-    // follows in L3; never impersonate a preview or initialize weights here.
+    // follows in L4; never impersonate a preview or initialize weights here.
     return [](const CliOptions&, const RuntimeLogger& logger, const PreparationStarted&) -> CliRuntime {
         if (logger) logger(std::string("whisper.cpp ") + whisper_version());
         throw std::runtime_error("Production whisper.cpp runtime migration is pending; no model was loaded.");

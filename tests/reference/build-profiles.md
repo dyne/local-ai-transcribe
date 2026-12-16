@@ -12,13 +12,21 @@ build native-model-fetch, including on Windows. The existing CliRuntimeFactory
 and CliRuntime remain the injected execution seam. Production links whisper
 statically and uses whisper_version only when its interim factory is requested;
 it then refuses setup before any model initialization. Shared real engine
-integration is a later milestone. No model or cache can turn preview into
+integration is L4. Interim production help reports setup options unavailable,
+without advertising legacy model formats, device defaults or downloads.
+The staged help gate rejects those promises; legacy Windows help is preserved.
+No model or cache can turn preview into
 production. Cached-model adversarial validation uses the required Linux
 `preview_cached_models_inert` test. It populates a synthetic complete export
-layout plus a fake ggml sentinel in isolated HF/XDG cache roots. No real weights
-are present. A positive control proves seccomp denial and syscall counters;
-the actual preview CLI must make zero network syscalls and zero model-cache
-opens. Setup flags fail before the injected factory can be requested.
+layout plus a fake ggml sentinel in an isolated child HOME and HF/XDG cache
+roots. Additional cases clear explicit HF/XDG cache hints and populate the
+default HOME/.cache/huggingface/hub layout. No real weights are present.
+The fallback positive control verifies that root and the active seccomp denial
+and syscall counters. The initial CLI task across exec must make zero network
+syscalls and zero cache opens. Ptrace does not audit spawned threads/processes;
+the seccomp outbound denial remains inherited by all descendants. Dependency
+exclusion separately prevents a preview inference backend.
+Setup flags fail before the injected factory can be requested.
 The same test exercises deterministic native cancellation, restart, preflight
 failure continuation, existing output preservation and probe/checkpoint cleanup.
 The existing desktop, injected-cue/resume, waveform, SSG, converter and synthetic

@@ -48,13 +48,16 @@ explicit platform inventory differences, not skipped passes. The existing
 privileges produce a failing gate, not a silent coverage waiver.
 
 The Linux cached-model guard reuses `deny-network-run` to enforce seccomp
-outbound denial and audits child syscalls with ptrace (Linux kernel 5.3+).
+outbound denial and audits the initial exec task with ptrace (Linux kernel 5.3+).
 Its positive control proves that the denial and request/cache-open counters
 execute. It launches the actual preview artifact against synthetic media and
-fake HF/XDG caches; checks rejected setup flags, inert device listing,
+an isolated child HOME and fake HF/XDG caches, plus fallback cases with no
+explicit cache hints; checks rejected setup flags, inert device listing,
 preflight errors, unchanged outputs and probe/checkpoint cleanup; and exercises
 native stop/restart with deterministic window callbacks. Unavailable tracing
-or filtering fails the guard rather than skipping coverage. The separate 28
+or filtering fails the guard rather than skipping coverage. The counters cover
+the initial exec task, not spawned threads/processes; seccomp outbound denial
+remains inherited by all descendants. The separate 28
 synthetic loopback Hub tests retain their existing loopback/redirect policy.
 
 `python_audio_parity` is the pinned SSG dependency's **native** `audio_parity`

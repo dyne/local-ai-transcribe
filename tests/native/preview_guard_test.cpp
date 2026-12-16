@@ -6,6 +6,7 @@
 #include <chrono>
 #include <csignal>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
@@ -61,7 +62,8 @@ std::string child_string(pid_t child, std::uint64_t address) {
     }
     throw std::runtime_error("Unbounded child pathname");
 }
-Audit run(const std::vector<std::string>& command, const fs::path& root, std::string_view name) {
+Audit run(const std::vector<std::string>& command, const fs::path& root, std::string_view name,
+          bool default_home_cache = false) {
     const auto stdout_path=root/(std::string(name)+".stdout");
     const auto stderr_path=root/(std::string(name)+".stderr");
     Child child;
@@ -75,10 +77,16 @@ Audit run(const std::vector<std::string>& command, const fs::path& root, std::st
         close(output); close(errors); close(input);
         const auto home=(root/"isolated-home").string();
         const auto cache=(root/"isolated-home/fake-cache").string();
+        setenv("HOME",home.c_str(),1);
         setenv("XDG_CACHE_HOME",home.c_str(),1);
         setenv("HF_HOME",cache.c_str(),1);
         setenv("HF_HUB_CACHE",cache.c_str(),1);
         setenv("HUGGINGFACE_HUB_CACHE",cache.c_str(),1);
+        if(default_home_cache) {
+            for(const auto* key:{"HF_HOME","HF_HUB_CACHE","HUGGINGFACE_HUB_CACHE",
+                    "XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_STATE_HOME"})
+                unsetenv(key);
+        }
         setenv("USERPROFILE",home.c_str(),1);
         setenv("LOCALAPPDATA",home.c_str(),1);
         setenv("HF_TOKEN","synthetic-not-a-credential",1);
@@ -98,6 +106,8 @@ Audit run(const std::vector<std::string>& command, const fs::path& root, std::st
     }
     int status=0;
     require(waitpid(child.pid,&status,0)==child.pid && WIFSTOPPED(status),"Trace bootstrap unavailable");
+    // Audit this initial task across exec only. Seccomp denial is inherited by
+    // all its descendants, but these counters do not observe their syscalls.
     require(ptrace(PTRACE_SETOPTIONS,child.pid,nullptr,PTRACE_O_TRACESYSGOOD|PTRACE_O_EXITKILL)==0,
             "Cannot configure syscall audit");
     Audit audit;
@@ -128,7 +138,7 @@ Audit run(const std::vector<std::string>& command, const fs::path& root, std::st
                 if(nr==SYS_openat) pathname=info.entry.args[1];
                 if(pathname) {
                     const auto path=child_string(child.pid,pathname);
-                    if(path.find("fake-cache")!=std::string::npos || path.find("guard-model-sentinel.bin")!=std::string::npos)
+                    if(path.find((root/"isolated-home").string())!=std::string::npos)
                         ++audit.cache_opens;
                 }
             }
@@ -203,7 +213,13 @@ void service_contract(const fs::path& root) {
 } // namespace
 int main(int argc,char** argv) {
     try {
-        if(argc==3 && std::string_view(argv[1])=="--probe") {
+        if(argc==3 && std::string_view(argv[1])=="--probe-fallback") {
+            const auto* home=std::getenv("HOME");
+            require(home && hf_cache_root(model_process_environment)==fs::path(home)/".cache/huggingface/hub",
+                    "Isolated default HOME cache was not selected");
+            for(const auto* key:{"HF_HOME","HF_HUB_CACHE","HUGGINGFACE_HUB_CACHE",
+                    "XDG_CACHE_HOME","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_STATE_HOME"})
+                require(std::getenv(key)==nullptr,"Fallback control retained an explicit cache hint");
             const int fd=open(argv[2],O_RDONLY);
             require(fd>=0,"Audit positive-control sentinel unavailable"); close(fd);
             errno=0;
@@ -226,15 +242,23 @@ int main(int argc,char** argv) {
         fs::create_directories(fake.parent_path().parent_path()/"refs");
         write(fake.parent_path().parent_path()/"refs/main",fake.filename().string());
         write(root/"isolated-home/fake-cache/ggml-tiny.bin",bytes);
+        const auto fallback=root/"isolated-home/.cache/huggingface/hub/models--OpenVINO--whisper-tiny-fp16-ov/snapshots/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        fs::create_directories(fallback);
+        for(const auto name:required_whisper_files) write(fallback/name,"synthetic-not-a-model");
+        const auto fallback_sentinel=fallback/"guard-model-sentinel.bin";
+        write(fallback_sentinel,bytes);
+        fs::create_directories(fallback.parent_path().parent_path()/"refs");
+        write(fallback.parent_path().parent_path()/"refs/main",fallback.filename().string());
+        require(is_whisper_export(fallback),"Synthetic default-home cache is incomplete");
         media(root/"media/fresh.wav"); media(root/"media/existing.wav"); media(root/"media/nested/another.wav");
         write(root/"media/invalid.wav","invalid media");
         write(root/"media/existing.txt","original transcript\n");
         write(root/"media/existing.srt","original subtitles\n");
         write(root/"media/existing.txt.local-ai-state","original checkpoint\n");
-        const std::vector<std::string> probe{argv[2],fs::canonical("/proc/self/exe").string(),"--probe",sentinel.string()};
-        const auto control=run(probe,root,"audit-control");
+        const std::vector<std::string> probe{argv[2],fs::canonical("/proc/self/exe").string(),"--probe-fallback",fallback_sentinel.string()};
+        const auto control=run(probe,root,"audit-control",true);
         require(control.exit==0 && control.network==1 && control.cache_opens==1,"Syscall audit positive control failed");
-        struct Case { const char* name; int exit; std::vector<std::string> arguments; };
+        struct Case { const char* name; int exit; std::vector<std::string> arguments; bool default_home_cache=false; };
         const auto fresh=(root/"media/fresh.wav").string(), existing=(root/"media/existing.wav").string();
         const std::vector<Case> cases{
             {"help",0,{"--help"}}, {"list",0,{"--device","list"}},
@@ -248,15 +272,19 @@ int main(int argc,char** argv) {
             {"offline",2,{fresh,"--offline"}}, {"model-path",2,{fresh,"--model",sentinel.string()}},
             {"model-export",2,{fresh,"--model",fake.string()}},
             {"model-id",2,{fresh,"--model","OpenVINO/whisper-tiny-fp16-ov"}},
-            {"device",2,{fresh,"--device","CPU"}}, {"language",2,{fresh,"--language","en"}}
+            {"device",2,{fresh,"--device","CPU"}}, {"language",2,{fresh,"--language","en"}},
+            {"fallback-file",0,{fresh,"--format","txt"},true},
+            {"fallback-list",0,{"--device","list"},true},
+            {"fallback-offline",2,{fresh,"--offline"},true},
+            {"fallback-model",2,{fresh,"--model",fallback_sentinel.string()},true}
         };
         std::ofstream audit(root/"audit.tsv");
-        audit<<"case\texit\tnetwork_syscalls\tcache_opens\n";
+        audit<<"case\texit\tinitial_task_network_syscalls\tinitial_task_cache_opens\n";
         audit<<"audit-control\t"<<control.exit<<'\t'<<control.network<<'\t'<<control.cache_opens<<'\n';
         for(const auto& item:cases) {
             std::vector<std::string> command{argv[2],argv[1]};
             command.insert(command.end(),item.arguments.begin(),item.arguments.end());
-            const auto result=run(command,root,item.name);
+            const auto result=run(command,root,item.name,item.default_home_cache);
             audit<<item.name<<'\t'<<result.exit<<'\t'<<result.network<<'\t'<<result.cache_opens<<'\n';
             require(result.exit==item.exit && result.network==0 && result.cache_opens==0,
                     std::string(item.name)+": unexpected exit, network request or model-cache open; inspect "+root.string());
@@ -268,9 +296,10 @@ int main(int argc,char** argv) {
             if(std::string_view(item.name)=="list")
                 require(errors.find("no inference devices")!=std::string::npos,"Device listing impersonated production");
             clean(root,sentinel,bytes);
+            require(read(fallback_sentinel)==bytes,"Default-home cache sentinel changed");
         }
         service_contract(root);
         clean(root,sentinel,bytes);
-        std::cout<<"PASS "<<cases.size()<<" audited actual preview CLI cases; kernel-denial/counter control; native stop/restart/preflight and setup counters; no model/cache access or output\n";
+        std::cout<<"PASS "<<cases.size()<<" actual preview CLI cases; initial-task syscall audit; inherited seccomp denial; isolated HOME fallback control; native stop/restart/preflight/setup counters; no output\n";
     } catch(const std::exception& error) { std::cerr<<error.what()<<'\n'; return 1; }
 }

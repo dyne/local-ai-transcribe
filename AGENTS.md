@@ -171,7 +171,9 @@ or executable launch. Never bypass these guards from an assistant.
 `InvokeModelFreeTests.ps1` verifies the exact platform/GUI inventory before
 CTest and checks JUnit identities, failures, skips and skipped subcases afterward.
 Linux preview also requires `preview_cached_models_inert`: seccomp outbound
-denial, audited actual CLI calls with fake caches, and native stop/restart.
+denial, an initial-task syscall audit of actual CLI calls with isolated HOME
+and fake/fallback caches, and native stop/restart. Ptrace counters exclude
+spawned tasks; seccomp outbound denial remains inherited by descendants.
 Filtering/tracing unavailability is a failing prerequisite, never a skipped pass.
 Zero tests, missing fixtures or any unexpected inventory cannot pass. Read
 `tests/reference/ci-baseline.md` for counts, diagnostic limits and evidence.

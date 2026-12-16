@@ -84,12 +84,16 @@ options:
   --format {srt,txt}    Output format (default: srt).
 )";
     if (preview) out << "  --device list         Show that preview has no inference devices.\n";
+#if TRANSCRIBE_LEGACY_OPENVINO
     else out << R"(
   --device DEVICE       Device preference order, or 'list' (default: NPU,GPU,CPU).
   --model MODEL         OpenVINO model directory or Hugging Face org/repo; otherwise download the device default.
   --offline             Use local/cached models only; never download.
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
 )";
+#else
+    else out << "  Runtime setup options are unavailable while the shared adapter is pending.\n";
+#endif
     out << R"(
   --chunk-seconds CHUNK_SECONDS
                         Audio window in seconds, greater than 0 and at most 30 (default: 30).
