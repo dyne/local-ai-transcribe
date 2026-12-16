@@ -27,6 +27,10 @@ class Interrupted : public std::exception {
 public:
     const char* what() const noexcept override { return "Interrupted"; }
 };
+class RuntimeCreationError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 void check_interrupted();
 bool interruption_requested();
 using StageObserver = std::function<void(const char*)>;

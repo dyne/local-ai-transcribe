@@ -77,15 +77,16 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   model conversion, embedded interpreter or Python helper process is permitted.
 - Preserve OpenVINO GenAI behavior in `legacy-windows`; production whisper.cpp
   runtime integration follows the profile boundary milestone. Keep audio mono
-  float32 at 16000 Hz. The interim production factory refuses model initialization.
+  float32 at 16000 Hz. Production uses the in-process whisper.cpp C API;
+  supervised validation injects a backend and never initializes real weights.
 - Always use Whisper's `transcribe` task; do not expose translation options.
 - `-R` / `--recursive` takes directories and discovers eligible media recursively,
   with case-insensitive extensions and no duplicate paths from overlapping roots.
 - Decode and preprocess before final resampling.
 - Explicit `--model` must never silently fall back to a different model.
 - Production resolves the pinned multilingual GGML turbo/tiny manifest through
-  the shared CLI/desktop setup factory, verifies bytes, and then still refuses
-  engine initialization. Online cache misses fetch only the exact pinned file;
+  the shared CLI/desktop setup factory and verifies bytes before engine
+  initialization. Online cache misses fetch only the exact pinned file;
   `--offline` and Hub offline environment settings forbid acquisition.
   Report discovery/fetching/verification/ready/failure separately from engine
   preparation. Honor cancellation during network, lock waits and hashing.
@@ -120,6 +121,13 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   length in 16 kHz samples. The default minimum is 201 samples.
   Zero-pad shorter non-empty windows at the inference call. Preserve the decoded
   samples, waveform, progress, and cue bounds on the source timeline.
+- whisper.cpp uses a separate 1920-sample minimum: pinned v1.9.6 needs more
+  than ten original mel frames to enter decoding. Pad only at the API boundary,
+  keep source duration unchanged, and clamp timed segments to that interval.
+  Supply validated <=30-second normalized PCM only, backend offset/duration
+  zero, VAD off, transcription with timestamps and no prior prompt context.
+  Keep the model per batch and recreate inference state per file. The pinned
+  offset advisory remains unresolved; these caller constraints are no upstream fix.
 - Save emitted cues and an adjacent checkpoint on intentional interruption. Diagnostics go to stderr.
 - Render native terminal progress on stderr, disabled for redirected output;
   keep progress callbacks independent of terminal presentation in the service.

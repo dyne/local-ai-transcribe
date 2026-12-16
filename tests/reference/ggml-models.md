@@ -1,7 +1,7 @@
 # Verified GGML identities
 
-`native/ggml_models.*` provides discovery and verification for the later shared
-engine adapter. Production still refuses runtime creation until L4, preview
+`native/ggml_models.*` provides discovery and verification for the shared
+engine adapter. Production creates the in-process whisper.cpp backend, preview
 remains inert and legacy Windows keeps its OpenVINO resolver and device defaults.
 
 Both supported models are multilingual F16, MIT licensed, from
@@ -60,13 +60,13 @@ supported, while unsafe snapshot directory symlinks fail before publication.
 The resolver returns name, canonical path, selector and verified digest.
 Production `native_runtime_factory` calls `production_setup_factory`, which
 resolves the actual request through this resolver, updates the desktop
-selected-model callback and logs the verified name/path, then refuses engine
-creation. The ordinary CLI diagnostic also includes the verified name/path
-before the pending-engine refusal. Legacy/missing identity errors occur first.
-Tests inject only the manifest/resolver seam and exercise that same factory
-through `run_cli` and desktop callbacks. Preview does not link this setup
-factory. Production setup may acquire only the selected pinned weights; it
-never initializes an engine. Preview cannot acquire weights. All supervised
+selected-model callback and logs the verified name/path, then invokes the
+explicit engine builder. Ordinary CLI diagnostics include the selected path.
+Legacy/missing identity errors occur before engine construction. Resolver tests
+leave the builder unbound and retain their refusal-before-initialization check;
+adapter tests provide a synthetic backend through the same setup factory and
+shared media job. Preview does not link this setup factory into the application
+and cannot acquire weights. All supervised
 tests use synthetic bytes and loopback transport, including cancellation,
 timeout, corrupt transfers and two native concurrent clients. Two cases run
 the production setup factory's default resolver/downloader composition with

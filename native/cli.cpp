@@ -71,7 +71,7 @@ void help(std::ostream& out, bool preview) {
 #if TRANSCRIBE_LEGACY_OPENVINO
     else out << "Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.\n\n";
 #else
-    else out << "Production whisper.cpp CPU build. Runtime migration is pending; no model is loaded.\n\n";
+    else out << "Production whisper.cpp CPU build. Transcribe local audio/video to SRT or TXT.\n\n";
 #endif
     out << R"(
 positional arguments:
@@ -94,7 +94,8 @@ options:
 #else
     else out << "  --model MODEL         Exact local GGML file or pinned repo@revision/filename; fetch only that file if absent.\n"
                 "  --offline             Resolve only local/shared-cache weights; never fetch.\n"
-                "  Model identity verification is available; inference remains unavailable.\n";
+                "  --language LANGUAGE   Auto detection (default), language code or legacy <|code|> token.\n"
+                "  CPU transcription uses verified GGML models and segment timestamps.\n";
 #endif
     out << R"(
   --chunk-seconds CHUNK_SECONDS
@@ -521,7 +522,8 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         } catch (const ModelSetupError& error) {
             const std::string reason = error.what();
             return report(reason, {}, reason.starts_with("Model directory not found:") ? 2 : reason.starts_with("Failed to create WhisperPipeline on ") ? 4 : 3);
-        } catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
+        } catch (const RuntimeCreationError& error) { return report(error.what(), {}, 4); }
+        catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
         if (!options.preview) {
             if (observer.device) observer.device(runtime.device);
             const auto label = runtime.model_label.empty() ? path_text(runtime.model.filename()) : runtime.model_label;

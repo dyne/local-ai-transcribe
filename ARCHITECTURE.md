@@ -1,12 +1,14 @@
 # Architecture
 
 local-ai-transcribe is a native desktop and command-line app for local media.
-On Windows, OpenVINO Whisper creates SubRip subtitles or plain text beside the
-input. The Linux development preview runs the media workflow without activating
+Production uses whisper.cpp CPU to create SubRip subtitles or plain text beside
+the input; legacy Windows retains OpenVINO. The development preview runs the media workflow without activating
 Whisper or publishing transcripts.
 
 - `native/main.cpp`, `native/native_job.cpp`: executable composition and shared
-  media pipeline with a Windows-only inference stage.
+  media pipeline with profile-selected inference.
+- `native/whisper_runtime.*`, `native/whisper_backend.cpp`: bounded window and
+  language validation, C API model/state ownership and centisecond conversion.
 - `native/desktop/`: SDL3, Clay and ImKit workspace, native pickers, a worker, and
   an in-memory run log.
 - `native/cli.*`: validation, one-runtime batch execution and terminal display.
@@ -24,13 +26,20 @@ The per-file use case accepts a cue output callback. The CLI supplies an SRT
 or TXT writer according to `--format` (SRT by default). The service never collects
 the full transcript or audio track.
 
-On Windows, a batch constructs one Whisper runtime and processes input paths
+A batch constructs one Whisper runtime and processes input paths
 in order. The desktop probes pending inputs and output locations before runtime
 creation. Linux preview processes the same media windows and displays the same
-audio telemetry. Model selection and transcript publication belong to Windows.
+audio telemetry. Model selection and transcript publication require production
+or legacy Windows.
 Recursive input directories are scanned for eligible media extensions; overlapping
 roots are deduplicated before runtime creation. Whisper always transcribes.
 Each file gets a new preprocessor so VAD/hangover state cannot leak between files.
+whisper.cpp keeps one model context per batch and recreates inference state per
+file. Each bounded call disables backend VAD, translation, prior prompts and
+cross-window text context. The source clock belongs to the job, so backend
+offset/duration remain zero. Nonempty inputs below 1920 samples are zero-padded
+only for that call; output stays within the unpadded source interval. This
+minimum follows pinned mel/decode-loop source, not a real-model observation.
 Native FFmpeg decodes the first audio stream into bounded windows of at most 30 seconds.
 It does not decode video. Frame presentation timestamps are normalized to the
 container timeline, preserving A/V offsets and timestamp discontinuities.

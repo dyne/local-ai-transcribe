@@ -380,13 +380,18 @@ Select production explicitly with `cmake --preset production` and supply the
 pinned FFmpeg prefix and ccache compiler launchers as above. Use separate build
 directories when switching profiles.
 
-The interim production CPU profile links verified whisper.cpp source at
-`96ec4d9823e9d0211944172da35f9f29134af990`; it launches help but refuses model
-initialization until the shared runtime migration. It is not a usable
-transcriber yet. Shared CLI/desktop setup resolves the exact pinned multilingual
+The production CPU profile links verified whisper.cpp source at
+`96ec4d9823e9d0211944172da35f9f29134af990` through an in-process C API adapter.
+Shared CLI/desktop setup resolves the exact pinned multilingual
 GGML identity and reports its name/path; online misses may fetch that file into
 the shared Hub cache. `--offline` forbids fetching. Transfers verify size/type/hash
 before atomic publication, support cancellation and retain old IR caches.
+The model context lasts one batch; each file gets fresh inference state. The
+existing decoder/SSG supply bounded source windows, and only the inference
+call pads short input. Segment times are converted from centiseconds once and
+clipped to the unpadded source interval. `--language` accepts auto detection,
+language codes and legacy `<|code|>` tokens. The adapter has model-free injected
+coverage; real loading, quality and memory remain pending human validation.
 See [GGML identities and cache behavior](tests/reference/ggml-models.md).
 The existing Windows build/package script explicitly uses
 `legacy-windows` and preserves its migration behavior. Production CI compiles

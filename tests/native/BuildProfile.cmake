@@ -107,10 +107,10 @@ elseif(PROFILE STREQUAL "production")
     if(NOT help MATCHES "Production whisper.cpp CPU build")
         message(FATAL_ERROR "Production binary impersonates preview")
     endif()
-    if(NOT help MATCHES "Model identity verification is available; inference remains unavailable" OR
+    if(NOT help MATCHES "CPU transcription uses verified GGML models and segment timestamps" OR
         NOT help MATCHES "pinned repo@revision/filename" OR
         help MATCHES "OpenVINO|Hugging Face|download|--device DEVICE")
-        message(FATAL_ERROR "Interim production help misstates supported model setup")
+        message(FATAL_ERROR "Production help misstates supported model setup")
     endif()
 endif()
 set(profile_checks 4)

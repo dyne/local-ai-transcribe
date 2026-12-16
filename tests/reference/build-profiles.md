@@ -11,12 +11,12 @@ terminal, picker, TLS and DLL services.
 Preview neither fetches nor links whisper.cpp, ggml or OpenVINO and does not
 build native-model-fetch, including on Windows. The existing CliRuntimeFactory
 and CliRuntime remain the injected execution seam. Production links whisper
-statically and reports whisper_version when its interim factory is requested.
+statically and reports whisper_version when its factory is requested.
 That common CLI/desktop factory verifies the selected GGML identity, reports
-the name/path to diagnostics and the desktop observer, then refuses engine
-creation before any model initialization. Shared real engine integration is L4.
-Interim production help describes exact local/pinned-Hub model verification
-and offline resolution while explicitly refusing inference; it advertises no
+the name/path to diagnostics and the desktop observer, then constructs one C API
+model context per batch. A fresh inference state belongs to each file.
+Production help describes exact local/pinned-Hub model verification,
+offline resolution and CPU transcription; it advertises no
 legacy formats or device defaults. Online misses may acquire only the exact
 pinned file, with HTTPS and credential-safe redirects; offline never fetches.
 Legacy Windows is preserved. Preview never links this production setup/transport.
@@ -55,10 +55,79 @@ and [Debian CVE-2026-150756 record](https://security-tracker.debian.org/tracker/
 report an offset_t out-of-bounds read through v1.9.6 in whisper_encode_internal,
 described through whisper-server; a patched version is unknown. The shared
 library contains this function even though the server is disabled. This
-milestone performs no model initialization or inference. Before integrating
-inference, assess the API path and offset bounds and refresh upstream fixes.
+source pin is unchanged. The root refreshed advisory status on 2026-12-16;
+no upstream fix was established. The application now calls
+`whisper_full_with_state` only with validated nonempty mono float 16 kHz PCM
+of 1920..480000 samples, `offset_ms=0`, `duration_ms=0` (the complete supplied
+window), default model audio context, no token timestamps and backend VAD off.
+It never calls the public encode/parallel APIs with an external offset.
+At this ceiling the original mel length and internal seek arithmetic stay
+within a single bounded window. The encoder's `i0/i1` code still lacks a lower
+offset clamp; caller restrictions do not repair that library or establish
+that other call paths are safe. Remaining library exposure and any future
+offset/audio-context options require a separate security assessment.
 Do not treat disabled server targets as proof the library is unaffected.
 No inference/parity or release qualification is established.
+
+## Bounded decode adapter
+
+`native/whisper_backend.cpp` owns the C API model context and per-file state;
+the shared job still owns decode, preprocessing, source offsets and outputs.
+No complete media track or subtitle history is retained. Calls transcribe with
+segment timestamps, disable cross-window prompt context and initial prompts,
+and let automatic language detection continue through transcription rather
+than returning after detection. Legacy `<|en|>`-style tokens map to the C API
+language code. Backend results are limited to 4096 segments and 1 MiB text per
+window, converted from centiseconds once, and clipped by existing output policy
+to the unpadded source interval.
+
+Pinned source inspection: `src/whisper.cpp` lines 3256–3276 adds 30 seconds of
+internal mel padding and clamps short reflect input; lines 7038–7048 computes
+original frame count and rejects <10 frames; lines 7215–7217 exits when <=10
+remain. The original frame count is `1 + (n_samples - 200)/160` using integer
+division, so the existing 201-sample legacy minimum still produces no decode
+iteration. The production adapter pads short nonempty windows to 1920 samples
+(120 ms, 11 original mel frames). This is a source-derived call minimum;
+real-model short/tail quality remains pending human validation. Padding does
+not alter samples, waveform/progress, source duration or cue bounds.
+
+Five injected `whisper_adapter_*` cases exercise empty/gated silence,
+1/139/200/201-sample and other short inputs, ceiling/tail, nonzero offsets,
+gaps/rate changes/resampling, malformed ranges/samples/results, languages,
+blank/repeated/multilingual UTF-8 output, exact SRT/TXT bytes, corrupt AAC/WebM,
+batch/file ownership and initialization errors. They exercise the same setup
+and job through an explicit synthetic backend. They do not execute the C API
+with real weights; production CI compilation separately checks that API usage.
+Preview's application factory remains inert and never selects this injected
+test seam from arguments, environment or cache state.
+
+### Human short/normal/multi-window check (pending)
+
+After terminal review, the human records the reviewed source SHA, shipped
+GUI-enabled executable and companion hashes, OS/toolchain, CPU/threads, engine
+revision, exact tiny and turbo model selectors/hashes and input file hashes.
+Run the installed executable's CLI entrypoint offline with each verified tier,
+first SRT and then TXT, using the existing `behavior-v1.md` corpus/comparator
+and unchanged quality, timing and memory thresholds. For example, outside any
+supervised or CI session:
+
+```
+local-ai-transcribe clip.wav --model /verified/ggml-tiny.bin --offline --format srt --yes
+```
+
+Include (1) short nonempty source/tail fixtures around 1/139/200/201 samples
+and the 100–120 ms backend boundary, preserving their recorded sample counts;
+(2) normal speech and silence/noise; and (3) speech longer than 30 seconds with
+a final short tail, nonzero media audio offset, a timestamp gap, changed source
+sample rates and known multilingual reference text. Use `--no-silence-detect`
+as an additional short-input diagnostic and record it separately from default
+SSG settings. Check for crashes, blank/repeated hallucinations, valid source
+bounds, exact source progress and expected meaningful reference speech rather
+than requiring words from subphoneme or silent fragments. Compare both formats
+and verify TXT using the same shipped `srt2txt` companion. Capture commands,
+exits, original UTC times, output hashes/cues, WER/CER, tail/boundary errors,
+cold/warm duration and peak memory. A failure remains a failed human gate; the
+source-derived 1920 minimum and injected tests cannot establish real quality.
 
 ## Automated coverage
 

@@ -5,9 +5,11 @@
 namespace transcribe {
 CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop_token stop,
     const ModelEnvironment& environment, GgmlModelResolver resolver,
-    const HubDownloadOptions& transfer_options, std::span<const GgmlModelIdentity> manifest) {
-    return [engine_version = std::move(engine_version), stop, environment, transfer_options, manifest, resolve = std::move(resolver)](
-        const CliOptions& options, const RuntimeLogger& logger, const PreparationStarted&) -> CliRuntime {
+    const HubDownloadOptions& transfer_options, std::span<const GgmlModelIdentity> manifest,
+    ProductionRuntimeBuilder build_runtime) {
+    return [engine_version = std::move(engine_version), stop, environment, transfer_options, manifest,
+            resolve = std::move(resolver), build_runtime = std::move(build_runtime)](
+        const CliOptions& options, const RuntimeLogger& logger, const PreparationStarted& preparing) -> CliRuntime {
         const auto check = [&] {
             check_interrupted();
             if (stop.stop_requested()) throw Interrupted();
@@ -50,6 +52,7 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
         if (options.runtime.on_model_selected) options.runtime.on_model_selected("CPU", model.name);
         const auto description = ggml_model_description(model);
         if (logger) logger(description);
+        if (build_runtime) return build_runtime(options, model, logger, preparing);
         // Include identity/path in the ordinary CLI diagnostic even without
         // --verbose; the desktop receives both the selection callback and log.
         throw ModelSetupError(description +
