@@ -14,7 +14,7 @@
       "ssg_public_consumer", "transcript_incremental_writer"
     ],
     "posix": ["models_blob_links", "models_broken_blob_links"],
-    "linux": ["cli_external_signals_and_tty"],
+    "linux": ["cli_external_signals_and_tty", "preview_cached_models_inert"],
     "gui": ["desktop_batch_notifications", "desktop_pcm_waveform"]
   }
 }

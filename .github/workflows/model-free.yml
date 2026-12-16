@@ -67,6 +67,7 @@ jobs:
             ${{ runner.temp }}/ctest-negative/*.log
             ${{ runner.temp }}/ctest-negative/*.xml
             ${{ runner.temp }}/profile-results/
+            ${{ runner.temp }}/model-free-results/preview-guard/
   production:
     name: Production CPU (${{ matrix.os }}, GUI ${{ matrix.gui }})
     runs-on: ${{ matrix.os }}

@@ -82,10 +82,15 @@ options:
   -R, --recursive       Find eligible audio/video files recursively within input directories.
   -y, --yes             Approve overwrite prompts for explicit files; recursive mode still skips non-empty output.
   --format {srt,txt}    Output format (default: srt).
+)";
+    if (preview) out << "  --device list         Show that preview has no inference devices.\n";
+    else out << R"(
   --device DEVICE       Device preference order, or 'list' (default: NPU,GPU,CPU).
   --model MODEL         OpenVINO model directory or Hugging Face org/repo; otherwise download the device default.
   --offline             Use local/cached models only; never download.
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
+)";
+    out << R"(
   --chunk-seconds CHUNK_SECONDS
                         Audio window in seconds, greater than 0 and at most 30 (default: 30).
   --silence-detect      Enable noise reduction and speech detection (default).
@@ -191,7 +196,7 @@ bool parse(const std::vector<std::string>& arguments, CliOptions& options) {
                 options.format = *value == "srt" ? TranscriptFormat::srt : TranscriptFormat::txt;
             } else if (key == "--device") {
                 if (options.preview && lower(trim(*value)) != "list")
-                    throw std::invalid_argument("device selection requires the Windows transcriber");
+                    throw std::invalid_argument("device selection requires a production build");
                 options.runtime.device_preference = *value;
             }
             else if (key == "--model") options.runtime.model_arg = *value;
@@ -374,14 +379,14 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
     };
     try {
         if (options.preview) {
-            if (options.runtime.model_arg || options.language)
-                return report("Model and language selection require the Windows transcriber.", {}, 2);
+            if (options.runtime.model_arg || options.language || options.runtime.offline)
+                return report("Model setup options require a production build.", {}, 2);
             if (listing(options)) {
                 errors << "Media preview has no inference devices. Transcription requires a production build.\n";
                 return 0;
             }
             if (options.runtime.device_preference != default_device_preference)
-                return report("Device selection requires the Windows transcriber.", {}, 2);
+                return report("Device selection requires a production build.", {}, 2);
             errors << "Media preview. Audio is analyzed without a model or transcript output.\n";
             if (options.output_dir && !fs::is_directory(*options.output_dir))
                 return report("Choose an existing directory to preview the output destination: " +

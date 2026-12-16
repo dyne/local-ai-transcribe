@@ -382,7 +382,7 @@ void preview_contract(const fs::path& root) {
             "settings, completed audio or retained timeline differ");
     options.runtime.model_arg = "OpenVINO/whisper-tiny-fp16-ov";
     require(run_batch(options, factory, input, errors, false, false, observer) == 2 &&
-            windows == 2 && errors.str().find("selection require the Windows transcriber") != std::string::npos,
+            windows == 2 && errors.str().find("Model setup options require a production build") != std::string::npos,
             "preview accepted a model selection");
 }
 } // namespace

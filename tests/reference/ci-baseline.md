@@ -28,8 +28,8 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
-| Linux x64, GUI ON | 136 | 4 | Full original preview suite, injected desktop jobs, actual CLI help/preview and converter. |
-| Linux x64, GUI OFF | 134 | 4 | Same suite excluding two desktop tests; actual CLI help/preview and converter. |
+| Linux x64, GUI ON | 137 | 4 | Original 136 plus cached-model preview guard; injected desktop jobs, actual CLI help/preview and converter. |
+| Linux x64, GUI OFF | 135 | 4 | Original 134 plus cached-model preview guard; excludes two desktop tests. |
 | Windows x64/MSVC, GUI ON | 133 | 3 | Original model-independent suite including injected desktop jobs; actual CLI help and converter, no transcription. |
 | Windows x64/MSVC, GUI OFF | 131 | 3 | Same suite excluding two desktop tests; actual CLI help and converter, no transcription. |
 | macOS hosted runner | 0 application-suite tests | Diagnostic probe only | Tool/dependency versions and native executable-location failure reproduced; application coverage remains unsupported at this baseline. |
@@ -37,12 +37,25 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 The common set has 131 identities: 22 srt2txt, 34 model-resolution, 28 synthetic
 loopback Hub, 27 injected device-policy, 11 CLI contracts, plus nine decoder,
 preprocessing, transcript, process-observation and dependency checks. POSIX adds
-two model-cache symlink tests; Linux adds the real signal/TTY process test.
+two model-cache symlink tests; Linux adds the real signal/TTY process test and
+`preview_cached_models_inert`. The latter runs only the local-preview profile;
+production lanes have BUILD_TESTING OFF and perform their separate model-free
+profile checks. The original L1 baseline counts were Linux GUI ON/OFF 136/134.
 GUI-on adds `desktop_pcm_waveform` and `desktop_batch_notifications`. Windows
 does not register the POSIX model-link tests or Linux-only TTY test; those are
 explicit platform inventory differences, not skipped passes. The existing
 `srt2txt_symlinks` and symlink subcases must actually execute: unavailable link
 privileges produce a failing gate, not a silent coverage waiver.
+
+The Linux cached-model guard reuses `deny-network-run` to enforce seccomp
+outbound denial and audits child syscalls with ptrace (Linux kernel 5.3+).
+Its positive control proves that the denial and request/cache-open counters
+execute. It launches the actual preview artifact against synthetic media and
+fake HF/XDG caches; checks rejected setup flags, inert device listing,
+preflight errors, unchanged outputs and probe/checkpoint cleanup; and exercises
+native stop/restart with deterministic window callbacks. Unavailable tracing
+or filtering fails the guard rather than skipping coverage. The separate 28
+synthetic loopback Hub tests retain their existing loopback/redirect policy.
 
 `python_audio_parity` is the pinned SSG dependency's **native** `audio_parity`
 executable over its bundled PCM input/output fixtures. Its historical name

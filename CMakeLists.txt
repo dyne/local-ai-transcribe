@@ -68,6 +68,15 @@ else()
 endif()
 
 if(BUILD_TESTING)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TRANSCRIBE_PROFILE STREQUAL "local-preview")
+        add_executable(preview-guard-test tests/native/preview_guard_test.cpp)
+        target_link_libraries(preview-guard-test PRIVATE transcribe-native-job)
+        set_target_properties(preview-guard-test PROPERTIES CXX_EXTENSIONS OFF)
+        add_test(NAME preview_cached_models_inert COMMAND deny-network-run
+            "$<TARGET_FILE:preview-guard-test>" "$<TARGET_FILE:local-ai-transcribe>"
+            "$<TARGET_FILE:deny-network-run>" "${CMAKE_CURRENT_BINARY_DIR}/preview-guard")
+        set_tests_properties(preview_cached_models_inert PROPERTIES TIMEOUT 60)
+    endif()
     include(tests/native/MediaDecode.cmake)
     add_test(NAME ffmpeg_pinned_sdk_layout COMMAND "${CMAKE_COMMAND}"
         "-DMODULE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/FFmpeg.cmake"

@@ -111,6 +111,11 @@ try {
         $path = Join-Path $Build $file
         if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $Evidence }
     }
+    if ($IsLinux -and (Test-Path "$Build/preview-guard")) {
+        New-Item -ItemType Directory -Force "$Evidence/preview-guard" | Out-Null
+        Get-ChildItem "$Build/preview-guard" -File | Where-Object Extension -In @('.tsv', '.stdout', '.stderr') |
+            Copy-Item -Destination "$Evidence/preview-guard"
+    }
     foreach ($compilerFile in Get-ChildItem "$Build/CMakeFiles/*/CMakeCXXCompiler.cmake" -File) {
         Copy-Item -LiteralPath $compilerFile.FullName -Destination "$Evidence/$($compilerFile.Directory.Name)-CMakeCXXCompiler.cmake"
     }

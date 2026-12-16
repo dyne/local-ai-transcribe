@@ -21,6 +21,7 @@ leaves existing or prospective transcripts untouched. The standalone
 Keep the profile boundary in CMake and `native/native_job.cpp`. Preview
 configuration must work without the OpenVINO SDK and must omit the production
 model-fetch executable. The preview app must reject model and device selection
+(`--device list` remains an inert query), language and `--offline` setup flags,
 and must never construct an inference pipeline, download a model, or emit a
 transcript. Independent output tests use injected cues. The Hub tests use
 synthetic files over loopback HTTP and reject non-loopback redirects on Linux.
@@ -169,6 +170,9 @@ quality thresholds in `corpus-v1.json`. The tools require explicit
 or executable launch. Never bypass these guards from an assistant.
 `InvokeModelFreeTests.ps1` verifies the exact platform/GUI inventory before
 CTest and checks JUnit identities, failures, skips and skipped subcases afterward.
+Linux preview also requires `preview_cached_models_inert`: seccomp outbound
+denial, audited actual CLI calls with fake caches, and native stop/restart.
+Filtering/tracing unavailability is a failing prerequisite, never a skipped pass.
 Zero tests, missing fixtures or any unexpected inventory cannot pass. Read
 `tests/reference/ci-baseline.md` for counts, diagnostic limits and evidence.
 The `Model-free required` status fails unless all required lanes succeed.

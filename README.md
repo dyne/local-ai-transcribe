@@ -362,6 +362,12 @@ Set `-DBUILD_TESTING=ON` to run `ctest --test-dir build/preview --no-tests=error
 files and run independently of the app. Use `-DTRANSCRIBE_BUILD_GUI=OFF` for a
 terminal-only build.
 
+Preview accepts `--device list` as an inert query and rejects `--model`,
+`--language`, `--offline` and device selection. Cached files and environment
+variables cannot select production at runtime. The Linux model-free suite
+requires a kernel-enforced network-denial and syscall-audit test with synthetic
+cache sentinels, unchanged-output checks and native stop/restart coverage.
+
 ### Windows release validation
 
 CMake also provides named `local-preview` and `production` presets.

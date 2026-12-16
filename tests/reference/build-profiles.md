@@ -13,7 +13,16 @@ and CliRuntime remain the injected execution seam. Production links whisper
 statically and uses whisper_version only when its interim factory is requested;
 it then refuses setup before any model initialization. Shared real engine
 integration is a later milestone. No model or cache can turn preview into
-production. Cached-model adversarial validation remains the next checkpoint.
+production. Cached-model adversarial validation uses the required Linux
+`preview_cached_models_inert` test. It populates a synthetic complete export
+layout plus a fake ggml sentinel in isolated HF/XDG cache roots. No real weights
+are present. A positive control proves seccomp denial and syscall counters;
+the actual preview CLI must make zero network syscalls and zero model-cache
+opens. Setup flags fail before the injected factory can be requested.
+The same test exercises deterministic native cancellation, restart, preflight
+failure continuation, existing output preservation and probe/checkpoint cleanup.
+The existing desktop, injected-cue/resume, waveform, SSG, converter and synthetic
+loopback downloader cases remain required.
 
 ## Source and advisory observation
 
