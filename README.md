@@ -411,10 +411,11 @@ The existing Windows build/package script explicitly uses
 `legacy-windows` and preserves its migration behavior. Production CI compiles
 GUI-enabled builds on Linux, macOS and Windows and runs full applicable
 model-free CTest plus target graphs, staged help and content with an explicit
-codec-library environment. The exact two macOS native-service exclusions stay
-unexecuted and separately recorded in the [CI inventory](tests/reference/ci-baseline.md).
-These checks do not
-qualify relocatable packages or macOS application parity.
+codec-library environment. macOS requires all 200 native/model-free tests with
+no service exclusions. Windows and both macOS architectures also build
+[desktop packages](tests/reference/desktop-packages.md), check extracted
+entrypoints and render with packaged assets. Signing/distribution acceptance
+and real-model quality remain separate qualification gates.
 
 The [source and advisory record](tests/reference/build-profiles.md) records the
 pin, current security limitations and exact profile checks.

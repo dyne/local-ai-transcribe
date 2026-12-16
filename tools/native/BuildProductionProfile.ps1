@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Work,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision,
+    [string[]]$ConfigureOptions = @()
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -33,6 +34,7 @@ $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     '-DTRANSCRIBE_BUILD_GUI=ON', "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install",
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
+$options += $ConfigureOptions
 Invoke-Native cmake $options
 Invoke-Native cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 # The shared checker supplies its cache-bound FFmpeg runtime environment.
@@ -45,9 +47,9 @@ Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/e
 & "$source/tools/native/InvokeModelFreeTests.ps1" -Build "$Work/build" -Evidence "$Work/evidence/ctest" -Gui ON -Revision $Revision
 @{
     observedAt = [DateTime]::UtcNow.ToString('o'); revision = $Revision
-    profile = 'production'; gui = 'ON'; checks = $(if ($IsMacOS) { 4 } else { 7 }); failed = 0; skipped = 0
+    profile = 'production'; gui = 'ON'; checks = 7; failed = 0; skipped = 0
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     ctest = Get-Content -Raw "$Work/evidence/ctest/summary.json" | ConvertFrom-Json
-    coverage = 'GUI-enabled production CPU compilation, staged help/content and full applicable model-free CTest. Explicit macOS executable-location/process-observer exclusions remain listed, never counted as passes. Linux/Windows synthetic model identity errors only; no real model initialization/inference or parity.'
+    coverage = 'GUI-enabled production CPU compilation, staged help/content and full exact model-free CTest with no macOS exclusions. Synthetic identity errors only; no real model initialization/inference or parity.'
 } | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8NoBOM "$Work/evidence/summary.json"

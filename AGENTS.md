@@ -217,13 +217,17 @@ on Linux, macOS and Windows. These invoke `BuildProductionProfile.ps1` and
 `tests/native/BuildProfile.cmake` for graph/library, staged-help/content checks
 and BUILD_TESTING=ON full applicable model-free CTest through
 `InvokeModelFreeTests.ps1`. Linux production excludes the preview-only cache
-guard by profile. macOS explicitly excludes `cli_executable_location` and
-`installed_process_observation`, whose unsupported native services belong to
-L6; retain source hashes/reasons and do not count them as executed or passed.
+guard by profile. macOS executes all 200 registered identities, including
+native dyld executable-location and libproc process-observation contracts.
 All injected adapter/cancellation cases remain required on every OS.
 They load no model. Their explicit FFmpeg search environment
-does not establish relocatable packaging or resolve macOS application blockers;
-the original macOS baseline diagnostic remains required.
+does not establish relocatable packaging; the standalone macOS executable
+diagnostic and the Windows/macOS production archive checks remain required.
+Windows production retains `local-ai-transcribe-windows-x64.zip`. Native macOS
+Arm64/Intel jobs produce architecture-specific ZIPs containing an app bundle
+and the matching CLI/companion. Owned dylibs are relocated and signed ad hoc;
+Developer ID/notarization and public distribution remain outside supervised
+model-free packaging. See `tests/reference/desktop-packages.md`.
 On pushes to main and manual release-workflow dispatch, reuse the Windows build
 with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
 checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow

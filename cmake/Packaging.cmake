@@ -2,6 +2,9 @@ set(TRANSCRIBE_NATIVE_SDK_ROOT "" CACHE PATH "Root of the pinned GenAI archive f
 set(TRANSCRIBE_FFMPEG_ROOT "" CACHE PATH "Prefix produced by BuildFFmpeg.cmake")
 set(TRANSCRIBE_SOURCE_REVISION "unknown" CACHE STRING "Exact source candidate SHA for package metadata")
 set_target_properties(local-ai-transcribe srt2txt PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+if(APPLE)
+    set_target_properties(local-ai-transcribe srt2txt PROPERTIES INSTALL_RPATH "@executable_path/../Frameworks")
+endif()
 if(UNIX AND NOT APPLE)
     # Keep the FFmpeg prefix available to its transitive dependencies.
     target_link_options(local-ai-transcribe PRIVATE "LINKER:--disable-new-dtags")
@@ -15,6 +18,8 @@ if(BUILD_TESTING)
     if(WIN32)
         target_link_libraries(installed-process-probe PRIVATE psapi)
         target_compile_options(installed-process-probe PRIVATE /utf-8)
+    elseif(APPLE)
+        target_link_libraries(installed-process-probe PRIVATE proc)
     endif()
     add_test(NAME installed_process_observation COMMAND "${CMAKE_COMMAND}"
         "-DPROBE=$<TARGET_FILE:installed-process-probe>"
@@ -32,6 +37,32 @@ if(TRANSCRIBE_MUSL_SDK)
     add_custom_target(native-package
         COMMAND "${CMAKE_COMMAND}" "-DCONFIGURATION=${CMAKE_CURRENT_BINARY_DIR}/musl-package-config.cmake"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PackageMusl.cmake"
+        DEPENDS local-ai-transcribe srt2txt USES_TERMINAL)
+elseif(TRANSCRIBE_PROFILE STREQUAL "production" AND (WIN32 OR APPLE))
+    include(FetchContent)
+    foreach(dependency transcribe_fftw transcribe_ssg transcribe_curl transcribe_json)
+        FetchContent_GetProperties(${dependency})
+    endforeach()
+    configure_file(cmake/PackageSources.cmake.in package-sources.cmake @ONLY)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+    include(InstallRequiredSystemLibraries)
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/desktop-package-config-$<CONFIG>.cmake" CONTENT
+"set(BUILD [==[${CMAKE_CURRENT_BINARY_DIR}]==])
+set(SOURCE [==[${CMAKE_CURRENT_SOURCE_DIR}]==])
+set(FFMPEG [==[${TRANSCRIBE_FFMPEG_ROOT}]==])
+set(REVISION [==[${TRANSCRIBE_SOURCE_REVISION}]==])
+set(CONFIG [==[$<CONFIG>]==])
+set(ARCH [==[${CMAKE_SYSTEM_PROCESSOR}]==])
+set(COMPILER_ID [==[${CMAKE_CXX_COMPILER_ID}]==])
+set(COMPILER_VERSION [==[${CMAKE_CXX_COMPILER_VERSION}]==])
+set(SYSTEM_RUNTIMES [==[${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}]==])
+set(OPENSSL_LICENSE [==[${TRANSCRIBE_DESKTOP_OPENSSL_LICENSE}]==])
+set(OPENSSL_IDENTITY [==[${TRANSCRIBE_DESKTOP_OPENSSL_IDENTITY}]==])
+set(OPENSSL_VERSION [==[${OPENSSL_VERSION}]==])
+")
+    add_custom_target(native-package
+        COMMAND "${CMAKE_COMMAND}" "-DCONFIGURATION=${CMAKE_CURRENT_BINARY_DIR}/desktop-package-config-$<CONFIG>.cmake"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PackageDesktop.cmake"
         DEPENDS local-ai-transcribe srt2txt USES_TERMINAL)
 endif()
 if(NOT TRANSCRIBE_LEGACY_RUNTIME)

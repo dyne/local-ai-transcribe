@@ -18,7 +18,7 @@ function Rejects([scriptblock]$Action, [string]$Expected) {
     try { & $Action | Out-Null } catch { $message = $_.Exception.Message }
     Check ($message.Contains($Expected)) "reject $Expected (got $message)"
 }
-foreach ($file in @('CTestGate.psm1', 'InvokeModelFreeTests.ps1', 'MacBaselineDiagnostics.ps1', 'BuildProductionProfile.ps1')) {
+foreach ($file in @('CTestGate.psm1', 'InvokeModelFreeTests.ps1', 'MacBaselineDiagnostics.ps1', 'BuildProductionProfile.ps1', 'BuildDesktopRelease.ps1')) {
     $tokens = $null; $errors = $null
     [Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot/../../tools/native/$file", [ref]$tokens, [ref]$errors) | Out-Null
     Check ($errors.Count -eq 0) "PowerShell parses $file"
@@ -37,16 +37,15 @@ $macProduction = Get-ModelFreeTestSelection $manifest macOS production
 Check ($linuxPreview.selected.Count -eq 202 -and $linuxPreview.exclusions.Count -eq 0) 'complete Linux preview inventory'
 Check ($linuxProduction.selected.Count -eq 201 -and 'preview_cached_models_inert' -cnotin $linuxProduction.registered) 'production cannot run preview media guard'
 Check ($windowsProduction.selected.Count -eq 198 -and $windowsProduction.exclusions.Count -eq 0) 'complete Windows production inventory'
-Check ($macProduction.registered.Count -eq 200 -and $macProduction.selected.Count -eq 198 -and
-       $macProduction.exclusions.Count -eq 2 -and 'whisper_cancel_inference' -cin $macProduction.selected -and
-       'whisper_cancel_window_batch' -cin $macProduction.selected -and
-       'cli_executable_location' -cnotin $macProduction.selected -and 'installed_process_observation' -cnotin $macProduction.selected) 'macOS selection preserves injected runtime tests and names exact blockers'
+Check ($macProduction.registered.Count -eq 200 -and $macProduction.selected.Count -eq 200 -and
+       $macProduction.exclusions.Count -eq 0 -and 'cli_executable_location' -cin $macProduction.selected -and
+       'installed_process_observation' -cin $macProduction.selected) 'complete macOS production inventory'
 Rejects { Get-ModelFreeTestSelection $manifest Linux legacy-windows } 'Legacy profile requires Windows'
 $badManifest = $manifest | ConvertTo-Json -Depth 12 | ConvertFrom-Json
-$badManifest.exclusions.macOS[0].name = 'unregistered'
+$badManifest.exclusions.macOS = @([pscustomobject]@{name='unregistered';reason='synthetic';owner='fixture';sourceEvidence=@('native/executable_path.cpp')})
 Rejects { Get-ModelFreeTestSelection $badManifest macOS production } 'Invalid or unregistered'
 $badManifest = $manifest | ConvertTo-Json -Depth 12 | ConvertFrom-Json
-$badManifest.exclusions.macOS[0].reason = ''
+$badManifest.exclusions.macOS = @([pscustomobject]@{name='cli_executable_location';reason='';owner='fixture';sourceEvidence=@('native/executable_path.cpp')})
 Rejects { Get-ModelFreeTestSelection $badManifest macOS production } 'Invalid or unregistered'
 Rejects { Get-CTestRuntimePaths ([pscustomobject]@{tests = @()}) } 'exactly one cli_help'
 $runtimeInventory.tests[0].properties[0].value = @('PATH=set:unreviewed')

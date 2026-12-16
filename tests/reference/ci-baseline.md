@@ -33,8 +33,8 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 | Windows x64/MSVC legacy-windows, GUI ON | 198 | 3 | Full legacy model-free inventory; actual CLI help and converter. |
 | Linux x64 production, GUI ON | 201 | 3 | Full production model-free inventory; preview-only cached-model guard does not register. |
 | Windows x64/MSVC production, GUI ON | 198 | 3 | Full production model-free inventory; no real-model transcription. |
-| macOS Intel/Arm production, GUI ON | 198 of 200 registered | 3 | Full applicable injected/model-free inventory, with two exact native-service exclusions below; no application setup/parity claim. |
-| macOS baseline diagnostic lane | 0 application-suite tests | Diagnostic probe only | Retains independently reproduced unsupported executable location; separate from production CTest execution. |
+| macOS Intel/Arm production, GUI ON | 200 | 3 | Full exact injected/model-free inventory, native services, production package/entrypoint checks; no inference/parity claim. |
+| macOS baseline diagnostic lane | 0 application-suite tests | Diagnostic probe only | Requires the native executable-location service; separate from full production CTest execution. |
 
 The common set has 195 identities: ten injected cancellation/recovery, five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 5 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
 loopback Hub, 32 injected device-policy, 11 CLI contracts, plus nine decoder,
@@ -144,31 +144,9 @@ Additional model-free checks run before each Windows/Linux build:
 
 ## macOS diagnostics and qualification limits
 
-`MacBaselineDiagnostics.ps1` records OS/architecture, clang/CMake/Ninja/pkg-config
-versions and available system FFmpeg/OpenSSL versions. It compiles the original
-executable-location probe and verifies the actual unsupported-platform result.
-The report binds source-file hashes: `native/executable_path.cpp` has only
-Windows/Linux implementations, while the POSIX process observer uses Linux
-`/proc`. Native input/setup, actual GUI integrations, process observation and
-installed packaging remain work for the portability milestone (L6). The
-production lane separately requires 198 substantive applicable model-free
-tests, including every injected adapter/cancellation case. A successful
-diagnostic job means the diagnostic completed, not that zero application tests
-constitute a passing macOS application suite.
+`MacBaselineDiagnostics.ps1` records OS/architecture and native build tools, then compiles and executes the dyld executable-location probe. The production lanes require all 200 registered model-free tests on native Arm64 and Intel runners, with no exclusions. The libproc observer must detect/reject a real child and observe modules/resident memory on long probes. No real weights are initialized.
 
-| Registered macOS test excluded from execution | Evidence and owner |
-| --- | --- |
-| `cli_executable_location` | `native/executable_path.cpp` explicitly throws on macOS; the unchanged diagnostic compiles/runs that exact service and records exit 1. L6/native-extended. |
-| `installed_process_observation` | `tests/native/installed_process_probe.cpp` reads `/proc/<pid>/task/<pid>/children`; `ProcessObservation.cmake` requires an actual spawned child to be detected/rejected. macOS has no Linux `/proc`. L6/native-extended. |
-
-These are explicit unexecuted exclusions, not passing or skipped tests. The
-gate verifies all 200 registered identities, records reason/owner/current source
-hashes in `exclusions.json` and summary, then generates an anchored exact-name
-CTest exclusion expression and requires all 198 remaining JUnit identities to
-execute without failures/skips. Unknown, duplicate or unregistered exclusions
-fail the gate. The profile/platform selector is exercised by synthetic positive
-and negative gate cases. Any other failed test remains a failure requiring
-diagnosis; this list is not a general macOS waiver.
+The same standard production jobs create Windows/macOS archives and retain package hashes, source/compiler/architecture metadata, native rendered journeys and extracted CLI/companion checks. See [desktop package contracts](desktop-packages.md). Native dialog acceptance, external file associations and real-model qualification remain distinct human checks.
 
 The diagnostic lane uses the standard `macos-latest` label as a bounded retry
 after run 49674738624/job 153008007733 was cancelled with no assigned runner and
