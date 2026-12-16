@@ -56,7 +56,8 @@ set(options --prefix=${prefix} --disable-programs --disable-doc --disable-debug
 if(TRANSCRIBE_FFMPEG_STATIC)
     list(REMOVE_ITEM options --disable-static --enable-shared)
     list(APPEND options --enable-static --disable-shared --arch=x86_64 --target-os=linux
-        "--cc=${CC}" "--ar=${AR}" "--ranlib=${RANLIB}" "--extra-cflags=-march=x86-64 -mtune=generic")
+        "--cc=${CC}" "--ar=${AR}" "--ranlib=${RANLIB}" "--extra-cflags=-march=x86-64 -mtune=generic"
+        --extra-ldflags=-static)
     if(CCACHE)
         list(REMOVE_ITEM options "--cc=${CC}")
         list(APPEND options "--cc=${CCACHE} ${CC}")
