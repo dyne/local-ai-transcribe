@@ -74,6 +74,18 @@ LF assertion and independently verify that an imported CRLF prefix survives
 continuation byte-for-byte; Windows text-mode fixture translation is not used
 as an LF reference.
 
+The POSIX signal test keeps its original external-SIGINT prompt/active checks,
+exit130, original-output/profile assertions and five-second settlement limits.
+It also injects SIGINT during prompt flush to exercise cancellation before an
+input read starts. The CLI polls standard input and rechecks cancellation rather
+than entering a blocking line read after a signal was already handled. This is
+not a longer test timeout or a prompt deadline. Future settlement failures retain
+the phase, bounded PTY tail and available kernel wait state in CTest diagnostics.
+Redirected-input checks cover multiple answers, an unterminated affirmative at
+EOF, empty EOF, and a hard read error after a partial affirmative. Only actual
+EOF can complete a partial answer; an I/O failure cannot authorize overwrite.
+The EIO injector is linked only into Linux test drivers, not the application.
+
 Each profile retains summary.json, full inventory, expected identities, JUnit,
 CTest stdout/stderr, LastTest/LastTestsFailed logs, CMake cache/compiler metadata,
 dependency identities, and entrypoint outputs. The workflow retains configure

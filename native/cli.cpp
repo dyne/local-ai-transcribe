@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cerrno>
 #include <cmath>
 #include <condition_variable>
 #include <csignal>
@@ -24,6 +25,7 @@
 #include <io.h>
 #include <windows.h>
 #else
+#include <poll.h>
 #include <unistd.h>
 #endif
 
@@ -258,12 +260,39 @@ int fail(std::ostream& errors, const std::string& reason, const std::vector<std:
     for (const auto& detail : details) errors << "- " << detail << '\n';
     return code;
 }
+bool confirmation_line(std::istream& input, std::string& answer) {
+#ifndef _WIN32
+    if (&input == &std::cin) {
+        // A signal can arrive after the prompt/check but before a blocking
+        // getline starts. Poll and recheck cancellation even when no new input
+        // arrives. Read one byte at a time so partial redirected lines cannot
+        // enter another uninterruptible line read or hide buffered answers.
+        answer.clear();
+        while (true) {
+            check_interrupted();
+            pollfd descriptor{STDIN_FILENO, POLLIN, 0};
+            const int ready = poll(&descriptor, 1, 100);
+            check_interrupted();
+            if (ready < 0) { if (errno == EINTR) continue; return false; }
+            if (!ready) continue;
+            char byte;
+            const auto count = read(STDIN_FILENO, &byte, 1);
+            check_interrupted();
+            if (count < 0) { if (errno == EINTR) continue; return false; }
+            if (count == 0) return !answer.empty();
+            if (byte == '\n') return true;
+            answer += byte;
+        }
+    }
+#endif
+    return static_cast<bool>(std::getline(input, answer));
+}
 bool confirm(const fs::path& path, std::istream& input, std::ostream& errors) {
     errors << "File exists: " << path_text(path) << '\n';
     while (true) {
         check_interrupted(); errors << "Overwrite? (Y/n) " << std::flush;
         std::string answer;
-        if (!std::getline(input, answer)) { check_interrupted(); errors << '\n'; return false; }
+        if (!confirmation_line(input, answer)) { check_interrupted(); errors << '\n'; return false; }
         answer = path_casefold(normalize_transcript_text(answer));
         if (answer.empty() || answer == "y" || answer == "yes") return true;
         if (answer == "n" || answer == "no") return false;
