@@ -98,7 +98,7 @@ jobs:
             & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Build production CPU and inspect model-free staged entrypoints
+      - name: Build production CPU and require applicable model-free CTest and staged entrypoints
         shell: pwsh
         run: |
           if ($IsWindows) {
@@ -116,6 +116,9 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/production/evidence/
+            ${{ runner.temp }}/production/qualification-contract/*.json
+            ${{ runner.temp }}/production/negative-gate/*.log
+            ${{ runner.temp }}/production/negative-gate/*.xml
             ${{ runner.temp }}/production/build/CMakeCache.txt
             ${{ runner.temp }}/production/build/CMakeFiles/CMakeConfigureLog.yaml
             ${{ runner.temp }}/production/build/whisper-sources.txt

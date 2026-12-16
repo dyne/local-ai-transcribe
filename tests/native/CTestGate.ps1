@@ -18,7 +18,7 @@ function Rejects([scriptblock]$Action, [string]$Expected) {
     try { & $Action | Out-Null } catch { $message = $_.Exception.Message }
     Check ($message.Contains($Expected)) "reject $Expected (got $message)"
 }
-foreach ($file in @('CTestGate.psm1', 'InvokeModelFreeTests.ps1', 'MacBaselineDiagnostics.ps1')) {
+foreach ($file in @('CTestGate.psm1', 'InvokeModelFreeTests.ps1', 'MacBaselineDiagnostics.ps1', 'BuildProductionProfile.ps1')) {
     $tokens = $null; $errors = $null
     [Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot/../../tools/native/$file", [ref]$tokens, [ref]$errors) | Out-Null
     Check ($errors.Count -eq 0) "PowerShell parses $file"
@@ -26,6 +26,27 @@ foreach ($file in @('CTestGate.psm1', 'InvokeModelFreeTests.ps1', 'MacBaselineDi
 $runtimeInventory = [pscustomobject]@{tests = @([pscustomobject]@{name = 'cli_help'; properties = @([pscustomobject]@{name = 'ENVIRONMENT_MODIFICATION'; value = @('PATH=path_list_prepend:C:/SDK/bin', 'PATH=path_list_prepend:C:/FFmpeg/bin')})})}
 $runtimePaths = @(Get-CTestRuntimePaths $runtimeInventory)
 Check ($runtimePaths.Count -eq 2 -and $runtimePaths[0] -ceq 'C:/SDK/bin' -and $runtimePaths[1] -ceq 'C:/FFmpeg/bin') 'imported DLL context preserved'
+$macRuntime = [pscustomobject]@{tests = @([pscustomobject]@{name = 'cli_help'; properties = @([pscustomobject]@{name = 'ENVIRONMENT_MODIFICATION'; value = @('DYLD_LIBRARY_PATH=path_list_prepend:/pinned/ffmpeg/lib')})})}
+Check (@(Get-CTestRuntimePaths $macRuntime -Variable DYLD_LIBRARY_PATH)[0] -ceq '/pinned/ffmpeg/lib') 'macOS imported library context preserved'
+Rejects { Get-CTestRuntimePaths $macRuntime } 'Unsupported application runtime'
+$manifest = Get-Content -Raw "$PSScriptRoot/ctest-inventory.json" | ConvertFrom-Json
+$linuxPreview = Get-ModelFreeTestSelection $manifest Linux local-preview
+$linuxProduction = Get-ModelFreeTestSelection $manifest Linux production
+$windowsProduction = Get-ModelFreeTestSelection $manifest Windows production
+$macProduction = Get-ModelFreeTestSelection $manifest macOS production
+Check ($linuxPreview.selected.Count -eq 194 -and $linuxPreview.exclusions.Count -eq 0) 'complete Linux preview inventory'
+Check ($linuxProduction.selected.Count -eq 193 -and 'preview_cached_models_inert' -cnotin $linuxProduction.registered) 'production cannot run preview media guard'
+Check ($windowsProduction.selected.Count -eq 190 -and $windowsProduction.exclusions.Count -eq 0) 'complete Windows production inventory'
+Check ($macProduction.registered.Count -eq 192 -and $macProduction.selected.Count -eq 190 -and
+       $macProduction.exclusions.Count -eq 2 -and 'whisper_cancel_inference' -cin $macProduction.selected -and
+       'cli_executable_location' -cnotin $macProduction.selected -and 'installed_process_observation' -cnotin $macProduction.selected) 'macOS selection preserves injected runtime tests and names exact blockers'
+Rejects { Get-ModelFreeTestSelection $manifest Linux legacy-windows } 'Legacy profile requires Windows'
+$badManifest = $manifest | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+$badManifest.exclusions.macOS[0].name = 'unregistered'
+Rejects { Get-ModelFreeTestSelection $badManifest macOS production } 'Invalid or unregistered'
+$badManifest = $manifest | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+$badManifest.exclusions.macOS[0].reason = ''
+Rejects { Get-ModelFreeTestSelection $badManifest macOS production } 'Invalid or unregistered'
 Rejects { Get-CTestRuntimePaths ([pscustomobject]@{tests = @()}) } 'exactly one cli_help'
 $runtimeInventory.tests[0].properties[0].value = @('PATH=set:unreviewed')
 Rejects { Get-CTestRuntimePaths $runtimeInventory } 'Unsupported application runtime'

@@ -395,8 +395,11 @@ coverage; real loading, quality and memory remain pending human validation.
 See [GGML identities and cache behavior](tests/reference/ggml-models.md).
 The existing Windows build/package script explicitly uses
 `legacy-windows` and preserves its migration behavior. Production CI compiles
-GUI-enabled builds on Linux, macOS and Windows and checks target graphs, staged help
-and content with an explicit codec-library environment. These checks do not
+GUI-enabled builds on Linux, macOS and Windows and runs full applicable
+model-free CTest plus target graphs, staged help and content with an explicit
+codec-library environment. The exact two macOS native-service exclusions stay
+unexecuted and separately recorded in the [CI inventory](tests/reference/ci-baseline.md).
+These checks do not
 qualify relocatable packages or macOS application parity.
 
 The [source and advisory record](tests/reference/build-profiles.md) records the

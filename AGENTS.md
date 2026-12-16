@@ -186,8 +186,14 @@ macOS baseline diagnostics. Windows reuses `native-preprocessing.yml` with
 `-BuildOnly` remains an explicit compile-only tool, not a passing test result.
 The model-free workflow also requires production CPU GUI-enabled builds
 on Linux, macOS and Windows. These invoke `BuildProductionProfile.ps1` and
-`tests/native/BuildProfile.cmake` for graph/library, staged-help and content
-inspection only. They load no model. Their explicit FFmpeg search environment
+`tests/native/BuildProfile.cmake` for graph/library, staged-help/content checks
+and BUILD_TESTING=ON full applicable model-free CTest through
+`InvokeModelFreeTests.ps1`. Linux production excludes the preview-only cache
+guard by profile. macOS explicitly excludes `cli_executable_location` and
+`installed_process_observation`, whose unsupported native services belong to
+L6; retain source hashes/reasons and do not count them as executed or passed.
+All injected adapter/cancellation cases remain required on every OS.
+They load no model. Their explicit FFmpeg search environment
 does not establish relocatable packaging or resolve macOS application blockers;
 the original macOS baseline diagnostic remains required.
 On pushes to main and manual release-workflow dispatch, reuse the Windows build
@@ -203,6 +209,9 @@ quality thresholds in `corpus-v1.json`. The tools require explicit
 or executable launch. Never bypass these guards from an assistant.
 `InvokeModelFreeTests.ps1` verifies the exact platform/GUI inventory before
 CTest and checks JUnit identities, failures, skips and skipped subcases afterward.
+The versioned candidate checklist/evidence schema is in
+`tests/reference/production-qualification-v1.md`. Its schema/comparator tests
+use synthetic records/text only; a valid record never proves human execution.
 Linux preview also requires `preview_cached_models_inert`: seccomp outbound
 denial, an initial-task syscall audit of actual CLI calls with isolated HOME
 and fake/fallback caches, and native stop/restart. Ptrace counters exclude

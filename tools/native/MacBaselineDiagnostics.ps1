@@ -18,10 +18,13 @@ $report = [ordered]@{
     systemDependencyProbeExit = $null
     sourceEvidence = @('native/executable_path.cpp', 'tests/native/installed_process_probe.cpp') | ForEach-Object { @{file = $_; sha256 = (Get-FileHash (Join-Path $source $_)).Hash.ToLowerInvariant()} }
     applicationTestsExecuted = 0
+    linuxProcAvailable = Test-Path -LiteralPath '/proc'
+    excludedTests = @('cli_executable_location', 'installed_process_observation')
     coverage = 'Dependency/platform diagnostics only; not a macOS application pass.'
     blockers = @('native/executable_path.cpp has no macOS executable-location implementation.', 'tests/native/installed_process_probe.cpp POSIX sampling uses Linux /proc.', 'Pinned FFmpeg prefix and GUI/package platform contracts still need macOS qualification in the portability milestone.')
 }
 try {
+    if ($report.linuxProcAvailable) { throw 'Linux /proc unexpectedly exists; re-evaluate the exact process-observer exclusion.' }
     foreach ($name in @('clang++', 'cmake', 'ninja', 'pkg-config')) {
         $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($command) {

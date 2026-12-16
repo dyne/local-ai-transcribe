@@ -9,11 +9,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 Set-StrictMode -Version Latest
-if (-not ($IsWindows -or $IsLinux)) { throw 'Full-suite gate currently supports Windows and Linux; use macOS dependency diagnostics.' }
+if (-not ($IsWindows -or $IsLinux -or $IsMacOS)) { throw 'Model-free suite gate supports the three desktop OSes.' }
 Import-Module "$PSScriptRoot/CTestGate.psm1" -Force
 $source = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $Build = (Resolve-Path -LiteralPath $Build).Path
 $cache = [IO.File]::ReadAllText((Join-Path $Build 'CMakeCache.txt'))
+$profileMatch = [regex]::Match($cache, '(?m)^TRANSCRIBE_PROFILE:STRING=(local-preview|production|legacy-windows)\r?$')
+if (-not $profileMatch.Success) { throw 'Build has no supported explicit profile.' }
+$profile = $profileMatch.Groups[1].Value
 foreach ($required in @('BUILD_TESTING:BOOL=ON', "TRANSCRIBE_BUILD_GUI:BOOL=$Gui", "TRANSCRIBE_SOURCE_REVISION:STRING=$Revision")) {
     if ($cache -notmatch "(?m)^$([regex]::Escape($required))`r?`$") { throw "Build profile mismatch: $required" }
 }
@@ -25,32 +28,42 @@ New-Item -ItemType Directory -Path $Evidence | Out-Null
 $ctest = Get-Command ctest -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source
 $manifestPath = Join-Path $source 'tests/native/ctest-inventory.json'
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
-if ($manifest.schemaVersion -ne 1) { throw 'Unsupported test inventory schema.' }
-[string[]]$expected = @($manifest.groups.common)
-if ($IsLinux) { $expected += $manifest.groups.posix; $expected += $manifest.groups.linux }
-$expected += $manifest.groups.gui
-$expected = @($expected | Sort-Object -CaseSensitive)
+$platform = if ($IsWindows) { 'Windows' } elseif ($IsLinux) { 'Linux' } else { 'macOS' }
+$selection = Get-ModelFreeTestSelection -Manifest $manifest -Platform $platform -Profile $profile
+[string[]]$expected = $selection.selected
+$excluded = @($selection.exclusions | ForEach-Object {
+    @{name = $_.name; reason = $_.reason; owner = $_.owner; executed = $false
+      sourceEvidence = @($_.sourceEvidence | ForEach-Object {
+          @{file = $_; sha256 = (Get-FileHash -LiteralPath (Join-Path $source $_)).Hash.ToLowerInvariant()}
+      })}
+})
 $record = [ordered]@{
-    sourceRevision = $Revision; source = $source; build = $Build; gui = $Gui
+    sourceRevision = $Revision; source = $source; build = $Build; gui = $Gui; profile = $profile
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     cmakeVersion = (& cmake --version | Select-Object -First 1)
     ctestVersion = (& $ctest --version | Select-Object -First 1)
     ctest = $ctest; inventorySHA256 = (Get-FileHash -LiteralPath $manifestPath).Hash.ToLowerInvariant()
     startedAt = [DateTime]::UtcNow.ToString('o'); completedAt = $null
-    expectedCount = $expected.Count; inventoryExit = $null; ctestExit = $null
+    registeredCount = $selection.registered.Count; expectedCount = $expected.Count
+    exclusions = $excluded; inventoryExit = $null; ctestExit = $null
     counts = $null; status = 'failed'; failure = $null
     applicationChecks = 0
     applicationHelpExit = $null; applicationRuntimePaths = @()
+    applicationRuntimeVariable = $null
+    coverage = 'Full applicable model-free selection. Listed platform exclusions are not executed or passed; no inference/parity claim.'
     inference = 'None; injected runtime, synthetic media/Hub files and pinned SSG PCM fixtures only.'
 }
 $originalPath = $env:PATH
+$originalDyld = $env:DYLD_LIBRARY_PATH
 try {
     & $ctest --test-dir $Build --show-only=json-v1 1> "$Evidence/inventory.json" 2> "$Evidence/inventory.stderr"
     $record.inventoryExit = $LASTEXITCODE
     if ($record.inventoryExit -ne 0) { throw "CTest inventory command failed: $($record.inventoryExit)" }
     $inventory = Get-Content -Raw "$Evidence/inventory.json" | ConvertFrom-Json
-    Assert-CTestInventory $expected @($inventory.tests | ForEach-Object name)
+    Assert-CTestInventory $selection.registered @($inventory.tests | ForEach-Object name)
+    $selection.registered | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/registered.json"
+    ConvertTo-Json -InputObject $excluded -Depth 6 | Set-Content -Encoding utf8NoBOM "$Evidence/exclusions.json"
     if ($IsLinux) {
         & ldd "$Build/media-decode-test" 1> "$Evidence/media-runtime.stdout" 2> "$Evidence/media-runtime.stderr"
         if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect native media runtime dependencies.' }
@@ -62,20 +75,29 @@ try {
         }
     }
     $expected | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/expected.json"
-    & $ctest --test-dir $Build --no-tests=error --output-on-failure --output-junit "$Evidence/ctest.xml" 1> "$Evidence/ctest.log" 2> "$Evidence/ctest.stderr"
+    $ctestArguments = @('--test-dir', $Build, '--no-tests=error', '--output-on-failure', '--output-junit', "$Evidence/ctest.xml")
+    if ($excluded.Count) {
+        $expression = '^(' + (($excluded | ForEach-Object { [regex]::Escape($_.name) }) -join '|') + ')$'
+        $ctestArguments += @('--exclude-regex', $expression)
+    }
+    $ctestArguments | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/ctest-arguments.json"
+    & $ctest @ctestArguments 1> "$Evidence/ctest.log" 2> "$Evidence/ctest.stderr"
     $record.ctestExit = $LASTEXITCODE
     $record.counts = Assert-CTestReport -Path "$Evidence/ctest.xml" -Expected $expected -CTestExit $record.ctestExit
-    if ($IsWindows) {
+    if ($IsWindows -or $IsMacOS) {
         # CTest applies these imported-target DLL paths only to its children.
         # Standalone entrypoints need the identical validated runtime context.
-        $record.applicationRuntimePaths = @(Get-CTestRuntimePaths $inventory)
+        $variable = if ($IsWindows) { 'PATH' } else { 'DYLD_LIBRARY_PATH' }
+        $record.applicationRuntimeVariable = $variable
+        $record.applicationRuntimePaths = @(Get-CTestRuntimePaths $inventory -Variable $variable)
         foreach ($directory in $record.applicationRuntimePaths) {
             if (-not [IO.Directory]::Exists($directory)) { throw "Application runtime directory is absent: $directory" }
-            $env:PATH = $directory + [IO.Path]::PathSeparator + $env:PATH
+            $current = [Environment]::GetEnvironmentVariable($variable)
+            [Environment]::SetEnvironmentVariable($variable, $directory + [IO.Path]::PathSeparator + $current)
         }
     }
-    # Execute installed entrypoints without supplying any model input. Windows
-    # transcription is never invoked; Linux additionally exercises its preview.
+    # Execute same-build help/converter entrypoints without supplying model
+    # input. Only the local-preview profile may execute media preview below.
     $extension = if ($IsWindows) { '.exe' } else { '' }
     $cli = Join-Path $Build "local-ai-transcribe$extension"
     $converter = Join-Path $Build "srt2txt$extension"
@@ -90,14 +112,14 @@ try {
     & $converter "$Evidence/entrypoint.srt" --output "$Evidence/entrypoint.txt" 1> "$Evidence/converter.stdout" 2> "$Evidence/converter.stderr"
     if ($LASTEXITCODE -ne 0 -or [IO.File]::ReadAllText("$Evidence/entrypoint.txt") -cne "caffè 世界`n") { throw 'Built converter exact UTF-8 output failed.' }
     $record.applicationChecks++
-    if ($IsLinux) {
+    if ($IsLinux -and $profile -eq 'local-preview') {
         & "$PSScriptRoot/PrepareReferenceCorpus.ps1" -Destination "$Evidence/synthetic" -GeneratedOnly | Out-Null
         & $cli "$Evidence/synthetic/silence.wav" --format txt --output-dir "$Evidence/synthetic" 1> "$Evidence/preview.stdout" 2> "$Evidence/preview.stderr"
         if ($LASTEXITCODE -ne 0 -or (Test-Path "$Evidence/synthetic/silence.txt") -or (Get-Item "$Evidence/preview.stdout").Length -ne 0) { throw 'Built Linux preview failed or emitted a transcript.' }
         $record.applicationChecks++
     }
     $record.status = 'passed'
-    Write-Output "Model-free CTest: $($record.counts.executed) executed, 0 failed, 0 skipped; GUI=$Gui."
+    Write-Output "Model-free CTest: $($record.counts.executed) executed, 0 failed, 0 skipped; $($excluded.Count) explicit platform exclusions; profile=$profile; GUI=$Gui."
 } catch {
     $record.failure = $_.Exception.Message
     # Keep complete diagnostics in artifacts; print only the first useful tail.
@@ -105,6 +127,7 @@ try {
     throw
 } finally {
     $env:PATH = $originalPath
+    $env:DYLD_LIBRARY_PATH = $originalDyld
     $record.completedAt = [DateTime]::UtcNow.ToString('o')
     $record | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM "$Evidence/summary.json"
     foreach ($file in @('CMakeCache.txt', 'preprocessing-versions.txt', 'hub-download-versions.txt', 'desktop-sources.txt')) {

@@ -29,16 +29,19 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
-| Linux x64, GUI ON | 194 | 4 | Prior 185 plus nine injected cancellation/recovery cases; actual CLI help/preview and converter. |
-| Windows x64/MSVC, GUI ON | 190 | 3 | Prior 181 plus the same nine cases; actual CLI help and converter, no real-model transcription. |
-| macOS hosted runner | 0 application-suite tests | Diagnostic probe only | Tool/dependency versions and native executable-location failure reproduced; application coverage remains unsupported at this baseline. |
+| Linux x64 local-preview, GUI ON | 194 | 4 | Full preview inventory; actual CLI help/preview and converter. |
+| Windows x64/MSVC legacy-windows, GUI ON | 190 | 3 | Full legacy model-free inventory; actual CLI help and converter. |
+| Linux x64 production, GUI ON | 193 | 3 | Full production model-free inventory; preview-only cached-model guard does not register. |
+| Windows x64/MSVC production, GUI ON | 190 | 3 | Full production model-free inventory; no real-model transcription. |
+| macOS production, GUI ON | 190 of 192 registered | 3 | Full applicable injected/model-free inventory, with two exact native-service exclusions below; no application setup/parity claim. |
+| macOS baseline diagnostic lane | 0 application-suite tests | Diagnostic probe only | Retains independently reproduced unsupported executable location; separate from production CTest execution. |
 
 The common set has 188 identities: nine injected cancellation/recovery, five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 4 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
 loopback Hub, 27 injected device-policy, 11 CLI contracts, plus nine decoder,
 preprocessing, transcript, process-observation and dependency checks. POSIX adds
 two model-cache symlink tests; Linux adds the real signal/TTY process test and
 `preview_cached_models_inert`. The latter runs only the local-preview profile;
-production lanes have BUILD_TESTING OFF and perform their separate model-free
+production lanes have BUILD_TESTING ON and also perform their separate model-free
 profile checks. Current suites always include `desktop_pcm_waveform` and
 `desktop_batch_notifications`. Historical L1 Linux GUI ON/OFF counts were
 136/134; earlier L2 CLI-only Linux135/Windows131 results describe those prior
@@ -74,8 +77,10 @@ entrypoint check. Model-resolution/Hub files contain synthetic data, not weights
 ## Gate and evidence
 
 `InvokeModelFreeTests.ps1` verifies BUILD_TESTING=ON, GUI setting, source root and
-source revision from the CMake cache. It compares `ctest --show-only=json-v1`
-with the exact expected identities before executing the unfiltered suite:
+source revision and profile from the CMake cache. Schema version 2 separates
+registered and applicable/executed inventories. It compares
+`ctest --show-only=json-v1` with every exact registered identity before executing
+the full applicable suite:
 
 ```text
 ctest --test-dir <build> --no-tests=error --output-on-failure --output-junit <evidence>/ctest.xml
@@ -84,16 +89,19 @@ ctest --test-dir <build> --no-tests=error --output-on-failure --output-junit <ev
 The gate compares JUnit names/counts with the same inventory, rejects duplicates,
 missing/extra identities, nonzero CTest exit, failures, disabled/not-run/skipped
 tests, and explicit SKIP subcase markers. It then executes the built app's help,
-converter help and an exact UTF-8 conversion fixture. Linux also decodes and
+converter help and an exact UTF-8 conversion fixture. Linux local-preview also decodes and
 preprocesses generated silence through the actual preview CLI and asserts that
-it leaves transcripts absent. Windows receives no media/model argument.
+it leaves transcripts absent. Production entrypoint checks never receive
+transcribable media or valid weights. Windows receives no media/model argument.
 These are model-free application checks, not inference or desktop rendering.
 
 Linux consumers propagate the application's transitive FFmpeg RPATH policy,
 so libavcodec resolves libswresample from the pinned SDK rather than a host
 library or a missing default path. The gate records `ldd` output and requires
 the pinned libswresample path. Windows standalone entrypoints reuse CTest's
-validated SDK/TBB/FFmpeg DLL search paths; help's native exit code is retained
+validated SDK/TBB/FFmpeg DLL search paths (FFmpeg only in production). macOS
+reuses the imported FFmpeg DYLD search directory for CTest and same-build
+entrypoints. Help's native exit code is retained
 even when the loader produces no stdout/stderr. Resume checks retain the exact
 LF assertion and independently verify that an imported CRLF prefix survives
 continuation byte-for-byte; Windows text-mode fixture translation is not used
@@ -137,10 +145,26 @@ versions and available system FFmpeg/OpenSSL versions. It compiles the original
 executable-location probe and verifies the actual unsupported-platform result.
 The report binds source-file hashes: `native/executable_path.cpp` has only
 Windows/Linux implementations, while the POSIX process observer uses Linux
-`/proc`. Pinned FFmpeg, GUI, process observation, packaging and actual macOS
-application tests remain work for the portability milestone (L6). A successful
+`/proc`. Native input/setup, actual GUI integrations, process observation and
+installed packaging remain work for the portability milestone (L6). The
+production lane separately requires 190 substantive applicable model-free
+tests, including every injected adapter/cancellation case. A successful
 diagnostic job means the diagnostic completed, not that zero application tests
 constitute a passing macOS application suite.
+
+| Registered macOS test excluded from execution | Evidence and owner |
+| --- | --- |
+| `cli_executable_location` | `native/executable_path.cpp` explicitly throws on macOS; the unchanged diagnostic compiles/runs that exact service and records exit 1. L6/native-extended. |
+| `installed_process_observation` | `tests/native/installed_process_probe.cpp` reads `/proc/<pid>/task/<pid>/children`; `ProcessObservation.cmake` requires an actual spawned child to be detected/rejected. macOS has no Linux `/proc`. L6/native-extended. |
+
+These are explicit unexecuted exclusions, not passing or skipped tests. The
+gate verifies all 192 registered identities, records reason/owner/current source
+hashes in `exclusions.json` and summary, then generates an anchored exact-name
+CTest exclusion expression and requires all 190 remaining JUnit identities to
+execute without failures/skips. Unknown, duplicate or unregistered exclusions
+fail the gate. The profile/platform selector is exercised by synthetic positive
+and negative gate cases. Any other failed test remains a failure requiring
+diagnosis; this list is not a general macOS waiver.
 
 The diagnostic lane uses the standard `macos-latest` label as a bounded retry
 after run 49674738624/job 153008007733 was cancelled with no assigned runner and
@@ -153,4 +177,5 @@ until a runner executes the diagnostic. No larger/paid runner is selected.
 Hosted CPU compilation and synthetic checks establish no real ASR quality,
 performance, GPU/NPU execution, physical acceleration or real-window behavior.
 All real-model results remain pending human qualification after terminal review;
-the procedure and unchanged thresholds are in `behavior-v1.md`/`corpus-v1.json`.
+the candidate checklist/evidence schema is in `production-qualification-v1.md`,
+with unchanged original thresholds in `behavior-v1.md`/`corpus-v1.json`.

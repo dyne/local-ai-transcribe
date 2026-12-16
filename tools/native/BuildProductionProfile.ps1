@@ -29,7 +29,7 @@ if ($cache -and -not $IsWindows) { $ffmpegArguments += "-DCCACHE=$($cache.Source
 Invoke-Native cmake ($ffmpegArguments + @('-P', "$source/cmake/BuildFFmpeg.cmake"))
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
-    '-DBUILD_TESTING=OFF', '-DTRANSCRIBE_PROFILE=production',
+    '-DBUILD_TESTING=ON', '-DTRANSCRIBE_PROFILE=production',
     '-DTRANSCRIBE_BUILD_GUI=ON', "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install",
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
@@ -38,10 +38,16 @@ Invoke-Native cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 # The shared checker supplies its cache-bound FFmpeg runtime environment.
 Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/evidence",
     '-DPROFILE=production', '-P', "$source/tests/native/BuildProfile.cmake")
+& "$source/tests/native/ReferenceQuality.ps1" 1> "$Work/evidence/reference-quality.log" 2>&1
+& "$source/tests/native/ReferenceFixtures.ps1" -Work "$Work/oracle-fixtures" 1> "$Work/evidence/reference-fixtures.log" 2>&1
+& "$source/tests/native/ProductionQualification.ps1" -Work "$Work/qualification-contract" 1> "$Work/evidence/production-qualification.log" 2>&1
+& "$source/tests/native/CTestGate.ps1" -Work "$Work/negative-gate" 1> "$Work/evidence/ctest-gate.log" 2>&1
+& "$source/tools/native/InvokeModelFreeTests.ps1" -Build "$Work/build" -Evidence "$Work/evidence/ctest" -Gui ON -Revision $Revision
 @{
     observedAt = [DateTime]::UtcNow.ToString('o'); revision = $Revision
     profile = 'production'; gui = 'ON'; checks = $(if ($IsMacOS) { 4 } else { 7 }); failed = 0; skipped = 0
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
-    coverage = 'CPU compilation, graph and staged help/content. Linux/Windows additionally launch synthetic missing/legacy/invalid identity errors; macOS setup launch blocked by known executable-location service until L6. No model initialization, inference or application parity.'
-} | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Work/evidence/summary.json"
+    ctest = Get-Content -Raw "$Work/evidence/ctest/summary.json" | ConvertFrom-Json
+    coverage = 'GUI-enabled production CPU compilation, staged help/content and full applicable model-free CTest. Explicit macOS executable-location/process-observer exclusions remain listed, never counted as passes. Linux/Windows synthetic model identity errors only; no real model initialization/inference or parity.'
+} | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8NoBOM "$Work/evidence/summary.json"

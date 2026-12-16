@@ -112,9 +112,17 @@ if(BUILD_TESTING)
         "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sdk-contract"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/SDKContract.cmake")
     get_property(probe_tests DIRECTORY PROPERTY TESTS)
-    if(TRANSCRIBE_LEGACY_RUNTIME)
+    if(WIN32)
         # Windows SDK and FFmpeg DLLs live outside the build tree.
+        set(test_runtime "PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
+        if(TRANSCRIBE_LEGACY_RUNTIME)
+            list(PREPEND test_runtime "PATH=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>"
+                "PATH=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>")
+        endif()
         set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION
-            "PATH=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>;PATH=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>;PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
+            "${test_runtime}")
+    elseif(APPLE)
+        set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION
+            "DYLD_LIBRARY_PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
     endif()
 endif()

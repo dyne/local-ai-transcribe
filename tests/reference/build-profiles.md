@@ -188,9 +188,10 @@ source-derived 1920 minimum and injected tests cannot establish real quality.
 The inherited exact Linux preview and legacy Windows GUI-enabled model-free
 inventories and macOS baseline diagnostics remain required. Production adds
 three GUI-enabled CPU lanes: Linux/macOS/Windows. CLI and converter help come
-from each same desktop build. BUILD_TESTING is OFF in these production
-lanes; they do not represent a full application-suite pass. Each runs
-BuildProductionProfile.ps1 and tests/native/BuildProfile.cmake:
+from each same desktop build. BUILD_TESTING is ON in these production lanes.
+Each runs BuildProductionProfile.ps1, the full applicable inventory/JUnit gate,
+synthetic comparator/fixture/qualification-schema checks, and
+tests/native/BuildProfile.cmake:
 
 1. Inspect the graph for whisper/ggml-cpu and absence of legacy runtime,
    model-fetch/server/upstream CLI targets.
@@ -206,8 +207,14 @@ factory's shared resolver link. Four synthetic factory CTest cases also
 exercise successful resolution, CLI diagnostics and desktop observers before
 the pending refusal. No valid real weights are supplied. On macOS, the known
 executable-location blocker prevents non-help entrypoint setup until L6;
-its four-check production lane establishes resolver compilation/graph only,
-and records this unsupported launch coverage explicitly.
+its four-check staging portion records this unsupported setup launch explicitly.
+The separate CTest portion still requires all 190 applicable injected/model-free
+tests out of 192 registered, including all shared-job decoder/output/cancellation
+cases. Only `cli_executable_location` and `installed_process_observation` are
+explicitly excluded with source-bound reasons/owners, never counted as passes.
+Linux production executes 193 CTests; Windows executes 190. The preview-only
+cached-model guard remains required in Linux preview, not production.
+See `ci-baseline.md` for exact inventories and evidence boundaries.
 
 The Linux preview lane runs the same four checks with a forbidden production
 graph and preview help identity. Capture graph, inventory, stdout/stderr,
@@ -223,6 +230,10 @@ Linux /proc sampling blockers remain documented by the unchanged baseline
 diagnostic; successful help does not resolve them or qualify other app flows.
 All model weights, real transcription and accelerator checks remain exclusively
 human-owned after terminal review.
+
+The versioned three-OS/two-tier human handoff and completed-process evidence
+schema are in `production-qualification-v1.md`. Its synthetic schema/multilingual
+comparator fixtures run automatically; the human speech/model procedures do not.
 
 The Apple desktop enables Objective-C and Objective-C++ at the application
 directory before adding SDL/ImKit, so dependency compile/archive rules are

@@ -30,15 +30,42 @@ function Assert-CTestReport {
     }
     return [pscustomobject]@{executed = $cases.Count; passed = $cases.Count; failed = 0; skipped = 0}
 }
-function Get-CTestRuntimePaths($Inventory) {
+function Get-ModelFreeTestSelection {
+    param([Parameter(Mandatory)]$Manifest,
+        [ValidateSet('Linux','Windows','macOS')][string]$Platform,
+        [ValidateSet('local-preview','production','legacy-windows')][string]$Profile)
+    if ($Manifest.schemaVersion -ne 2) { throw 'Unsupported test inventory schema.' }
+    if ($Profile -eq 'legacy-windows' -and $Platform -ne 'Windows') { throw 'Legacy profile requires Windows.' }
+    [string[]]$registered = @($Manifest.groups.common) + @($Manifest.groups.gui)
+    if ($Platform -ne 'Windows') { $registered += $Manifest.groups.posix }
+    if ($Platform -eq 'Linux') {
+        $registered += $Manifest.groups.linux
+        if ($Profile -eq 'local-preview') { $registered += $Manifest.groups.linuxPreview }
+    }
+    $registered = @($registered | Sort-Object -CaseSensitive)
+    Assert-CTestInventory $registered $registered
+    $excluded = @(if ($Platform -eq 'macOS') { $Manifest.exclusions.macOS })
+    [string[]]$names = @($excluded | ForEach-Object name)
+    if (@($names | Group-Object -CaseSensitive | Where-Object Count -GT 1).Count) { throw 'Duplicate excluded test identity.' }
+    foreach ($entry in $excluded) {
+        if ($entry.name -notmatch '^[a-z0-9_]+$' -or $entry.name -cnotin $registered -or
+            -not $entry.reason -or -not $entry.owner -or @($entry.sourceEvidence).Count -eq 0) {
+            throw 'Invalid or unregistered platform exclusion.'
+        }
+    }
+    [string[]]$selected = @($registered | Where-Object { $_ -cnotin $names })
+    if ($selected.Count -eq 0) { throw 'Applicable CTest inventory must be nonempty.' }
+    return [pscustomobject]@{registered = $registered; selected = $selected; exclusions = $excluded}
+}
+function Get-CTestRuntimePaths($Inventory, [ValidateSet('PATH','DYLD_LIBRARY_PATH')][string]$Variable = 'PATH') {
     $help = @($Inventory.tests | Where-Object name -CEQ 'cli_help')
     if ($help.Count -ne 1) { throw 'Application runtime context requires exactly one cli_help identity.' }
     $context = @($help[0].properties | Where-Object name -CEQ 'ENVIRONMENT_MODIFICATION')
     if ($context.Count -ne 1) { throw 'Application runtime context is missing.' }
-    $prefix = 'PATH=path_list_prepend:'
+    $prefix = "$Variable=path_list_prepend:"
     foreach ($operation in $context[0].value) {
         if (-not $operation.StartsWith($prefix) -or $operation.Length -eq $prefix.Length) { throw 'Unsupported application runtime environment operation.' }
         $operation.Substring($prefix.Length)
     }
 }
-Export-ModuleMember -Function Assert-CTestInventory, Assert-CTestReport, Get-CTestRuntimePaths
+Export-ModuleMember -Function Assert-CTestInventory, Assert-CTestReport, Get-CTestRuntimePaths, Get-ModelFreeTestSelection

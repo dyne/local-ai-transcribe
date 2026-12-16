@@ -146,6 +146,10 @@ synthetic SRT text and tests wrong/missing words, timing and hallucinations.
 
 ## Human qualification after terminal review
 
+The current three-OS/two-tier candidate checklist and required evidence schema
+are in `production-qualification-v1.md`. The original-engine capture below
+remains the frozen Windows reference procedure.
+
 Owner: the human. Status: **pending human validation**, with no actual
 transcription, quality or performance result claimed. Assistants must not run,
 schedule or dispatch these procedures locally or in CI. A manual workflow
@@ -183,8 +187,9 @@ holds public release and inference/parity claims until qualification passes.
 4. Qualify the exact reviewed candidate artifact on the same corpus and physical
    machine. Record the candidate engine/model format, immutable model revision
    and all blob hashes separately: OpenVINO exports cannot be passed to
-   whisper.cpp. The candidate model selection will be supplied by the reviewed
-   model migration; its identity is pending, not inferred from the old snapshot.
+   whisper.cpp. Candidate tiny/turbo identities are frozen in
+   `production-qualification-v1.md`; their real-model results remain pending,
+   never inferred from the original snapshot.
    Match model size/quantization, language `en`, transcribe-only task, timestamps,
    30s chunks, silence detection and SRT output. Use a fresh isolated application
    cache for each clip's first process, then the same cache for its second;
