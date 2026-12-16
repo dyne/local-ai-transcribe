@@ -126,3 +126,14 @@ if(BUILD_TESTING)
             "DYLD_LIBRARY_PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
     endif()
 endif()
+
+# MinGW needs its Unicode CRT startup for the same UTF-16 argv contract used
+# by MSVC. Other test binaries use main and retain their ordinary startup.
+if(MINGW)
+    foreach(target local-ai-transcribe srt2txt cli-test-driver cli-test-driver-no-profile
+            executable-path-test hub-download-test installed-process-probe native-model-fetch native-runtime-probe)
+        if(TARGET ${target})
+            target_link_options(${target} PRIVATE -municode)
+        endif()
+    endforeach()
+endif()

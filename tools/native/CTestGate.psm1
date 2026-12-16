@@ -37,6 +37,7 @@ function Get-ModelFreeTestSelection {
     if ($Manifest.schemaVersion -ne 2) { throw 'Unsupported test inventory schema.' }
     if ($Profile -eq 'legacy-windows' -and $Platform -ne 'Windows') { throw 'Legacy profile requires Windows.' }
     [string[]]$registered = @($Manifest.groups.common) + @($Manifest.groups.gui)
+    if ($Profile -eq 'production') { $registered += $Manifest.groups.production }
     if ($Platform -ne 'Windows') { $registered += $Manifest.groups.posix }
     if ($Platform -eq 'Linux') {
         $registered += $Manifest.groups.linux

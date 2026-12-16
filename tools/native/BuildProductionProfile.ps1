@@ -45,9 +45,9 @@ Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/e
 & "$source/tools/native/InvokeModelFreeTests.ps1" -Build "$Work/build" -Evidence "$Work/evidence/ctest" -Gui ON -Revision $Revision
 @{
     observedAt = [DateTime]::UtcNow.ToString('o'); revision = $Revision
-    profile = 'production'; gui = 'ON'; checks = $(if ($IsMacOS) { 4 } else { 7 }); failed = 0; skipped = 0
+    profile = 'production'; gui = 'ON'; checks = 7; failed = 0; skipped = 0
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     ctest = Get-Content -Raw "$Work/evidence/ctest/summary.json" | ConvertFrom-Json
-    coverage = 'GUI-enabled production CPU compilation, staged help/content and full applicable model-free CTest. Explicit macOS executable-location/process-observer exclusions remain listed, never counted as passes. Linux/Windows synthetic model identity errors only; no real model initialization/inference or parity.'
+    coverage = 'GUI-enabled production CPU compilation, staged help/content and full applicable model-free CTest including macOS executable location and process observation. Linux/Windows synthetic model identity errors only; no real model initialization/inference or parity.'
 } | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8NoBOM "$Work/evidence/summary.json"

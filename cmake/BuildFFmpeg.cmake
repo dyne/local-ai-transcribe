@@ -2,11 +2,16 @@ cmake_minimum_required(VERSION 3.22)
 include("${CMAKE_CURRENT_LIST_DIR}/FFmpegVersion.cmake")
 set(version "${TRANSCRIBE_FFMPEG_VERSION}")
 set(hash "${TRANSCRIBE_FFMPEG_SHA256}")
+set(TRANSCRIBE_FFMPEG_TOOLCHAIN "msvc" CACHE STRING "Windows FFmpeg compiler: msvc or mingw")
+if(WIN32 AND NOT TRANSCRIBE_FFMPEG_TOOLCHAIN MATCHES "^(msvc|mingw)$")
+    message(FATAL_ERROR "Unsupported Windows FFmpeg toolchain: ${TRANSCRIBE_FFMPEG_TOOLCHAIN}")
+endif()
 if(NOT IS_ABSOLUTE "${DESTINATION}")
     message(FATAL_ERROR "Pass an absolute DESTINATION for the native FFmpeg SDK")
 endif()
 file(MAKE_DIRECTORY "${DESTINATION}")
 file(SHA256 "${CMAKE_CURRENT_LIST_FILE}" recipe_hash)
+string(SHA256 recipe_hash "${recipe_hash};${CMAKE_HOST_SYSTEM_NAME};${CMAKE_HOST_SYSTEM_PROCESSOR};${TRANSCRIBE_FFMPEG_TOOLCHAIN};${CCACHE}")
 if(EXISTS "${DESTINATION}/install/.ffmpeg-sha256")
     file(READ "${DESTINATION}/install/.ffmpeg-sha256" installed)
     if(NOT installed STREQUAL hash)
@@ -34,7 +39,7 @@ if(NOT actual STREQUAL hash)
 endif()
 file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${DESTINATION}")
 find_program(shell bash REQUIRED)
-find_program(make NAMES make gmake REQUIRED)
+find_program(make NAMES gmake make REQUIRED)
 set(source "${DESTINATION}/ffmpeg-${version}")
 set(prefix "${DESTINATION}/install")
 set(options --prefix=${prefix} --disable-programs --disable-doc --disable-debug
@@ -46,12 +51,19 @@ set(options --prefix=${prefix} --disable-programs --disable-doc --disable-debug
     --enable-parser=aac,aac_latm,ac3,dca,flac,mpegaudio,opus,vorbis
     --enable-decoder=pcm_u8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_s64le,pcm_f32le,pcm_f64le,pcm_alaw,pcm_mulaw,mp3,mp3float,aac,aac_fixed,aac_latm,flac,opus,vorbis,alac,ac3,eac3,dca,wmav1,wmav2,wmapro,wmavoice,amrnb,amrwb)
 if(WIN32)
-    # Native MSVC ABI; bash/make only orchestrate the C compiler. No interpreter
-    # generation steps, external codecs, assembler or Python are required.
-    list(APPEND options --toolchain=msvc --arch=x86_64 --target-os=win64)
-    # These diagnostics come from the pinned FFmpeg C sources. Keep MSVC's
-    # diagnostics enabled for the transcriber and for other FFmpeg warnings.
-    list(APPEND options "--extra-cflags=-wd4101 -wd4113 -wd4133 -wd4267 -wd4333 -wd4334")
+    if(TRANSCRIBE_FFMPEG_TOOLCHAIN STREQUAL "msvc")
+        # bash/make only orchestrate the native MSVC compiler.
+        list(APPEND options --toolchain=msvc --arch=x86_64 --target-os=win64)
+        list(APPEND options "--extra-cflags=-wd4101 -wd4113 -wd4133 -wd4267 -wd4333 -wd4334")
+    else()
+        # Native UCRT64 MinGW, not the MSYS POSIX ABI or MSVC import libraries.
+        list(APPEND options --arch=x86_64 --target-os=mingw32)
+        if(CCACHE)
+            list(APPEND options "--cc=${CCACHE} gcc")
+        else()
+            list(APPEND options --cc=gcc)
+        endif()
+    endif()
     execute_process(COMMAND "${shell}" -c "cygpath -u \"$1\"" -- "${prefix}"
         OUTPUT_VARIABLE posix_prefix OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE result)
     if(NOT result EQUAL 0)

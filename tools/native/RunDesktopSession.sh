@@ -8,7 +8,9 @@ if [[ $# != 2 || ! -x $1 || -e $2 ]]; then
     printf '%s\n' 'Supply an executable application-test and a new evidence directory.' >&2
     exit 2
 fi
-for required in Xvfb timeout; do
+timeout_program=timeout
+if command -v gtimeout >/dev/null; then timeout_program=gtimeout; fi
+for required in Xvfb "$timeout_program"; do
     if ! command -v "$required" >/dev/null; then
         printf 'Missing native-session prerequisite: %s\n' "$required" >&2
         exit 2
@@ -62,7 +64,7 @@ while ((SECONDS<deadline)); do
         display_number=$candidate
         ((probe_attempts+=1))
         if DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software \
-            timeout --signal=TERM --kill-after=1 2 "$binary" --probe-display "$evidence/probe-$probe_attempts.json" \
+            "$timeout_program" --signal=TERM --kill-after=1 2 "$binary" --probe-display "$evidence/probe-$probe_attempts.json" \
             >"$evidence/probe-$probe_attempts.log" 2>&1; then
             ready=true;ready_at=$(date -u +%FT%TZ);break
         fi
@@ -76,7 +78,7 @@ fi
 stage=application
 status=0
 DISPLAY=":$display_number" SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software XDG_DATA_HOME="$evidence/data" \
-    timeout --signal=TERM --kill-after=5 180 "$binary" "$evidence/journeys" --native-session \
+    "$timeout_program" --signal=TERM --kill-after=5 180 "$binary" "$evidence/journeys" --native-session \
     >"$evidence/application.log" 2>&1 || status=$?
 stage=completed
 exit "$status"

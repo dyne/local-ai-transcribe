@@ -22,15 +22,13 @@
       "whisper_adapter_batch", "whisper_adapter_boundaries", "whisper_adapter_media", "whisper_adapter_timestamps", "whisper_adapter_validation",
       "whisper_cancel_compatibility", "whisper_cancel_decode", "whisper_cancel_failures", "whisper_cancel_inference", "whisper_cancel_output", "whisper_cancel_preparation", "whisper_cancel_silence", "whisper_cancel_transactions", "whisper_cancel_window_batch", "whisper_cancel_written"
     ],
+    "production": ["whisper_cpu_baseline"],
     "posix": ["models_blob_links", "models_broken_blob_links"],
     "linux": ["cli_external_signals_and_tty"],
     "linuxPreview": ["preview_cached_models_inert"],
     "gui": ["desktop_batch_notifications", "desktop_pcm_waveform", "desktop_application_journeys"]
   },
   "exclusions": {
-    "macOS": [
-      {"name":"cli_executable_location", "reason":"The native executable-location service explicitly rejects macOS; MacBaselineDiagnostics reproduces exit 1. This test remains registered but cannot pass until the platform service is implemented.", "sourceEvidence":["native/executable_path.cpp","tests/native/executable_path_test.cpp"], "owner":"L6/native-extended"},
-      {"name":"installed_process_observation", "reason":"The POSIX process observer samples Linux /proc for child identities and modules; macOS cannot satisfy its real-child rejection contract. A native observer belongs to platform qualification.", "sourceEvidence":["tests/native/installed_process_probe.cpp","tests/native/ProcessObservation.cmake"], "owner":"L6/native-extended"}
-    ]
+    "macOS": []
   }
 }

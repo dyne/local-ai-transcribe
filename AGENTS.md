@@ -211,13 +211,13 @@ on Linux, macOS and Windows. These invoke `BuildProductionProfile.ps1` and
 `tests/native/BuildProfile.cmake` for graph/library, staged-help/content checks
 and BUILD_TESTING=ON full applicable model-free CTest through
 `InvokeModelFreeTests.ps1`. Linux production excludes the preview-only cache
-guard by profile. macOS explicitly excludes `cli_executable_location` and
-`installed_process_observation`, whose unsupported native services belong to
-L6; retain source hashes/reasons and do not count them as executed or passed.
+guard by profile. macOS requires `cli_executable_location` and
+`installed_process_observation`, using dyld executable location and libproc
+process observation; neither test may be excluded.
 All injected adapter/cancellation cases remain required on every OS.
 They load no model. Their explicit FFmpeg search environment
-does not establish relocatable packaging or resolve macOS application blockers;
-the original macOS baseline diagnostic remains required.
+does not establish relocatable packaging. The macOS dependency and native
+executable-location diagnostic remains required.
 On pushes to main and manual release-workflow dispatch, reuse the Windows build
 with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
 checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow

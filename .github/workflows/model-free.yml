@@ -149,9 +149,11 @@ jobs:
             ${{ runner.temp }}/macos-diagnostics/*.version
             ${{ runner.temp }}/macos-diagnostics/*.stdout
             ${{ runner.temp }}/macos-diagnostics/*.stderr
+  extended:
+    uses: ./.github/workflows/native-extended.yml
   required:
     name: Model-free required
-    needs: [windows, linux, macos-diagnostics, production]
+    needs: [windows, linux, macos-diagnostics, production, extended]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -161,8 +163,9 @@ jobs:
           LINUX_RESULT: ${{ needs.linux.result }}
           MACOS_RESULT: ${{ needs.macos-diagnostics.result }}
           PRODUCTION_RESULT: ${{ needs.production.result }}
+          EXTENDED_RESULT: ${{ needs.extended.result }}
         run: |
-          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT" "$PRODUCTION_RESULT"; do
+          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT" "$PRODUCTION_RESULT" "$EXTENDED_RESULT"; do
             if [ "$result" != success ]; then
               echo "Required model-free lane did not succeed: $result"
               exit 1
