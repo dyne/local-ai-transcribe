@@ -148,13 +148,7 @@ Additional model-free checks run before each Windows/Linux build:
 
 The same standard production jobs create Windows/macOS archives and retain package hashes, source/compiler/architecture metadata, native rendered journeys and extracted CLI/companion checks. See [desktop package contracts](desktop-packages.md). Native dialog acceptance, external file associations and real-model qualification remain distinct human checks.
 
-The diagnostic lane uses the standard `macos-latest` label as a bounded retry
-after run 49674738624/job 153008007733 was cancelled with no assigned runner and
-zero steps on `macos-15`. That observation establishes no source/test failure.
-GitHub lists both as [standard hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
-free for public repositories; this does not guarantee queue capacity. The job
-records its actual OS/architecture, and runner availability remains unverified
-until a runner executes the diagnostic. No larger/paid runner is selected.
+The Arm64 production and standalone diagnostic lanes use the documented standard `macos-15` label; Intel retains `macos-26-intel`. In run49849266543, jobs153603716676 and153603717216 on `macos-latest` were canceled at2026-12-16T16:56:22Z without an assigned runner or executed steps. Those queue-only cancellations establish no source/test failure. GitHub lists `macos-15` as a [standard Arm64 hosted runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories). No larger/paid runner is selected; execution and actual architecture remain required evidence.
 
 Hosted CPU compilation and synthetic checks establish no real ASR quality,
 performance, GPU/NPU execution, physical acceleration or real-window behavior.

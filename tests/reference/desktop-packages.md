@@ -1,7 +1,7 @@
 # Windows and macOS production package contracts
 
 The standard `model-free.yml` production matrix uses native Windows MSVC x64,
-macOS Arm64 and macOS Intel runners. All build GUI ON production, then execute
+macOS Arm64 (`macos-15`) and macOS Intel (`macos-26-intel`) runners. All build GUI ON production, then execute
 the full exact model-free inventory: Windows198 and macOS200, with no macOS
 exclusions. Linux production/musl defaults are separate and unchanged. No
 workflow acquires, initializes or transcribes real model weights.
@@ -22,7 +22,7 @@ Windows copies the matching MSVC redistributable runtime files and codecs,
 rejects debug DLLs and verifies x64 PE headers. macOS accepts only dylibs
 owned by that FFmpeg prefix or the selected OpenSSL keg. The installed Homebrew
 formula binds OpenSSL's source URL/hash/version; CI verifies that source
-archive and packages its license alongside the formula identity. System Apple
+archive and packages its license alongside the formula identity. macOS production explicitly disables curl8.24's optional `USE_LIBIDN2` discovery: model origins use ASCII hostnames, and UTF-8 path handling/HTTPS with OpenSSL stay enabled. The runtime ownership gate remains strict; optional Homebrew libraries are not implicitly redistributed. System Apple
 frameworks, libSystem and libc++ remain OS prerequisites.
 
 Every copied Mach-O is checked for its single expected architecture. Non-system

@@ -21,6 +21,11 @@ function(transcribe_add_hub_dependencies)
     set(CURL_USE_LIBSSH2 OFF)
     set(USE_NGHTTP2 OFF)
     set(USE_NGTCP2 OFF)
+    if(APPLE AND TRANSCRIBE_PROFILE STREQUAL "production")
+        # Model origins have ASCII hostnames; UTF-8 URL paths do not require
+        # IDN conversion. Do not discover an unowned Homebrew libidn2 closure.
+        set(USE_LIBIDN2 OFF)
+    endif()
     if(WIN32)
         set(CURL_USE_SCHANNEL ON)
         set(CURL_USE_OPENSSL OFF)
