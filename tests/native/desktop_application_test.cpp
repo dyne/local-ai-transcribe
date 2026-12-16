@@ -37,6 +37,7 @@ void pcm(const fs::path& path,int seconds) {
 }
 struct FixtureGate {
     std::atomic<bool> entered=false,released=false;
+    std::atomic<bool> advance_one=false,progressed=false,waiting_for_stop=false;
     std::atomic<int> preparations=0,inflight=0;
     std::int64_t window_start_ms=0; // accessed only on the synchronous job worker
 };
@@ -53,11 +54,12 @@ public:
         struct Settled { FixtureGate& gate;~Settled(){--gate.inflight;} } settled{*gate_};
         if(hold_ && ++calls_>=3) {
             gate_->entered=true;
+            if(calls_>3)gate_->waiting_for_stop=true;
             const auto deadline=std::chrono::steady_clock::now()+40s;
-            while(!cancelled() && std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(5ms);
-            gate_->released=true;
-            if(cancelled())throw Interrupted();
-            throw std::runtime_error("controlled inference gate was never stopped");
+            while(!cancelled() && !(calls_==3 && gate_->advance_one) && std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(5ms);
+            if(cancelled()){gate_->released=true;throw Interrupted();}
+            if(calls_!=3 || !gate_->advance_one)throw std::runtime_error("controlled inference gate was never advanced/stopped");
+            gate_->progressed=true;
         }
         for(int i=0;i<18;++i){if(cancelled())throw Interrupted();std::this_thread::sleep_for(5ms);}
         return {{0,20,"Injected window "+std::to_string(gate_->window_start_ms)}};
@@ -75,8 +77,9 @@ struct Journey {
     int step=0,cooldown=12,dialogs=0;
     bool release=false;
     bool help_opened=false,help_closed=false,escape_release=false;
-    int active_frames=0;
-    double active_cursor=0;
+    int active_phase=0;
+    bool late_frame_injected=false;
+    double active_cursor=0,active_confirmed=0,motion_cursor=0;
     std::chrono::steady_clock::time_point deadline=std::chrono::steady_clock::now()+45s;
     json trace=json::array(),captures=json::array();
     void advance(){trace.push_back({{"step",step},{"utc_ms",std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()}});++step;deadline=std::chrono::steady_clock::now()+45s;cooldown=5;}
@@ -167,13 +170,26 @@ struct Journey {
         case 6:require(f.format==1,"TXT selection did not commit");if(click(f,"Start",-1))advance();break;
         case 7:if(f.job.state==RunState::running && f.job.windows>=2){
             require(f.source_description.find("16000 Hz")!=std::string_view::npos,"native source metadata missing");
-            if(active_frames==0){if(!click(f,"Waveform plot",1,false))break;capture(f,"active");active_cursor=f.signal[0];active_frames=1;break;}
-            if(active_frames<9){++active_frames;break;}
-            if(active_frames==9){require(f.signal[0]!=active_cursor,"waveform cursor did not move");capture(f,"active-motion");active_frames=10;}
-            if(active_frames==10){if(!click(f,"Audio spectrum",1,false))break;require(f.signal[1]>0,"spectrum did not move");capture(f,"active-spectrum");active_frames=11;}
-            if(gate->entered && click(f,"Stop",-1))advance();
+            if(!gate->entered)break;
+            // Deliberately arrive after the current confirmed boundary has
+            // settled, reproducing a slow native frame instead of racing it.
+            if(!late_frame_injected){if(!click(f,"Waveform plot",1,false))break;std::this_thread::sleep_for(900ms);late_frame_injected=true;break;}
+            if(active_phase==0){
+                if(!click(f,"Waveform plot",1,false) || std::abs(f.signal[0]-f.job.completed_seconds)>=.001)break;
+                require(f.job.completed_seconds==2 && !gate->progressed,"late-frame baseline did not hold the expected confirmed boundary");
+                capture(f,"active");active_cursor=f.signal[0];active_confirmed=f.job.completed_seconds;
+                gate->advance_one=true;active_phase=1;break;
+            }
+            if(active_phase==1){
+                if(!gate->progressed || f.job.completed_seconds<=active_confirmed || f.signal[0]<=active_cursor)break;
+                if(!click(f,"Waveform plot",1,false))break;
+                require(f.signal[0]<=f.job.completed_seconds,"waveform cursor exceeded confirmed work");
+                capture(f,"active-motion");motion_cursor=f.signal[0];active_phase=2;
+            }
+            if(active_phase==2){if(!click(f,"Audio spectrum",1,false))break;require(f.signal[1]>0,"spectrum did not move");capture(f,"active-spectrum");active_phase=3;}
+            if(gate->waiting_for_stop && click(f,"Stop",-1))advance();
         }break;
-        case 8:if(f.job.state==RunState::stopped){capture(f,"stopped");require(f.job.device=="CPU" && gate->entered && gate->released && gate->inflight==0,"controlled stopped runtime did not settle");
+        case 8:if(f.job.state==RunState::stopped){capture(f,"stopped");require(f.job.device=="CPU" && gate->entered && gate->progressed && gate->waiting_for_stop && gate->released && gate->inflight==0,"controlled stopped runtime did not settle");
             std::ifstream input(path_from_utf8(f.job.output_path));const std::string text{std::istreambuf_iterator<char>(input),{}};
             const auto body=text.find("\n\n");require(body!=std::string::npos,"stopped TXT header missing");stopped_body=text.substr(body+2);require(!stopped_body.empty(),"stopped output prefix missing");if(click(f,"Read logs"))advance();}break;
         case 9:capture(f,"log");if(click(f,"Copy log"))advance();break;
@@ -238,13 +254,16 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
             whisper_runtime_builder([gate](const auto&){return std::make_shared<FabricatedBackend>(gate,gate->preparations.fetch_add(1)==0);},std::move(observed),stop));};
         hooks.frame=[&](const auto& frame){journey.frame(frame);};
         const int status=run_desktop_test(hooks);
-        std::ofstream(journey.directory/"trace.json")<<json{{"trace",journey.trace},{"captures",journey.captures},{"step",journey.step},{"exit",status}}.dump(2);
+        std::ofstream(journey.directory/"trace.json")<<json{{"trace",journey.trace},{"captures",journey.captures},{"step",journey.step},{"exit",status},
+            {"lateFrameMilliseconds",journey.late_frame_injected?900:0},{"motionBaseline",journey.active_cursor},{"motionConfirmedBaseline",journey.active_confirmed},{"motionObserved",journey.motion_cursor}}.dump(2);
         require(status==0 && journey.step==19,"desktop application journey failed; inspect "+path_text(journey.directory));
+        require(journey.late_frame_injected && journey.active_confirmed==2 && journey.motion_cursor>journey.active_cursor && journey.gate->progressed,"controlled late-frame motion regression did not execute");
         int restarted=0;hooks.frame=[&](const auto& frame){require(frame.format==1 && !frame.settings.silence_detect && frame.settings.chunk_seconds==1,"settings did not survive restart");++restarted;SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);};
         require(run_desktop_test(hooks)==0 && restarted>0,"settings restart failed");
         require(journey.gate->inflight==0,"fabricated operation remains in flight");
         results.push_back({{"requestedWindow",{width,740}},{"actualWindow",{native_session?journey.observed_width:width,native_session?journey.observed_height:740}},{"geometryPolicy",native_session?"native supported viewport":"exact deterministic capture"},{"scale",scale},{"captures",journey.captures.size()},{"dialogs",journey.dialogs},{"settingsRestart",true},{"opened",path_text(journey.opened)},{"dispatch",journey.dispatch},{"nativePreferences",journey.native_preferences},
-            {"gateEntered",journey.gate->entered.load()},{"gateReleased",journey.gate->released.load()},{"remainingInflight",journey.gate->inflight.load()}});
+            {"gateEntered",journey.gate->entered.load()},{"gateReleased",journey.gate->released.load()},{"remainingInflight",journey.gate->inflight.load()},
+            {"lateFrameMilliseconds",900},{"motionBaseline",journey.active_cursor},{"motionObserved",journey.motion_cursor},{"controlledProgress",journey.gate->progressed.load()}});
     }
     std::ofstream(root/"summary.json")<<json{{"platform",SDL_GetPlatform()},{"binaryArchitecture",binary_architecture},{"SDLVersion",SDL_GetVersion()},{"results",results},{"input","public ImGui pointer/button and SDL wheel event queues; actual widgets/framebuffer"},{"inference","none: fabricated backend output over generated PCM only"},{"nativeDialogs","injected; actual OS dialog interaction not claimed"},{"defaultOpener","validated artifact/dispatch target; associated external application not claimed"}}.dump(2);
     require(results.size()==(only_width?1u:4u),"unexpected GUI case inventory");return static_cast<int>(results.size());

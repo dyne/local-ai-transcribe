@@ -15,6 +15,14 @@ logs, resume, advertised output opening, failed media preflight, recursive
 folder filtering and settings reload. Generated 16 kHz PCM and fixed timed cues
 exercise the real media/job/output path; they are not an ASR quality result.
 The fake adapter never invokes whisper.cpp's model loader or inference API.
+Motion verification deliberately injects a 900 ms late UI frame and waits for
+the visible waveform to settle at two confirmed seconds. Only after capturing
+that baseline does the test permit one more fabricated window to finish.
+It observes positive cursor movement toward the new confirmed boundary through
+the shared drawing path, then holds the following operation until Stop. This
+keeps slow native frames from exhausting a fixed animation interval before
+the first screenshot. Traces retain the delay, baseline and observed cursor;
+shipping animation timing is unchanged.
 
 The deterministic capture gate requires 1120×740 and 460×740 logical windows,
 each at 1× and 2× font scale. Every case retains idle, active, stopped, error, settings and log
