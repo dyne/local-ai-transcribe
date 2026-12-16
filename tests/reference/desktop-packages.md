@@ -23,7 +23,13 @@ acquiring a runner; the alternate standard `macos-26` route still must execute
 all native package gates. Artifact labels consequently use `production-macos-26`.
 Before dependency builds, the Arm lane logs Xcode, SDK, compiler and actual
 host runtime, then compiles, links and runs `stop_source`, `stop_token` and
-`jthread` cancellation with a ten-second process bound. The explicit deployment
+`jthread` cancellation with a ten-second process bound. The macOS
+SDK is resolved with `xcrun --sdk macosx --show-sdk-path`, validated and passed
+as `-isysroot` to the probe. Its verified `SDKROOT` is exported for the full
+Arm job; CMake receives `CMAKE_OSX_SYSROOT` and FFmpeg receives its explicit
+`--sysroot`, selected compiler and compile/link deployment flags. These values
+are retained in preflight metadata, CMakeCache and FFmpeg build options.
+The explicit deployment
 target is 15.0; this is a build target, while execution evidence applies to the
 actual hosted macOS version. Package load-command metadata records the actual
 SDK/minimum version. Intel packaging and the independent diagnostic keep their

@@ -26,6 +26,14 @@ if ($IsWindows) {
     $env:PATH = (($directories + @('C:/msys64/usr/bin', "$env:SystemRoot/System32")) | Select-Object -Unique) -join ';'
 }
 $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
+$armSdkOptions = @()
+if ($IsMacOS -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -eq 'Arm64') {
+    if (-not [IO.Path]::IsPathFullyQualified($env:SDKROOT) -or -not (Test-Path -LiteralPath $env:SDKROOT -PathType Container)) {
+        throw 'Arm production requires the verified native SDKROOT from the cancellation preflight.'
+    }
+    $ffmpegArguments += @("-DTRANSCRIBE_FFMPEG_SYSROOT=$env:SDKROOT", "-DCC=$env:CC", "-DTRANSCRIBE_FFMPEG_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET")
+    $armSdkOptions += @("-DCMAKE_OSX_SYSROOT=$env:SDKROOT", "-DCMAKE_OSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET")
+}
 if ($cache -and -not $IsWindows) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
 Invoke-Native cmake ($ffmpegArguments + @('-P', "$source/cmake/BuildFFmpeg.cmake"))
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
@@ -35,6 +43,7 @@ $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 $options += $ConfigureOptions
+$options += $armSdkOptions
 Invoke-Native cmake $options
 Invoke-Native cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 # The shared checker supplies its cache-bound FFmpeg runtime environment.

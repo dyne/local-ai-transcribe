@@ -20,6 +20,13 @@ if ((Get-Content -Raw "$Evidence/xcode.stdout") -notmatch '(?m)^Xcode 26(?:\.|\s
 }
 Capture sdk-version xcrun @('--sdk','macosx','--show-sdk-version')
 Capture sdk-path xcrun @('--sdk','macosx','--show-sdk-path')
+$sdk = (Get-Content -Raw "$Evidence/sdk-path.stdout").Trim()
+if (-not [IO.Path]::IsPathFullyQualified($sdk) -or -not (Test-Path -LiteralPath $sdk -PathType Container)) {
+    throw 'Resolved macOS SDK is not an existing absolute directory.'
+}
+$env:SDKROOT = $sdk
+@{observedAt=[DateTime]::UtcNow.ToString('o'); sdkRoot=$sdk; deploymentTarget=$env:MACOSX_DEPLOYMENT_TARGET; developerDirectory=$env:DEVELOPER_DIR} |
+    ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Evidence/sdk-selection.json"
 Capture compiler-path xcrun @('--find','clang++')
 $compiler = (Get-Content -Raw "$Evidence/compiler-path.stdout").Trim()
 Capture compiler $compiler @('--version')
@@ -42,7 +49,7 @@ int main() {
     return observed.load() ? 0 : 4;
 }
 '@ | Set-Content -Encoding utf8NoBOM "$Evidence/cancellation.cpp"
-Capture compile $compiler @('-std=c++20','-arch','arm64',"-mmacosx-version-min=$env:MACOSX_DEPLOYMENT_TARGET","$Evidence/cancellation.cpp",'-o',"$Evidence/cancellation")
+Capture compile $compiler @('-std=c++20','-arch','arm64','-isysroot',$sdk,"-mmacosx-version-min=$env:MACOSX_DEPLOYMENT_TARGET","$Evidence/cancellation.cpp",'-o',"$Evidence/cancellation")
 Capture build-version otool @('-l',"$Evidence/cancellation")
 $start = [Diagnostics.ProcessStartInfo]::new("$Evidence/cancellation")
 $start.UseShellExecute = $false

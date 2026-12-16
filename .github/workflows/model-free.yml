@@ -109,6 +109,7 @@ jobs:
           $env:DEVELOPER_DIR = (& xcode-select -p).Trim()
           if ($LASTEXITCODE -ne 0 -or -not $env:DEVELOPER_DIR) { throw 'Cannot resolve image-default Xcode.' }
           ./tools/native/MacCancellationPreflight.ps1 -Evidence "$env:RUNNER_TEMP/arm-toolchain"
+          "SDKROOT=$env:SDKROOT" >> $env:GITHUB_ENV
           "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
           "MACOSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET" >> $env:GITHUB_ENV
           "CC=$(& xcrun --find clang)" >> $env:GITHUB_ENV
