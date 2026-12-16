@@ -3,6 +3,7 @@
 #include "desktop/waveform.hpp"
 #include "native_job.hpp"
 #include "resume.hpp"
+#include "checkpoint_time.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -162,6 +163,21 @@ void batch_contract(const fs::path& root) {
         require(!file.path().filename().string().starts_with(".transcribe-"), "preflight left a temporary transcript");
 }
 void resume_contract(const fs::path& root) {
+    using detail::checkpoint_ticks;
+    using detail::same_checkpoint_ticks;
+    require(checkpoint_ticks(std::numeric_limits<std::int64_t>::min()) == "-9223372036854775808" &&
+            checkpoint_ticks(std::numeric_limits<std::int64_t>::max()) == "9223372036854775807" &&
+            checkpoint_ticks(0) == "0", "signed file clock decimal format");
+    require(same_checkpoint_ticks("+00123", "123") && same_checkpoint_ticks("-00123", "-123") &&
+            same_checkpoint_ticks("-000", "0") && !same_checkpoint_ticks("123x", "123") &&
+            !same_checkpoint_ticks("-", "0") && !same_checkpoint_ticks("124", "123") &&
+            !same_checkpoint_ticks("18446744073709551616", "0"), "file clock tick validation");
+#ifdef __SIZEOF_INT128__
+    __extension__ typedef __int128 WideTick;
+    require(checkpoint_ticks(std::numeric_limits<WideTick>::min()) == "-170141183460469231731687303715884105728" &&
+            checkpoint_ticks(std::numeric_limits<WideTick>::max()) == "170141183460469231731687303715884105727",
+            "wide file clock decimal format");
+#endif
     fs::create_directories(root);
     for (const auto format : {TranscriptFormat::srt, TranscriptFormat::txt}) {
         const auto media = root / (format == TranscriptFormat::srt ? "s.wav" : "t.wav");
@@ -198,6 +214,35 @@ void resume_contract(const fs::path& root) {
         require(run() == 130 && fs::is_regular_file(target), "Stop lost the partial transcript");
         const auto partial = find_resume(media,target,format,3.,[]{});
         require(partial && partial->seconds == 1. && partial->cues == 1 && !partial->complete, "invalid checkpoint");
+        const auto sidecar = checkpoint_path(target);
+        std::ifstream saved(sidecar,std::ios::binary);
+        const std::string original_state(std::istreambuf_iterator<char>(saved), {});
+        saved.close();
+        std::istringstream fields(original_state);
+        std::vector<std::string> tokens;
+        for (std::string value; fields >> value;) tokens.push_back(std::move(value));
+        require(tokens.size() == 11, "checkpoint wire format changed");
+        const auto rewrite = [&] {
+            std::ofstream file(sidecar,std::ios::binary);
+            for (const auto& value : tokens) file << value << ' ';
+            file << '\n';
+        };
+        const auto original_ticks = tokens[2];
+        for (const auto* invalid : {"not-ticks", "170141183460469231731687303715884105728"}) {
+            tokens[2] = invalid;
+            rewrite();
+            require(!find_resume(media,target,format,3.,[]{}), "invalid checkpoint ticks accepted");
+        }
+        tokens[2] = original_ticks.starts_with('-') ? "-000" + original_ticks.substr(1) : "+000" + original_ticks;
+        rewrite();
+        require(bool(find_resume(media,target,format,3.,[]{})), "equivalent decimal ticks rejected");
+        std::ofstream(sidecar,std::ios::binary) << original_state;
+        auto moved = media;
+        moved += ".moved.wav";
+        fs::rename(media, moved);
+        require(!find_resume(moved,target,format,3.,[]{}), "moved media checkpoint accepted");
+        fs::rename(moved, media);
+        require(bool(find_resume(media,target,format,3.,[]{})), "restored media checkpoint rejected");
         if (format == TranscriptFormat::txt) {
             fs::remove(checkpoint_path(target));
             const auto imported = find_resume(media,target,format,3.,[]{});

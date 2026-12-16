@@ -1,4 +1,9 @@
 include(FetchContent)
+if(APPLE)
+    # ImKit's Objective-C++ targets and their consumers share this scope.
+    # Enabling only inside a dependency leaves its compile/archive rules local.
+    enable_language(OBJC OBJCXX)
+endif()
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()

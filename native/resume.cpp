@@ -1,4 +1,5 @@
 #include "resume.hpp"
+#include "checkpoint_time.hpp"
 #include "cli.hpp"
 #include "transcript_output.hpp"
 #include <algorithm>
@@ -189,13 +190,14 @@ std::optional<ResumePoint> find_resume(const fs::path& source, const fs::path& t
         std::istringstream in(std::string(record.data(),static_cast<std::size_t>(file.gcount())));
         std::string key;
         auto src = stamp(source), out = stamp(target);
-        auto st = src.modified.time_since_epoch().count(), ot = out.modified.time_since_epoch().count();
+        std::string st, ot;
         std::uintmax_t sb, ob;
         std::uint64_t sh, oh;
         ResumePoint p;
         if (!(in >> key >> sb >> st >> sh >> ob >> ot >> oh >> p.cues >> p.last_end_ms >> p.seconds >> p.complete) ||
-            key != signature || sh != src.fingerprint || oh != out.fingerprint || sb != src.bytes || st != src.modified.time_since_epoch().count() ||
-            ob != out.bytes || ot != out.modified.time_since_epoch().count() ||
+            key != signature || sh != src.fingerprint || oh != out.fingerprint || sb != src.bytes ||
+            !detail::same_checkpoint_ticks(st, detail::checkpoint_ticks(src.modified.time_since_epoch().count())) ||
+            ob != out.bytes || !detail::same_checkpoint_ticks(ot, detail::checkpoint_ticks(out.modified.time_since_epoch().count())) ||
             p.cues > ob || p.last_end_ms < 0 || !std::isfinite(p.seconds) || p.seconds < 0 ||
             p.seconds > 3.6e9 || p.last_end_ms / 1000. > p.seconds + .001) return {};
         // Container duration can be rounded. Decoding still bounds the actual position.
@@ -249,8 +251,8 @@ void save_resume(const TranscriptStamp& source, const fs::path& target, const Re
     }
     const auto out = stamp(target);
     auto file = TranscriptOutput::open(path,true,false,[]{ return false; });
-    file->stream() << signature << ' ' << source.bytes << ' ' << source.modified.time_since_epoch().count()
-        << ' ' << source.fingerprint << ' ' << out.bytes << ' ' << out.modified.time_since_epoch().count() << ' ' << out.fingerprint << ' ' << point.cues << ' '
+    file->stream() << signature << ' ' << source.bytes << ' ' << detail::checkpoint_ticks(source.modified.time_since_epoch().count())
+        << ' ' << source.fingerprint << ' ' << out.bytes << ' ' << detail::checkpoint_ticks(out.modified.time_since_epoch().count()) << ' ' << out.fingerprint << ' ' << point.cues << ' '
         << point.last_end_ms << ' ' << std::setprecision(17) << point.seconds << ' ' << point.complete << '\n';
     file->commit();
 }

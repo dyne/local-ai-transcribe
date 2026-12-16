@@ -36,19 +36,9 @@ $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 Invoke-Native cmake $options
 Invoke-Native cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
-# Staging inspection has an explicit codec-runtime environment. Relocatable
-# distribution packaging and platform parity remain later milestone gates.
-$originalPath = $env:PATH
-$originalDyld = $env:DYLD_LIBRARY_PATH
-try {
-    if ($IsWindows) { $env:PATH = "$Work/ffmpeg/install/bin;$originalPath" }
-    if ($IsMacOS) { $env:DYLD_LIBRARY_PATH = "$Work/ffmpeg/install/lib" }
-    Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/evidence",
-        '-DPROFILE=production', '-P', "$source/tests/native/BuildProfile.cmake")
-} finally {
-    $env:PATH = $originalPath
-    $env:DYLD_LIBRARY_PATH = $originalDyld
-}
+# The shared checker supplies its cache-bound FFmpeg runtime environment.
+Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/evidence",
+    '-DPROFILE=production', '-P', "$source/tests/native/BuildProfile.cmake")
 @{
     observedAt = [DateTime]::UtcNow.ToString('o'); revision = $Revision
     profile = 'production'; gui = $Gui; checks = 4; failed = 0; skipped = 0

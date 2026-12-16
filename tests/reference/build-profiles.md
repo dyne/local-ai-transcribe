@@ -55,9 +55,22 @@ BuildProductionProfile.ps1 and tests/native/BuildProfile.cmake:
 The Linux preview lanes run the same four checks with a forbidden production
 graph and preview help identity. Capture graph, inventory, stdout/stderr,
 source SHA, toolchain/cache, FFmpeg and whisper source identities.
+The shared checker reads TRANSCRIBE_FFMPEG_ROOT from the candidate cache and
+sets the codec search path for both library inspection and staged launches
+(PATH, DYLD_LIBRARY_PATH or LD_LIBRARY_PATH). It rejects unresolved libraries.
+Installation replaces the build RPATH; a passing build-tree help command
+therefore cannot substitute for this staged check.
 Staged launches use the explicit FFmpeg runtime prefix; relocatable archive
 qualification remains a later packaging gate. macOS executable-location and
 Linux /proc sampling blockers remain documented by the unchanged baseline
 diagnostic; successful help does not resolve them or qualify other app flows.
 All model weights, real transcription and accelerator checks remain exclusively
 human-owned after terminal review.
+
+The Apple desktop enables Objective-C and Objective-C++ at the application
+directory before adding SDL/ImKit, so dependency compile/archive rules are
+available to all consumers. Native resume metadata retains decimal file-clock
+ticks in the existing checkpoint format, including signed 128-bit libc++ ticks;
+it does not narrow timestamps or change epochs/units. File fingerprints still
+bind checkpoints to the canonical media and output paths. Synthetic tests
+exercise signed limits, malformed/mismatched ticks and moved-media rejection.
