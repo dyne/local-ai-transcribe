@@ -16,6 +16,11 @@ FFmpeg, FFTW, SSG, curl, JSON and whisper.cpp are built with that ABI. The SDK
 supplies static OpenSSL and X11/XCB dependencies and their notices. The x86-64
 baseline uses generic CPU flags with GGML optional x86 extensions disabled.
 All inference remains CPU-only, with dynamic backend loading disabled.
+Static FFmpeg imports declare the avformat → avcodec → swresample → avutil
+dependency graph (Opus selects swresample), followed by system math/thread
+support. A standalone contract builds and runs six tiny static host archive
+consumers, including the direct-avutil media-test order, and rejects an
+intentionally incorrect order. It compiles no application or production library.
 
 The SDK's prebuilt SDL3 disables document dialogs. This application instead
 builds its existing pinned SDL3 source with dialogs enabled and uses the SDK's

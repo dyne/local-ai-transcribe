@@ -42,6 +42,9 @@ foreach(component IN LISTS ffmpeg_components)
         add_library(FFmpeg::${component} SHARED IMPORTED)
         set_target_properties(FFmpeg::${component} PROPERTIES
             IMPORTED_IMPLIB "${TRANSCRIBE_${component}_LIBRARY}" IMPORTED_LOCATION "${runtime_dll}")
+    elseif(TRANSCRIBE_FFMPEG_STATIC)
+        add_library(FFmpeg::${component} STATIC IMPORTED)
+        set_target_properties(FFmpeg::${component} PROPERTIES IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}")
     else()
         add_library(FFmpeg::${component} UNKNOWN IMPORTED)
         set_target_properties(FFmpeg::${component} PROPERTIES IMPORTED_LOCATION "${TRANSCRIBE_${component}_LIBRARY}")
@@ -56,6 +59,12 @@ foreach(component IN LISTS ffmpeg_components)
 endforeach()
 if(TRANSCRIBE_FFMPEG_STATIC)
     find_package(Threads REQUIRED)
-    target_link_libraries(FFmpeg::avcodec INTERFACE FFmpeg::swresample Threads::Threads m)
+    # Model the archive graph, not just a list of libraries. In particular a
+    # direct avutil consumer may appear before avformat; STATIC imported types
+    # and these edges let CMake repeat/order dependencies after their users.
+    # Pinned Opus decoding adds swresample to avcodec's usual avutil dependency.
+    target_link_libraries(FFmpeg::avformat INTERFACE FFmpeg::avcodec FFmpeg::avutil)
+    target_link_libraries(FFmpeg::avcodec INTERFACE FFmpeg::swresample FFmpeg::avutil Threads::Threads)
+    target_link_libraries(FFmpeg::swresample INTERFACE FFmpeg::avutil m)
     target_link_libraries(FFmpeg::avutil INTERFACE Threads::Threads m)
 endif()

@@ -47,6 +47,7 @@ jobs:
             ${{ runner.temp }}/musl-release/evidence/
             ${{ runner.temp }}/musl-release/profile/
             ${{ runner.temp }}/musl-release/elf-contract/
+            ${{ runner.temp }}/musl-release/ffmpeg-link-contract/
             ${{ runner.temp }}/musl-release/installed/
             ${{ runner.temp }}/musl-release/build/local-ai-transcribe-linux-x86_64-musl.tar.gz*
             ${{ runner.temp }}/musl-release/build/CMakeCache.txt
