@@ -82,7 +82,15 @@ struct Journey {
     double active_cursor=0,active_confirmed=0,motion_cursor=0;
     std::chrono::steady_clock::time_point deadline=std::chrono::steady_clock::now()+45s;
     json trace=json::array(),captures=json::array();
-    void advance(){trace.push_back({{"step",step},{"utc_ms",std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()}});++step;deadline=std::chrono::steady_clock::now()+45s;cooldown=5;}
+    void persist_trace(int status=-1) const {
+        std::ofstream out(directory/"trace.json");
+        out<<json{{"trace",trace},{"captures",captures},{"step",step},{"exit",status},
+            {"lateFrameMilliseconds",late_frame_injected?900:0},{"motionBaseline",active_cursor},
+            {"motionConfirmedBaseline",active_confirmed},{"motionObserved",motion_cursor}}.dump(2);
+        out.flush();
+        require(bool(out),"Cannot persist GUI journey progress trace");
+    }
+    void advance(){trace.push_back({{"step",step},{"utc_ms",std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()}});++step;deadline=std::chrono::steady_clock::now()+45s;cooldown=5;persist_trace();}
     void capture(const DesktopFrame& f,const char* name) {
         for(const auto& item:captures)if(item.at("name")==name)return;
         if(native_preferences.empty()) {
@@ -114,6 +122,7 @@ struct Journey {
             {"displayScale",SDL_GetWindowDisplayScale(f.window)},
             {"font_scale",ImGui::GetStyle().FontScaleMain},{"windows",f.job.windows},{"seconds",f.job.completed_seconds},{"stage",f.job.stage},
             {"device",f.job.device},{"error",f.job.error},{"source",f.source_description},{"cursor",f.signal[0]},{"spectrumLevel",f.signal[1]},{"controls",controls}});
+        persist_trace();
         // Record geometry even when validation fails, so a clamped native
         // window never masquerades as an exact-size capture.
         require(ImGui::GetStyle().FontScaleMain==expected_scale,"capture font scale differs from requested case");
@@ -229,6 +238,7 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
         Journey journey;journey.directory=root/(std::to_string(width)+"-"+std::to_string(static_cast<int>(scale)));
         journey.expected_width=width;journey.expected_scale=scale;journey.native_session=native_session;
         fs::create_directories(journey.directory);
+        journey.persist_trace();
         journey.media=journey.directory/fs::path(u8"音声 longue source name for horizontal scrolling.wav");pcm(journey.media,32);
         journey.invalid=journey.directory/"corrupt.wav";std::ofstream(journey.invalid)<<"invalid synthetic audio";
         journey.folder=journey.directory/"batch";pcm(journey.folder/"first.WAV",2);pcm(journey.folder/"nested/second.wav",2);std::ofstream(journey.folder/"ignored.jpg")<<"ignored";
@@ -254,8 +264,7 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
             whisper_runtime_builder([gate](const auto&){return std::make_shared<FabricatedBackend>(gate,gate->preparations.fetch_add(1)==0);},std::move(observed),stop));};
         hooks.frame=[&](const auto& frame){journey.frame(frame);};
         const int status=run_desktop_test(hooks);
-        std::ofstream(journey.directory/"trace.json")<<json{{"trace",journey.trace},{"captures",journey.captures},{"step",journey.step},{"exit",status},
-            {"lateFrameMilliseconds",journey.late_frame_injected?900:0},{"motionBaseline",journey.active_cursor},{"motionConfirmedBaseline",journey.active_confirmed},{"motionObserved",journey.motion_cursor}}.dump(2);
+        journey.persist_trace(status);
         require(status==0 && journey.step==19,"desktop application journey failed; inspect "+path_text(journey.directory));
         require(journey.late_frame_injected && journey.active_confirmed==2 && journey.motion_cursor>journey.active_cursor && journey.gate->progressed,"controlled late-frame motion regression did not execute");
         int restarted=0;hooks.frame=[&](const auto& frame){require(frame.format==1 && !frame.settings.silence_detect && frame.settings.chunk_seconds==1,"settings did not survive restart");++restarted;SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);};

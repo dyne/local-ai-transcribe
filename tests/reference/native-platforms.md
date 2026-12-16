@@ -21,7 +21,7 @@ relocatable installed packaging.
 | macOS Intel x86_64 | Apple Clang/libc++; OpenSSL; SDL3/Cocoa, dyld executable path and libproc observer | Existing `macos-26-intel` production lane: all 201 CTests, 7 staged checks, CLI/companion and native window captures; no platform exclusions | Exact candidate CI required |
 | macOS Arm arm64 | Apple Clang/libc++; OpenSSL; same Cocoa/dyld/libproc paths | Existing `macos-latest` production lane: all 201 CTests, 7 staged checks and native window captures; record observed architecture | Exact candidate CI required |
 | Linux x86_64 | GCC/libstdc++/glibc; OpenSSL; SDL3 X11/Wayland dependencies, owned Xvfb for native-window tests | Preview 202 CTests locally; production 202 CTests in CI; staged entrypoints, native captures and companion | Current dirty candidate local-preview evidence and exact candidate CI required |
-| FreeBSD 14.3 x86_64 | Clang/libc++; OpenSSL; SDL3/X11, owned Xvfb; sysctl executable path and libutil process/VM map observer | `native-extended.yml` boots a real FreeBSD kernel under QEMU VM on standard Ubuntu runner: 201 CTests, 7 staged checks, CLI/companion and native X11 captures | Exact candidate VM CI required; runner/image/package provisioning failures remain completion dependencies |
+| FreeBSD 14.3 x86_64 | Clang/libc++19 with `-fexperimental-library` for standard C++20 cancellation; configure-time compile/link preflight; OpenSSL; SDL3/X11, owned Xvfb; sysctl executable path and libutil process/VM map observer | `native-extended.yml` boots a real FreeBSD kernel under QEMU VM on standard Ubuntu runner: 201 CTests, 7 staged checks, CLI/companion and native X11 captures | Exact candidate VM CI required; runner/image/package provisioning failures remain completion dependencies |
 | Raspberry Pi / Linux AArch64 | GCC/glibc; Armv8-A/NEON CPU baseline suitable for Pi 3 Cortex-A53 ISA; OpenSSL; SDL3/X11 | `native-extended.yml` runs the full 202-test Linux production application suite, staged checks and native X11 captures in AArch64 Ubuntu under QEMU `cortex-a53`; HWCAP probe must reject newer FP16-vector/dot-product/SVE features | Exact candidate emulated CI required; no physical Pi execution, board-driver, memory or real-ASR claim; 32-bit ARM ABI unqualified |
 | iOS / Android / WebAssembly | Platform entrypoint, document storage and worker adapters | Simulator/emulator/browser application output and reopen contracts | Separate L6.2 gate; not implemented or claimed by native lanes |
 | Java / Docker delivery | JVM bridge / GUI-enabled Linux container | Existing job output/cache/cancellation with mounted media/output | Separate L6.3 gate; QEMU build container above is a CI environment, not this application deliverable |
@@ -46,3 +46,15 @@ TLS and GUI dependency identities, staged behavior and application output.
 emulated Linux target without adding PowerShell to either delivery. Missing
 tests, nonzero exits, failed/skipped test cases or subcases and incorrect
 identities fail qualification. No runner gap is converted into an exclusion.
+
+The Cortex-A53 lane explicitly allows 900 seconds for the complete native
+rendered session after its original run exhausted the ordinary 180-second
+outer allowance. `RunDesktopSession.sh` accepts this override only with an
+explicit CI flag and bounds it to 180–900 seconds; ordinary sessions retain
+180 seconds. The 40-second fixture and 45-second per-step deadlines, all four
+journeys and the full capture matrix remain required. `session.json` records
+the selected allowance. Journey progress and capture traces are flushed before
+completion, with partial runs marked `exit=-1`, so failure artifacts retain the
+last observed state. After the container exits, CI makes only retained evidence
+and profile diagnostics readable by the host uploader. This handoff cannot
+turn a failed application/test step into a pass.

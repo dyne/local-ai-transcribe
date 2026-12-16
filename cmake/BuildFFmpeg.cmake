@@ -39,7 +39,14 @@ if(NOT actual STREQUAL hash)
 endif()
 file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${DESTINATION}")
 find_program(shell bash REQUIRED)
-find_program(make NAMES gmake make REQUIRED)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "FreeBSD")
+    find_program(make NAMES gmake REQUIRED)
+else()
+    # Keep MSYS2 make ahead of an unrelated Windows gmake. The latter changes
+    # shell/backslash handling in FFmpeg's MSVC dependency-file awk command.
+    find_program(make NAMES make gmake REQUIRED)
+endif()
+message(STATUS "FFmpeg orchestration: shell=${shell}; make=${make}")
 set(source "${DESTINATION}/ffmpeg-${version}")
 set(prefix "${DESTINATION}/install")
 set(options --prefix=${prefix} --disable-programs --disable-doc --disable-debug

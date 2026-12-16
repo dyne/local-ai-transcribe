@@ -16,25 +16,34 @@ jobs:
         with:
           persist-credentials: false
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        id: msys
         with:
           msystem: UCRT64
           update: true
-          install: make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-ccache mingw-w64-ucrt-x86_64-pkgconf
+          install: git make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-ccache mingw-w64-ucrt-x86_64-pkgconf
       - name: Build pinned dependencies and the Unicode GUI/CLI application
         shell: msys2 {0}
         run: |
           set -euo pipefail
           work="$(cygpath -u "$RUNNER_TEMP")/mingw"
+          revision="$(git rev-parse HEAD)"
+          [[ $revision =~ ^[0-9a-f]{40}$ ]]
           cmake -DDESTINATION="$(cygpath -m "$work/ffmpeg")" -DTRANSCRIBE_FFMPEG_TOOLCHAIN=mingw -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
-          cmake -S . -B "$work/build" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$(cygpath -m "$work/ffmpeg/install")" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
+          cmake -S . -B "$work/build" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$(cygpath -m "$work/ffmpeg/install")" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$revision"
           cmake --build "$work/build" --parallel 2 --verbose
           cmake -DSOURCE="$(cygpath -m "$PWD")" -DBUILD="$(cygpath -m "$work/build")" -DWORK="$(cygpath -m "$work/profile")" -DPROFILE=production -P tests/native/BuildProfile.cmake
           gcc -v > "$work/toolchain.txt" 2>&1
           pacman -Q > "$work/packages.txt"
       - name: Require exact Windows contracts and native rendered journeys
         shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys.outputs.msys2-location }}
         run: |
-          $env:PATH = "C:/msys64/ucrt64/bin;C:/msys64/usr/bin;$env:PATH"
+          if (-not $env:MSYS2_LOCATION) { throw 'MSYS2 setup did not report its installation location.' }
+          $ucrt = Join-Path $env:MSYS2_LOCATION 'ucrt64/bin'
+          $msys = Join-Path $env:MSYS2_LOCATION 'usr/bin'
+          if (-not (Test-Path "$ucrt/cmake.exe") -or -not (Test-Path "$msys/git.exe")) { throw 'Resolved MSYS2 native tools are absent.' }
+          $env:PATH = "$ucrt;$msys;$env:PATH"
           ./tests/native/CTestGate.ps1 -Work "$env:RUNNER_TEMP/mingw/negative-gate"
           ./tools/native/InvokeModelFreeTests.ps1 -Build "$env:RUNNER_TEMP/mingw/build" -Evidence "$env:RUNNER_TEMP/mingw/evidence" -Gui ON -Revision (git rev-parse HEAD)
       - uses: actions/upload-artifact@v6
@@ -48,6 +57,7 @@ jobs:
             ${{ runner.temp }}/mingw/negative-gate/
             ${{ runner.temp }}/mingw/*.txt
             ${{ runner.temp }}/mingw/build/CMakeCache.txt
+            ${{ runner.temp }}/mingw/build/CMakeFiles/*/CMakeCXXCompiler.cmake
             ${{ runner.temp }}/mingw/build/compile_commands.json
             ${{ runner.temp }}/mingw/build/*-sources.txt
             ${{ runner.temp }}/mingw/build/*-versions.txt
@@ -66,17 +76,44 @@ jobs:
         with:
           release: '14.3'
           arch: x86_64
+          # A live workspace mount retains logs/configuration even when the
+          # guest command exits nonzero before the action's copyback step.
+          sync: sshfs
           cpu: 2
           mem: 6144
-          prepare: pkg install -y cmake ninja pkgconf ccache bash gmake coreutils openssl xorg-vfbserver libX11 libXext libXrandr libXcursor libXfixes libXi libXScrnSaver libxkbcommon
+          prepare: pkg install -y git cmake ninja pkgconf ccache bash gmake coreutils openssl xorg-vfbserver libX11 libXext libXrandr libXcursor libXfixes libXi libXScrnSaver libxkbcommon
           run: |
             set -eu
-            work="$PWD/native-extended-results"
-            mkdir -p "$work"
+            # Keep codec/media/checkpoint/permission tests on the guest's
+            # native filesystem; SSHFS carries only source and saved evidence.
+            work="$(mktemp -d /tmp/transcribe-native.XXXXXX)"
+            artifacts="$PWD/native-extended-results"
+            export_evidence() {
+              suite_status=$?
+              trap - EXIT
+              mkdir -p "$artifacts"
+              for relative in evidence profile system.txt packages.txt build/CMakeCache.txt build/CMakeFiles/CMakeConfigureLog.yaml build/compile_commands.json ffmpeg/install/build-options.txt; do
+                if test -e "$work/$relative"; then
+                  mkdir -p "$artifacts/$(dirname "$relative")" || exit 1
+                  cp -R "$work/$relative" "$artifacts/$relative" || exit 1
+                fi
+              done
+              for file in "$work"/build/*-sources.txt "$work"/build/*-versions.txt "$work"/build/CMakeFiles/*/CMakeCXXCompiler.cmake "$work"/ffmpeg/ffmpeg-*/ffbuild/config.log; do
+                if test -f "$file"; then
+                  relative="${file#"$work"/}"
+                  mkdir -p "$artifacts/$(dirname "$relative")" || exit 1
+                  cp "$file" "$artifacts/$relative" || exit 1
+                fi
+              done
+              exit "$suite_status"
+            }
+            trap export_evidence EXIT
+            revision="$(git rev-parse HEAD)"
+            test "${#revision}" -eq 40
             uname -a > "$work/system.txt"
             pkg info > "$work/packages.txt"
             cmake -DDESTINATION="$work/ffmpeg" -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
-            cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$work/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
+            cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$work/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$revision"
             cmake --build "$work/build" --parallel 2 --verbose
             cmake -DSOURCE="$PWD" -DBUILD="$work/build" -DWORK="$work/profile" -DPROFILE=production -P tests/native/BuildProfile.cmake
             cmake -DSOURCE="$PWD" -DBUILD="$work/build" -DWORK="$work/evidence" -DPROFILE=production -DPLATFORM=FreeBSD -P tests/native/RunPortableSuite.cmake
@@ -90,6 +127,8 @@ jobs:
             native-extended-results/profile/
             native-extended-results/*.txt
             native-extended-results/build/CMakeCache.txt
+            native-extended-results/build/CMakeFiles/CMakeConfigureLog.yaml
+            native-extended-results/build/CMakeFiles/*/CMakeCXXCompiler.cmake
             native-extended-results/build/compile_commands.json
             native-extended-results/build/*-sources.txt
             native-extended-results/build/*-versions.txt
@@ -114,7 +153,7 @@ jobs:
       - name: Run the application contracts under Cortex-A53 emulation
         run: |
           mkdir -p "$RUNNER_TEMP/arm-evidence"
-          docker run --rm --platform linux/arm64 -e QEMU_CPU=cortex-a53 -v "$PWD:/source:ro" -v "$RUNNER_TEMP/arm-evidence:/work" ubuntu:24.04 bash -c '
+          docker run --rm --platform linux/arm64 -e QEMU_CPU=cortex-a53 -e CI=true -v "$PWD:/source:ro" -v "$RUNNER_TEMP/arm-evidence:/work" ubuntu:24.04 bash -c '
             set -euo pipefail
             apt-get update
             apt-get install -y ca-certificates build-essential cmake ninja-build ccache pkg-config libssl-dev git curl xz-utils libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libgl-dev libegl-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev xvfb
@@ -131,8 +170,23 @@ jobs:
             cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-march=armv8-a -DCMAKE_CXX_FLAGS=-march=armv8-a -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=production -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT=/work/ffmpeg/install -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
             cmake --build /work/build --parallel 2 --verbose
             cmake -DSOURCE=/work/source -DBUILD=/work/build -DWORK=/work/profile -DPROFILE=production -P tests/native/BuildProfile.cmake
-            cmake -DSOURCE=/work/source -DBUILD=/work/build -DWORK=/work/evidence -DPROFILE=production -DPLATFORM=Linux -P tests/native/RunPortableSuite.cmake
+            # Emulation completed all CTests but exhausted the ordinary 180s
+            # outer native-rendering budget. Keep every journey/internal
+            # deadline, with an explicit bounded CI-only outer allowance.
+            cmake -DSOURCE=/work/source -DBUILD=/work/build -DWORK=/work/evidence -DPROFILE=production -DPLATFORM=Linux -DDESKTOP_SESSION_TIMEOUT_SECONDS=900 -P tests/native/RunPortableSuite.cmake
           '
+      - name: Make retained diagnostics readable after the test exit
+        if: always()
+        run: |
+          set -euo pipefail
+          for name in evidence profile; do
+            directory="$RUNNER_TEMP/arm-evidence/$name"
+            if sudo test -d "$directory"; then
+              sudo chown -R "$(id -u):$(id -g)" "$directory"
+              sudo find "$directory" -type d -exec chmod u+rx {} +
+              sudo find "$directory" -type f -exec chmod u+r {} +
+            fi
+          done
       - uses: actions/upload-artifact@v6
         if: always()
         with:

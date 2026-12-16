@@ -120,11 +120,15 @@ if(NOT text STREQUAL "caffè 世界\n")
     message(FATAL_ERROR "Native companion output differs")
 endif()
 find_program(bash bash REQUIRED)
+set(desktop_arguments)
+if(DEFINED DESKTOP_SESSION_TIMEOUT_SECONDS)
+    list(APPEND desktop_arguments --ci-timeout-seconds "${DESKTOP_SESSION_TIMEOUT_SECONDS}")
+endif()
 execute_process(COMMAND "${bash}" "${SOURCE}/tools/native/RunDesktopSession.sh"
-    "${BUILD}/desktop-application-test" "${WORK}/desktop-native"
+    "${BUILD}/desktop-application-test" "${WORK}/desktop-native" ${desktop_arguments}
     RESULT_VARIABLE result OUTPUT_FILE "${WORK}/desktop-native.stdout" ERROR_FILE "${WORK}/desktop-native.stderr")
 if(NOT result EQUAL 0)
-    message(FATAL_ERROR "Native SDL journey failed: ${result}")
+    message(FATAL_ERROR "Native SDL journey failed: ${result}; inspect ${WORK}/desktop-native/session.json, application.log and journeys/*/*/trace.json")
 endif()
 string(TIMESTAMP completed "%Y-%m-%dT%H:%M:%SZ" UTC)
 file(SHA256 "${SOURCE}/tests/native/ctest-inventory.json" inventory_hash)
