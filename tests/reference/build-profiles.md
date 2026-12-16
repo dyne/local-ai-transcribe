@@ -224,11 +224,11 @@ exercise successful resolution, CLI diagnostics and desktop observers before
 the pending refusal. No valid real weights are supplied. On macOS, the known
 executable-location blocker prevents non-help entrypoint setup until L6;
 its four-check staging portion records this unsupported setup launch explicitly.
-The separate CTest portion still requires all 197 applicable injected/model-free
-tests out of 199 registered, including all shared-job decoder/output/cancellation
+The separate CTest portion still requires all 198 applicable injected/model-free
+tests out of 200 registered, including all shared-job decoder/output/cancellation
 cases. Only `cli_executable_location` and `installed_process_observation` are
 explicitly excluded with source-bound reasons/owners, never counted as passes.
-Linux production executes 200 CTests; Windows executes 197. The preview-only
+Linux production executes 201 CTests; Windows executes 198. The preview-only
 cached-model guard remains required in Linux preview, not production.
 See `ci-baseline.md` for exact inventories and evidence boundaries.
 

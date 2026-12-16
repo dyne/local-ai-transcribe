@@ -25,7 +25,7 @@
     "posix": ["models_blob_links", "models_broken_blob_links"],
     "linux": ["cli_external_signals_and_tty"],
     "linuxPreview": ["preview_cached_models_inert"],
-    "gui": ["desktop_batch_notifications", "desktop_pcm_waveform"]
+    "gui": ["desktop_batch_notifications", "desktop_pcm_waveform", "desktop_application_journeys"]
   },
   "exclusions": {
     "macOS": [

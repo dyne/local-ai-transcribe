@@ -10,6 +10,12 @@ on all hosts; `production` explicitly builds pinned whisper.cpp CPU.
 migration; `BuildAndPackage.ps1` selects it explicitly.
 The human validates real transcripts and device behavior after terminal review,
 against the reviewed SHA and exact artifacts.
+The model-free desktop journey target shares the SDL3 host and drawing code,
+with compile-time-only picker/opener/fabricated-runtime hooks. Never expose
+those hooks through shipped arguments/environment. Dummy-renderer CTest and
+native-window session evidence are separate; retain the exact 1120/460-wide,
+1x/2x capture matrix and observed architecture. Native OS dialog acceptance
+and an associated external application are not proven by injected dispatch.
 
 Linux is a model-free development preview. It exercises the GUI and CLI entry
 points, file discovery, early audio and destination checks, FFmpeg decoding,

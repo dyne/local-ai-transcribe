@@ -64,6 +64,8 @@ jobs:
             ${{ runner.temp }}/ctest-negative/*.xml
             ${{ runner.temp }}/profile-results/
             ${{ runner.temp }}/model-free-results/preview-guard/
+            ${{ runner.temp }}/model-free-results/desktop-application/
+            ${{ runner.temp }}/model-free-results/desktop-native/
   production:
     name: Production desktop CPU (${{ matrix.os }}, GUI ON)
     runs-on: ${{ matrix.os }}
@@ -71,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-2025]
+        os: [ubuntu-24.04, macos-latest, macos-26-intel, windows-2025]
     steps:
       - uses: actions/checkout@v6.0.2
         with:

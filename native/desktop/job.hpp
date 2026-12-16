@@ -63,10 +63,11 @@ struct JobSnapshot {
 
 class Job {
 public:
+    using RuntimeProvider = std::function<CliRuntimeFactory(WindowInference, std::stop_token)>;
     // An explicitly injected factory exercises the same desktop worker with
     // synthetic runtime/output only; ordinary launches use the native profile.
     void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
-               CliRuntimeFactory injected_runtime = {});
+               CliRuntimeFactory injected_runtime = {}, RuntimeProvider injected_provider = {});
     void stop() { worker_.request_stop(); }
     JobSnapshot snapshot();
     RunLog log() const;
@@ -74,7 +75,7 @@ public:
 private:
     void run(std::stop_token stop, const std::filesystem::path& input,
              const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
-             const CliRuntimeFactory& injected_runtime);
+             const CliRuntimeFactory& injected_runtime, const RuntimeProvider& injected_provider);
     void log_locked(std::string_view message);
     mutable std::mutex mutex_;
     void check_pace_locked(std::chrono::steady_clock::time_point now);

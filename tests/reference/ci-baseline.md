@@ -29,11 +29,11 @@ v3.3.3, SHA `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`.
 
 | Target/profile | CTest identities required | Built entrypoint checks | Coverage |
 | --- | ---: | ---: | --- |
-| Linux x64 local-preview, GUI ON | 201 | 4 | Full preview inventory; actual CLI help/preview and converter. |
-| Windows x64/MSVC legacy-windows, GUI ON | 197 | 3 | Full legacy model-free inventory; actual CLI help and converter. |
-| Linux x64 production, GUI ON | 200 | 3 | Full production model-free inventory; preview-only cached-model guard does not register. |
-| Windows x64/MSVC production, GUI ON | 197 | 3 | Full production model-free inventory; no real-model transcription. |
-| macOS production, GUI ON | 197 of 199 registered | 3 | Full applicable injected/model-free inventory, with two exact native-service exclusions below; no application setup/parity claim. |
+| Linux x64 local-preview, GUI ON | 202 | 4 | Full preview inventory; actual CLI help/preview and converter. |
+| Windows x64/MSVC legacy-windows, GUI ON | 198 | 3 | Full legacy model-free inventory; actual CLI help and converter. |
+| Linux x64 production, GUI ON | 201 | 3 | Full production model-free inventory; preview-only cached-model guard does not register. |
+| Windows x64/MSVC production, GUI ON | 198 | 3 | Full production model-free inventory; no real-model transcription. |
+| macOS Intel/Arm production, GUI ON | 198 of 200 registered | 3 | Full applicable injected/model-free inventory, with two exact native-service exclusions below; no application setup/parity claim. |
 | macOS baseline diagnostic lane | 0 application-suite tests | Diagnostic probe only | Retains independently reproduced unsupported executable location; separate from production CTest execution. |
 
 The common set has 195 identities: ten injected cancellation/recovery, five injected whisper adapter, 22 srt2txt, 34 legacy model-resolution, 20 GGML identity, 5 shared model-free production setup, 19 GGML lifecycle, 28 legacy synthetic
@@ -42,8 +42,12 @@ preprocessing, transcript, process-observation and dependency checks. POSIX adds
 two model-cache symlink tests; Linux adds the real signal/TTY process test and
 `preview_cached_models_inert`. The latter runs only the local-preview profile;
 production lanes have BUILD_TESTING ON and also perform their separate model-free
-profile checks. Current suites always include `desktop_pcm_waveform` and
-`desktop_batch_notifications`. Historical L1 Linux GUI ON/OFF counts were
+profile checks. Current suites always include `desktop_pcm_waveform`,
+`desktop_batch_notifications` and `desktop_application_journeys`. The latter
+requires four rendered injected application journeys and a 24-state capture
+matrix; the gate additionally executes native-window journeys separately from
+CTest's dummy renderer. See [desktop evidence boundaries](desktop-journeys-v1.md).
+Historical L1 Linux GUI ON/OFF counts were
 136/134; earlier L2 CLI-only Linux135/Windows131 results describe those prior
 candidates. From the GUI-only scope revision forward, no separate CLI-only
 build/test lane is required or offered. The low-level CMake option is retained
@@ -147,7 +151,7 @@ The report binds source-file hashes: `native/executable_path.cpp` has only
 Windows/Linux implementations, while the POSIX process observer uses Linux
 `/proc`. Native input/setup, actual GUI integrations, process observation and
 installed packaging remain work for the portability milestone (L6). The
-production lane separately requires 197 substantive applicable model-free
+production lane separately requires 198 substantive applicable model-free
 tests, including every injected adapter/cancellation case. A successful
 diagnostic job means the diagnostic completed, not that zero application tests
 constitute a passing macOS application suite.
@@ -158,9 +162,9 @@ constitute a passing macOS application suite.
 | `installed_process_observation` | `tests/native/installed_process_probe.cpp` reads `/proc/<pid>/task/<pid>/children`; `ProcessObservation.cmake` requires an actual spawned child to be detected/rejected. macOS has no Linux `/proc`. L6/native-extended. |
 
 These are explicit unexecuted exclusions, not passing or skipped tests. The
-gate verifies all 199 registered identities, records reason/owner/current source
+gate verifies all 200 registered identities, records reason/owner/current source
 hashes in `exclusions.json` and summary, then generates an anchored exact-name
-CTest exclusion expression and requires all 197 remaining JUnit identities to
+CTest exclusion expression and requires all 198 remaining JUnit identities to
 execute without failures/skips. Unknown, duplicate or unregistered exclusions
 fail the gate. The profile/platform selector is exercised by synthetic positive
 and negative gate cases. Any other failed test remains a failure requiring

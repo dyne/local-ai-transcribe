@@ -50,6 +50,7 @@ $record = [ordered]@{
     counts = $null; status = 'failed'; failure = $null
     applicationChecks = 0
     applicationHelpExit = $null; applicationRuntimePaths = @()
+    desktopSession = $null
     applicationRuntimeVariable = $null
     coverage = 'Full applicable model-free selection. Listed platform exclusions are not executed or passed; no inference/parity claim.'
     inference = 'None; injected runtime, synthetic media/Hub files and pinned SSG PCM fixtures only.'
@@ -118,6 +119,32 @@ try {
         if ($LASTEXITCODE -ne 0 -or (Test-Path "$Evidence/synthetic/silence.txt") -or (Get-Item "$Evidence/preview.stdout").Length -ne 0) { throw 'Built Linux preview failed or emitted a transcript.' }
         $record.applicationChecks++
     }
+    # Separate actual native-window evidence from CTest's deterministic dummy
+    # video backend. Neither route uses real models or real OS dialog answers.
+    if ($IsLinux) {
+        & bash "$PSScriptRoot/RunDesktopSession.sh" "$Build/desktop-application-test" "$Evidence/desktop-native" 1> "$Evidence/desktop-native.stdout" 2> "$Evidence/desktop-native.stderr"
+        $sessionExit = $LASTEXITCODE
+        $record.desktopSession = @{exit=$sessionExit; driver='owned Xvfb/X11'; timeoutSeconds=180}
+    } else {
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.FileName = "$Build/desktop-application-test$extension"
+        $start.UseShellExecute = $false
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $start.ArgumentList.Add("$Evidence/desktop-native")
+        $start.Environment['SDL_RENDER_DRIVER'] = 'software'
+        $process = [Diagnostics.Process]::Start($start)
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $timedOut = -not $process.WaitForExit(240000)
+        if ($timedOut) { $process.Kill($true); $process.WaitForExit() }
+        [IO.File]::WriteAllText("$Evidence/desktop-native.stdout", $stdout.GetAwaiter().GetResult())
+        [IO.File]::WriteAllText("$Evidence/desktop-native.stderr", $stderr.GetAwaiter().GetResult())
+        $sessionExit = $process.ExitCode
+        $record.desktopSession = @{exit=$sessionExit; driver='native SDL host, software renderer'; timedOut=$timedOut; timeoutSeconds=240}
+        $process.Dispose()
+    }
+    if ($sessionExit -ne 0) { throw "Native desktop journey failed or its session prerequisite is unavailable (exit $sessionExit); inspect desktop-native evidence." }
     $record.status = 'passed'
     Write-Output "Model-free CTest: $($record.counts.executed) executed, 0 failed, 0 skipped; $($excluded.Count) explicit platform exclusions; profile=$profile; GUI=$Gui."
 } catch {
@@ -138,6 +165,9 @@ try {
         New-Item -ItemType Directory -Force "$Evidence/preview-guard" | Out-Null
         Get-ChildItem "$Build/preview-guard" -File | Where-Object Extension -In @('.tsv', '.stdout', '.stderr') |
             Copy-Item -Destination "$Evidence/preview-guard"
+    }
+    if (Test-Path "$Build/desktop-application-results") {
+        Copy-Item -Recurse -LiteralPath "$Build/desktop-application-results" -Destination "$Evidence/desktop-application"
     }
     foreach ($compilerFile in Get-ChildItem "$Build/CMakeFiles/*/CMakeCXXCompiler.cmake" -File) {
         Copy-Item -LiteralPath $compilerFile.FullName -Destination "$Evidence/$($compilerFile.Directory.Name)-CMakeCXXCompiler.cmake"

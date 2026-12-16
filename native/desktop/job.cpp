@@ -91,7 +91,7 @@ void Job::log_locked(std::string_view message) {
 }
 
 void Job::start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
-                CliRuntimeFactory injected_runtime) {
+                CliRuntimeFactory injected_runtime, RuntimeProvider injected_provider) {
     if (worker_.joinable()) worker_.join();
     {
         std::lock_guard lock(mutex_);
@@ -111,8 +111,8 @@ void Job::start(std::filesystem::path input, std::filesystem::path base_dir, boo
     }
     try {
         worker_ = std::jthread([this, input = std::move(input), base_dir = std::move(base_dir), folder, format, settings,
-                                injected_runtime = std::move(injected_runtime)](std::stop_token stop) {
-            run(stop, input, base_dir, folder, format, settings, injected_runtime);
+                                injected_runtime = std::move(injected_runtime), injected_provider=std::move(injected_provider)](std::stop_token stop) {
+            run(stop, input, base_dir, folder, format, settings, injected_runtime, injected_provider);
         });
     } catch (const std::exception& error) {
         std::lock_guard lock(mutex_);
@@ -125,7 +125,7 @@ void Job::start(std::filesystem::path input, std::filesystem::path base_dir, boo
 
 void Job::run(std::stop_token stop, const std::filesystem::path& input,
               const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
-              const CliRuntimeFactory& injected_runtime) {
+              const CliRuntimeFactory& injected_runtime, const RuntimeProvider& injected_provider) {
     int status = 2;
     try {
         CliOptions options;
@@ -152,7 +152,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         options.recursive = folder;
         options.format = format;
-        options.preview = native_media_preview && !injected_runtime;
+        options.preview = native_media_preview && !injected_runtime && !injected_provider;
         BatchObserver observer;
         observer.files_found = [this](std::size_t count) {
             std::lock_guard lock(mutex_); data_.found = count;
@@ -235,7 +235,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             std::lock_guard lock(mutex_);
             data_.output_path = path_text(target);
         };
-        if constexpr (!native_media_preview)
+        if (!options.preview)
             observer.resume_duration = [](const auto& path) { return AudioReader(path).duration_seconds(); };
         observer.probe_input = [this](const auto& path) {
             {
@@ -244,7 +244,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             }
             probe_native_media(path);
         };
-        const auto factory = native_runtime_factory([&](const PreparedWindow& window) {
+        const WindowInference observe_window = [&](const PreparedWindow& window) {
             const auto& pcm = window.processed.audio;
             // Sample the post-gate signal at 12 Hz. Only the two FFTs bracketing
             // the displayed instant need to be evaluated on the render thread.
@@ -277,7 +277,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             data_.analyzed_seconds += window.source_duration_seconds;
             pending_seconds = window.source_duration_seconds;
             data_.active_end = window.start_seconds + pending_seconds;
-        }, stop);
+        };
+        const auto factory = injected_provider ? injected_provider(observe_window,stop) : native_runtime_factory(observe_window,stop);
         std::istringstream input_stream;
         DiagnosticLog sink([this](std::string_view message) {
             std::lock_guard lock(mutex_);

@@ -73,6 +73,8 @@ jobs:
             ${{ runner.temp }}/native-cli-build/ctest/*.stderr
             ${{ runner.temp }}/native-cli-build/ctest/*.txt
             ${{ runner.temp }}/native-cli-build/ctest/*.cmake
+            ${{ runner.temp }}/native-cli-build/ctest/desktop-application/
+            ${{ runner.temp }}/native-cli-build/ctest/desktop-native/
             ${{ runner.temp }}/native-cli-build/native-build-environment.json
             ${{ runner.temp }}/native-cli-build/ffmpeg/install/build-options.txt
             ${{ runner.temp }}/native-cli-build/build/CMakeCache.txt
