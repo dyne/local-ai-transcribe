@@ -67,8 +67,12 @@ bool listing(const CliOptions& options) { return lower(trim(options.runtime.devi
 const char* usage = "usage: local-ai-transcribe [-h] [-R] [-y] [--format {srt,txt}] [options] [input_paths ...]\n";
 void help(std::ostream& out, bool preview) {
     out << usage << '\n';
-    if (preview) out << "Preview local media without a model or transcript output. Inference options require Windows.\n\n";
+    if (preview) out << "Preview local media without a model or transcript output. Inference requires a production build.\n\n";
+#if TRANSCRIBE_LEGACY_OPENVINO
     else out << "Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.\n\n";
+#else
+    else out << "Production whisper.cpp CPU build. Runtime migration is pending; no model is loaded.\n\n";
+#endif
     out << R"(
 positional arguments:
   input_paths           Local media files, or directories when --recursive is set.
@@ -373,7 +377,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             if (options.runtime.model_arg || options.language)
                 return report("Model and language selection require the Windows transcriber.", {}, 2);
             if (listing(options)) {
-                errors << "Media preview has no inference devices. Transcription requires Windows.\n";
+                errors << "Media preview has no inference devices. Transcription requires a production build.\n";
                 return 0;
             }
             if (options.runtime.device_preference != default_device_preference)

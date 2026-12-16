@@ -57,7 +57,7 @@ endif()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/hub-download-versions.txt"
     "curl ${TRANSCRIBE_CURL_VERSION}\narchive SHA256 ${TRANSCRIBE_CURL_SHA256}\nJSON ${TRANSCRIBE_JSON_VERSION}\narchive SHA256 ${TRANSCRIBE_JSON_SHA256}\n${hub_crypto}\n")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hub-download-versions.txt" DESTINATION share/doc/local-ai-transcribe)
-if(WIN32)
+if(TRANSCRIBE_LEGACY_RUNTIME)
     add_executable(native-model-fetch native/model_fetch.cpp)
     target_link_libraries(native-model-fetch PRIVATE transcribe-hub)
     set_target_properties(native-model-fetch PROPERTIES CXX_EXTENSIONS OFF)

@@ -95,7 +95,7 @@ $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
 if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
 Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', "-DBUILD_TESTING=$(($BuildOnly -or $PackageOnly) ? 'OFF' : 'ON')",
-    "-DTRANSCRIBE_BUILD_GUI=$Gui",
+    '-DTRANSCRIBE_PROFILE=legacy-windows', "-DTRANSCRIBE_BUILD_GUI=$Gui",
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
     "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($env:TRANSCRIBE_RELEASE_VERSION) {

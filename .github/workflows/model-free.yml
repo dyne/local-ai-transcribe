@@ -40,12 +40,14 @@ jobs:
         run: |
           set -euo pipefail
           cmake -DDESTINATION="$RUNNER_TEMP/ffmpeg" -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
-          cmake -S . -B "$RUNNER_TEMP/preview" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DTRANSCRIBE_BUILD_GUI=${{ matrix.gui }} -DTRANSCRIBE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
+          cmake -S . -B "$RUNNER_TEMP/preview" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=local-preview -DTRANSCRIBE_BUILD_GUI=${{ matrix.gui }} -DTRANSCRIBE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
           cmake --build "$RUNNER_TEMP/preview" --parallel 2 --verbose
       - name: Require exact executed inventory and JUnit results
         shell: pwsh
         run: |
           ./tools/native/InvokeModelFreeTests.ps1 -Build "$env:RUNNER_TEMP/preview" -Evidence "$env:RUNNER_TEMP/model-free-results" -Gui '${{ matrix.gui }}' -Revision (git rev-parse HEAD)
+          cmake "-DSOURCE=$env:GITHUB_WORKSPACE" "-DBUILD=$env:RUNNER_TEMP/preview" "-DWORK=$env:RUNNER_TEMP/profile-results" -DPROFILE=local-preview -P tests/native/BuildProfile.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -64,6 +66,63 @@ jobs:
             ${{ runner.temp }}/ffmpeg/install/build-options.txt
             ${{ runner.temp }}/ctest-negative/*.log
             ${{ runner.temp }}/ctest-negative/*.xml
+            ${{ runner.temp }}/profile-results/
+  production:
+    name: Production CPU (${{ matrix.os }}, GUI ${{ matrix.gui }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-2025]
+        gui: ['ON', 'OFF']
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install Linux platform build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libgl-dev libegl-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+      - name: Ensure macOS native build tools
+        if: runner.os == 'macOS'
+        run: |
+          for tool in ninja pkg-config; do
+            if ! command -v "$tool" >/dev/null; then brew install "$tool"; fi
+          done
+      - name: Ensure Windows FFmpeg orchestration tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $missing = @('make', 'cmp', 'pkg-config') | Where-Object { -not (Test-Path "C:/msys64/usr/bin/$_.exe") }
+          if ($missing) {
+            & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build production CPU and inspect model-free staged entrypoints
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio C++ tools were not found.' }
+            Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+            Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          }
+          ./tools/native/BuildProductionProfile.ps1 -Work "$env:RUNNER_TEMP/production" -Gui '${{ matrix.gui }}' -Revision (git rev-parse HEAD)
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: production-${{ matrix.os }}-gui-${{ matrix.gui }}-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/production/evidence/
+            ${{ runner.temp }}/production/build/CMakeCache.txt
+            ${{ runner.temp }}/production/build/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ runner.temp }}/production/build/whisper-sources.txt
+            ${{ runner.temp }}/production/build/compile_commands.json
+            ${{ runner.temp }}/production/ffmpeg/install/build-options.txt
   macos-diagnostics:
     name: macOS baseline dependency diagnostics
     runs-on: macos-latest
@@ -89,7 +148,7 @@ jobs:
             ${{ runner.temp }}/macos-diagnostics/*.stderr
   required:
     name: Model-free required
-    needs: [windows, linux, macos-diagnostics]
+    needs: [windows, linux, macos-diagnostics, production]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -98,8 +157,9 @@ jobs:
           WINDOWS_RESULT: ${{ needs.windows.result }}
           LINUX_RESULT: ${{ needs.linux.result }}
           MACOS_RESULT: ${{ needs.macos-diagnostics.result }}
+          PRODUCTION_RESULT: ${{ needs.production.result }}
         run: |
-          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT"; do
+          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT" "$PRODUCTION_RESULT"; do
             if [ "$result" != success ]; then
               echo "Required model-free lane did not succeed: $result"
               exit 1

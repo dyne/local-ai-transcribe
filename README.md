@@ -335,7 +335,7 @@ For Windows CMake builds, acquire the SDK with `cmake/AcquireNativeSDK.cmake`,
 `NATIVE_SDK_DESTINATION`. Run `cmake -DDESTINATION=<absolute-prefix>
 -P cmake/BuildFFmpeg.cmake`, then configure with
 `CMAKE_PREFIX_PATH=<sdk>/runtime/cmake;<ffmpeg>/install`,
-`TRANSCRIBE_NATIVE_SDK_ROOT=<sdk>` and
+`TRANSCRIBE_PROFILE=legacy-windows`, `TRANSCRIBE_NATIVE_SDK_ROOT=<sdk>` and
 `TRANSCRIBE_FFMPEG_ROOT=<ffmpeg>/install`. Use `-DBUILD_TESTING=OFF` for a
 compile-only build. Build with `cmake --build <build> --parallel 2 --verbose`.
 Enable the ccache compiler launcher when available. `make build`, `make test`
@@ -350,7 +350,7 @@ build requires no OpenVINO SDK, OpenCL loader, or model.
 
 ```sh
 cmake -DDESTINATION="$PWD/build/ffmpeg" -P cmake/BuildFFmpeg.cmake
-cmake -S . -B build/preview -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build/preview -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRANSCRIBE_PROFILE=local-preview \
   -DTRANSCRIBE_FFMPEG_ROOT="$PWD/build/ffmpeg/install" -DBUILD_TESTING=OFF
 cmake --build build/preview --parallel 2
 ./build/preview/local-ai-transcribe
@@ -363,6 +363,26 @@ files and run independently of the app. Use `-DTRANSCRIBE_BUILD_GUI=OFF` for a
 terminal-only build.
 
 ### Windows release validation
+
+CMake also provides named `local-preview` and `production` presets.
+`local-preview` is the default profile on every host and excludes whisper.cpp,
+ggml, OpenVINO and the model-fetch executable. Tests may build a synthetic
+loopback Hub transport; `BUILD_TESTING=OFF` excludes that transport too.
+Select production explicitly with `cmake --preset production` and supply the
+pinned FFmpeg prefix and ccache compiler launchers as above. Use separate build
+directories when switching profiles.
+
+The interim production CPU profile links verified whisper.cpp source at
+`96ec4d9823e9d0211944172da35f9f29134af990`; it launches help but refuses model
+initialization until the shared runtime migration. It is not a usable
+transcriber yet. The existing Windows build/package script explicitly uses
+`legacy-windows` and preserves its migration behavior. Production CI compiles
+GUI-on/CLI-only on Linux, macOS and Windows and checks target graphs, staged help
+and content with an explicit codec-library environment. These checks do not
+qualify relocatable packages or macOS application parity.
+
+The [source and advisory record](tests/reference/build-profiles.md) records the
+pin, current security limitations and exact profile checks.
 
 The repository contains source only. The versioned
 [behavior and quality oracle](tests/reference/behavior-v1.md) records the

@@ -1,7 +1,10 @@
 #include "native_job.hpp"
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
 #include "openvino_runtime.hpp"
 #include <openvino/genai/streamer_base.hpp>
+#endif
+#if !TRANSCRIBE_LOCAL_PREVIEW && !TRANSCRIBE_LEGACY_OPENVINO
+#include <whisper.h>
 #endif
 
 #include <algorithm>
@@ -10,7 +13,7 @@
 
 namespace transcribe {
 namespace {
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
 // Whisper already returns the final decoded text. Its streamer is needed only
 // to notice cancellation, so consume token IDs without detokenizing them again.
 class CancellationStreamer final : public ov::genai::StreamerBase {
@@ -29,14 +32,14 @@ private:
 #endif
 FileResponse transcribe_file(const std::filesystem::path& path,
     const CliOptions& options, FilePreprocessor& preprocessor,
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
     const NativeWhisperRuntime& runtime, const CueConsumer& emit,
 #endif
     const RuntimeLogger& logger, const WindowProgress& progress, const StageObserver& stage,
     const WindowInference& observe_window, std::stop_token stop) {
     const auto cancelled = [&] { return interruption_requested() || stop.stop_requested(); };
     const auto check = [&] { if (cancelled()) throw Interrupted(); };
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
     bool emitted = false;
     ov::genai::StreamerVariant cancellation = std::make_shared<CancellationStreamer>(stop);
 #endif
@@ -65,7 +68,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
             const auto window = preprocessor.process(chunk);
             check();
             if (observe_window) observe_window(window);
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
             if (!window.processed.audio.empty()) {
                 check(); code = 5; reason = "Transcription failed."; stage("inference");
                 auto& pipe = *runtime.pipe;
@@ -95,7 +98,7 @@ FileResponse transcribe_file(const std::filesystem::path& path,
         if (code == 5) return {code, reason, {std::string("Runtime error: ") + error.what(), "Ensure OpenVINO runtime, drivers, and model export are compatible."}};
         return {code, reason, {error.what()}};
     }
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
     return (emitted || options.resume_seconds > 0) ? FileResponse{} : FileResponse{2, "No speech detected.", {}};
 #else
     return {};
@@ -110,7 +113,7 @@ void probe_native_media(const std::filesystem::path& path) {
 }
 
 CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::stop_token stop) {
-#ifdef _WIN32
+#if TRANSCRIBE_LEGACY_OPENVINO
     return [observe_window = std::move(observe_window), stop](const CliOptions& options,
                   const RuntimeLogger& logger, const PreparationStarted& preparing) {
         const auto check = [&] {
@@ -140,7 +143,7 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
                                        stage, observe_window, stop);
             }, runtime->setup.model.repo_id.value_or(path_text(runtime->setup.model.path.filename()))};
     };
-#else
+#elif TRANSCRIBE_LOCAL_PREVIEW
     return [observe_window = std::move(observe_window), stop](const CliOptions& options,
                     const RuntimeLogger& logger, const PreparationStarted&) {
         if (!options.preview) throw std::invalid_argument("This build requires model-free media preview.");
@@ -148,6 +151,13 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
                     auto& preprocessor, const auto&, const auto& progress, const auto& stage) {
             return transcribe_file(path, opts, preprocessor, logger, progress, stage, observe_window, stop);
         }};
+    };
+#else
+    // L2 establishes the linked dependency boundary. The shared engine adapter
+    // follows in L3; never impersonate a preview or initialize weights here.
+    return [](const CliOptions&, const RuntimeLogger& logger, const PreparationStarted&) -> CliRuntime {
+        if (logger) logger(std::string("whisper.cpp ") + whisper_version());
+        throw std::runtime_error("Production whisper.cpp runtime migration is pending; no model was loaded.");
     };
 #endif
 }

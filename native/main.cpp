@@ -16,7 +16,9 @@ int entry(const std::vector<std::string>& arguments) {
     if (arguments.empty()) return transcribe::desktop::run_desktop();
 #endif
     std::filesystem::path base_dir;
-    try { base_dir = transcribe::executable_path().parent_path(); }
+    // Help needs no executable-location service, media, model or runtime.
+    const bool help_only = arguments.size() == 1 && (arguments.front() == "--help" || arguments.front() == "-h");
+    try { if (!help_only) base_dir = transcribe::executable_path().parent_path(); }
     catch (const std::exception& error) {
         std::cerr << "Error: " << error.what() << '\n';
         return 2;

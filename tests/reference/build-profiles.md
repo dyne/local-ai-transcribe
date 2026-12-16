@@ -1,0 +1,63 @@
+# Build profile boundary
+
+The default is `TRANSCRIBE_PROFILE=local-preview` on every OS. The named
+`local-preview` and `production` configure/build presets use separate trees.
+`production` is explicit and CPU-only at this milestone. `legacy-windows`
+preserves the previous OpenVINO runtime and package entrypoint, selected
+explicitly by BuildAndPackage.ps1. OS conditions still select filesystem,
+terminal, picker, TLS and DLL services.
+
+Preview neither fetches nor links whisper.cpp, ggml or OpenVINO and does not
+build native-model-fetch, including on Windows. The existing CliRuntimeFactory
+and CliRuntime remain the injected execution seam. Production links whisper
+statically and uses whisper_version only when its interim factory is requested;
+it then refuses setup before any model initialization. Shared real engine
+integration is a later milestone. No model or cache can turn preview into
+production. Cached-model adversarial validation remains the next checkpoint.
+
+## Source and advisory observation
+
+On 2026-12-16 UTC, the upstream codeload archive was available for whisper.cpp
+v1.9.6 commit `96ec4d9823e9d0211944172da35f9f29134af990`.
+Archive SHA256:
+`4d46e659151f31535b3947e322a58b0c604d3cbe93dfb284294e989a19d25ad7`.
+CMake requires this hash. Source, weights and fixtures have separate identities.
+Server, upstream examples/tests/downloader, CoreML/OpenVINO and accelerator
+backends are disabled. GGML_NATIVE is OFF; no application-wide host ISA flag is
+added.
+
+The upstream repository advisory page listed no published maintainer advisories,
+but that is not a clean vulnerability result. The
+[GitHub advisory GHSA-wvfj-wp4h-3vf2](https://github.com/advisories/GHSA-wvfj-wp4h-3vf2)
+and [Debian CVE-2026-150756 record](https://security-tracker.debian.org/tracker/CVE-2026-150756)
+report an offset_t out-of-bounds read through v1.9.6 in whisper_encode_internal,
+described through whisper-server; a patched version is unknown. The shared
+library contains this function even though the server is disabled. This
+milestone performs no model initialization or inference. Before integrating
+inference, assess the API path and offset bounds and refresh upstream fixes.
+Do not treat disabled server targets as proof the library is unaffected.
+No inference/parity or release qualification is established.
+
+## Automated coverage
+
+The inherited exact Linux preview and legacy Windows model-free inventories
+and macOS baseline diagnostics remain required. Production adds six CPU lanes:
+Linux/macOS/Windows, each GUI ON/OFF. BUILD_TESTING is OFF in these production
+lanes; they do not represent a full application-suite pass. Each runs
+BuildProductionProfile.ps1 and tests/native/BuildProfile.cmake:
+
+1. Inspect the graph for whisper/ggml-cpu and absence of legacy runtime,
+   model-fetch/server/upstream CLI targets.
+2. Launch staged application --help with production identity.
+3. Launch staged srt2txt --help.
+4. Inspect the staged file inventory for weights, Python and inference tools.
+
+The Linux preview lanes run the same four checks with a forbidden production
+graph and preview help identity. Capture graph, inventory, stdout/stderr,
+source SHA, toolchain/cache, FFmpeg and whisper source identities.
+Staged launches use the explicit FFmpeg runtime prefix; relocatable archive
+qualification remains a later packaging gate. macOS executable-location and
+Linux /proc sampling blockers remain documented by the unchanged baseline
+diagnostic; successful help does not resolve them or qualify other app flows.
+All model weights, real transcription and accelerator checks remain exclusively
+human-owned after terminal review.

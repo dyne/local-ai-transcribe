@@ -3,8 +3,11 @@
 ## Supported platforms
 
 This repository builds **local-ai-transcribe**, a C++20 desktop and command-line
-application, and its native `srt2txt` companion. **Windows x64 is the production
-target and the only platform that runs Whisper inference or downloads models.**
+application, and its native `srt2txt` companion. CMake's `TRANSCRIBE_PROFILE`
+selects inference independently of the host OS. `local-preview` is the default
+on all hosts; `production` explicitly builds pinned whisper.cpp CPU.
+`legacy-windows` retains the existing Windows x64 OpenVINO entrypoint during
+migration; `BuildAndPackage.ps1` selects it explicitly.
 The human validates real transcripts and device behavior after terminal review,
 against the reviewed SHA and exact artifacts.
 
@@ -15,9 +18,9 @@ Preview checks destination access with a temporary file, cleans it up, and
 leaves existing or prospective transcripts untouched. The standalone
 `srt2txt` converter still works on both platforms.
 
-Keep the platform boundary in CMake and `native/native_job.cpp`. Linux
+Keep the profile boundary in CMake and `native/native_job.cpp`. Preview
 configuration must work without the OpenVINO SDK and must omit the production
-model-fetch executable. The Linux app must reject model and device selection
+model-fetch executable. The preview app must reject model and device selection
 and must never construct an inference pipeline, download a model, or emit a
 transcript. Independent output tests use injected cues. The Hub tests use
 synthetic files over loopback HTTP and reject non-loopback redirects on Linux.
@@ -71,7 +74,9 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
 - Configure, compile, test, profile and package native delivery without Python.
   Use the pinned native SDK and source dependencies; no Python SDK extraction,
   model conversion, embedded interpreter or Python helper process is permitted.
-- Keep inference on OpenVINO GenAI and audio mono float32 at 16000 Hz.
+- Preserve OpenVINO GenAI behavior in `legacy-windows`; production whisper.cpp
+  runtime integration follows the profile boundary milestone. Keep audio mono
+  float32 at 16000 Hz. The interim production factory refuses model initialization.
 - Always use Whisper's `transcribe` task; do not expose translation options.
 - `-R` / `--recursive` takes directories and discovers eligible media recursively,
   with case-insensitive extensions and no duplicate paths from overlapping roots.
@@ -145,6 +150,12 @@ macOS baseline diagnostics. Windows reuses `native-preprocessing.yml` with
 `BuildAndPackage.ps1 -TestOnly`, `BUILD_TESTING=ON` and the selected `-Gui`.
 `-TestOnly` returns after the model-free gate, before packaging or NPU validation.
 `-BuildOnly` remains an explicit compile-only tool, not a passing test result.
+The model-free workflow also requires production CPU GUI-on/CLI-only builds
+on Linux, macOS and Windows. These invoke `BuildProductionProfile.ps1` and
+`tests/native/BuildProfile.cmake` for graph/library, staged-help and content
+inspection only. They load no model. Their explicit FFmpeg search environment
+does not establish relocatable packaging or resolve macOS application blockers;
+the original macOS baseline diagnostic remains required.
 On pushes to main and manual release-workflow dispatch, reuse the Windows build
 with mutually exclusive `-PackageOnly`. Build `native-package`, stamp the exact
 checkout SHA, and retain the Windows ZIP plus checksum in one SHA-named workflow

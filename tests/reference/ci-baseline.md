@@ -3,7 +3,13 @@
 `model-free.yml` runs for pull requests, pushes to main/port/whisper-cpp, and
 manual dispatch. It calls the reusable Windows workflow and requires Linux
 GUI-on/CLI-only suites plus macOS dependency diagnostics. The final **Model-free
-required** status rejects failed, skipped or cancelled lanes. Repository branch
+required** status rejects failed, skipped or cancelled lanes.
+The profile boundary adds six required production CPU compilation/staged-help
+lanes (three OSes, GUI ON/OFF), without replacing any baseline inventory or macOS
+diagnostic. Their model-free scope and pending runtime/security qualifications
+are recorded in [build-profiles.md](build-profiles.md).
+
+Repository branch
 protection must require that status to enforce it on merges; this implementation
 does not modify repository settings. The old Windows compile-only PR trigger is
 replaced by the model-free caller; release package-only behavior stays separate.
