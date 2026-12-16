@@ -37,7 +37,7 @@ void wav(const fs::path& path, bool silence = false) {
 }
 void clean(const fs::path& root) {
     for (const auto& entry : fs::recursive_directory_iterator(root))
-        require(!entry.path().filename().string().starts_with(".transcribe-"), "staging file leaked");
+        require(!entry.path().filename().generic_u8string().starts_with(u8".transcribe-"), "staging file leaked");
 }
 struct Probe {
     int created = 0, destroyed = 0, begun = 0, ended = 0, active = 0, calls = 0, abort_seen = 0;

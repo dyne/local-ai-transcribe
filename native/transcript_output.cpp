@@ -246,6 +246,17 @@ void TranscriptOutput::commit() {
     impl_->output.flush();
     if (!impl_->output) throw std::runtime_error("Output write failed.");
     if (impl_->buffer.close() != 0) throw std::system_error(errno, std::generic_category(), "Cannot close output");
+#ifdef _WIN32
+    // Legacy Windows replacement cannot replace a target with our writable
+    // prefix handle still open, even when that handle permits delete sharing.
+    // Keep it locked throughout staging, then close and revalidate the target
+    // immediately before the atomic replacement.
+    if (impl_->prefix_lock) {
+        if (impl_->prefix_lock->close() != 0)
+            throw std::system_error(errno, std::generic_category(), "Cannot close transcript prefix");
+        impl_->prefix_lock.reset();
+    }
+#endif
     if (impl_->prefix_stamp && output_stamp(impl_->target) != *impl_->prefix_stamp)
         throw std::runtime_error("Transcript changed during resume. Original kept.");
     if (impl_->validate_prefix) impl_->validate_prefix();

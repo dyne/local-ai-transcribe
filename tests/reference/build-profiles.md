@@ -130,7 +130,11 @@ Explicit overwrite choices retain precedence.
 
 Resume copies the verified prefix into a same-directory staging file under the
 existing file lock, checking cancellation every 64 KiB. Header patches and new
-cues affect only staging until commit. Output fingerprints are checked again
+cues affect only staging until commit. On Windows the writable prefix handle
+is closed after staging and before final identity validation/replacement;
+delete sharing alone does not permit the legacy rename API to replace an open
+target ([Windows rename rules](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information)).
+POSIX keeps its advisory lock through the rename. Output fingerprints are checked again
 before replacement and source identity remains bound to the checkpoint, so a failed stream, cancelled copy or changed target
 cannot publish a partial cue over the original prefix. Ordinary failures of an
 explicit replacement keep the previous target. Resumable decode/inference
