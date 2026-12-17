@@ -22,6 +22,11 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <libproc.h>
+#include <cerrno>
+#include <limits>
+#endif
 #endif
 
 namespace {
@@ -149,6 +154,35 @@ int run(const std::vector<std::string>& args) {
     int status=0;struct rusage usage{};
     for(;;){
         ++samples;
+#ifdef __APPLE__
+        std::vector<pid_t> descendants(64);
+        int bytes=0;
+        for(;;) {
+            errno=0;
+            bytes=proc_listpids(PROC_PPID_ONLY,static_cast<std::uint32_t>(pid),descendants.data(),static_cast<int>(descendants.size()*sizeof(pid_t)));
+            if(bytes<0 || static_cast<std::size_t>(bytes)<descendants.size()*sizeof(pid_t))break;
+            if(descendants.size()>=65536)throw std::runtime_error("Child process snapshot exceeds observation bound");
+            descendants.resize(descendants.size()*2);
+        }
+        if(bytes<=0 && errno && errno!=ESRCH)child_unknowns.insert("Cannot enumerate macOS children: "+std::to_string(errno));
+        for(int i=0;i<bytes/static_cast<int>(sizeof(pid_t));++i) {
+            char executable[PROC_PIDPATHINFO_MAXSIZE]{};
+            const auto child=descendants[static_cast<std::size_t>(i)];
+            children.insert(proc_pidpath(child,executable,sizeof(executable))>0?executable:"unresolved child "+std::to_string(child));
+        }
+        proc_taskinfo task{};
+        if(proc_pidinfo(pid,PROC_PIDTASKINFO,0,&task,sizeof(task))==sizeof(task))
+            peak=std::max(peak,static_cast<std::uint64_t>(task.pti_resident_size));
+        std::uint64_t address=0;
+        for(;;) {
+            proc_regionwithpathinfo region{};
+            if(proc_pidinfo(pid,PROC_PIDREGIONPATHINFO,address,&region,sizeof(region))!=sizeof(region))break;
+            if(region.prp_vip.vip_path[0])modules.insert(region.prp_vip.vip_path);
+            const auto start=region.prp_prinfo.pri_address,size=region.prp_prinfo.pri_size;
+            if(!size || start>std::numeric_limits<std::uint64_t>::max()-size || start+size<=address)break;
+            address=start+size;
+        }
+#else
         const auto root="/proc/"+std::to_string(pid);
         std::ifstream maps(root+"/maps");std::string line;
         while(std::getline(maps,line)){const auto slash=line.find('/');if(slash!=std::string::npos)modules.insert(line.substr(slash));}
@@ -156,8 +190,16 @@ int run(const std::vector<std::string>& args) {
         while(std::getline(stat,line))if(line.starts_with("VmHWM:")){std::istringstream input(line.substr(6));std::uint64_t kib=0;input>>kib;peak=std::max(peak,kib*1024);}
         std::ifstream descendants(root+"/task/"+std::to_string(pid)+"/children");int child;
         while(descendants>>child){std::error_code error;const auto executable=fs::read_symlink("/proc/"+std::to_string(child)+"/exe",error);children.insert(error?"unresolved child "+std::to_string(child):text(executable));}
+#endif
         const auto result=wait4(pid,&status,WNOHANG,&usage);
-        if(result==pid){peak=std::max(peak,static_cast<std::uint64_t>(usage.ru_maxrss)*1024);break;}
+        if(result==pid){
+#ifdef __APPLE__
+            peak=std::max(peak,static_cast<std::uint64_t>(usage.ru_maxrss));
+#else
+            peak=std::max(peak,static_cast<std::uint64_t>(usage.ru_maxrss)*1024);
+#endif
+            break;
+        }
         if(result<0)throw std::runtime_error("wait4 failed");
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

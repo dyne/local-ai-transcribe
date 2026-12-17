@@ -1,4 +1,4 @@
-name: Windows release
+name: Desktop release readiness
 
 on:
   pull_request:
@@ -52,35 +52,20 @@ jobs:
           BUMP: ${{ steps.semver.outputs.bump }}
         run: bash tools/native/ReleaseVersion.sh resolve "$BASELINE" "$RETRY" "$CURRENT" "$NEXT" "$BUMP"
 
-  windows-package:
-    name: Windows release archive
+  qualification:
+    name: Exact desktop release candidate
     needs: version
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
-    uses: ./.github/workflows/native-preprocessing.yml
+    uses: ./.github/workflows/model-free.yml
     with:
-      package: true
       release_version: ${{ needs.version.outputs.version }}
-
-  publish:
-    name: Publish Windows release
-    needs: [version, windows-package]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
-    runs-on: windows-2025
     permissions:
-      contents: write
+      contents: read
+      actions: read
+  held:
+    name: Public release held for post-review human qualification
+    needs: [version, qualification]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6.0.2
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@v7
-        with:
-          name: local-ai-transcribe-windows-x64-${{ github.sha }}
-          path: ${{ runner.temp }}/windows-release-artifact
-      - name: Verify and publish the exact Windows archive
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          ./tools/native/PublishWindowsRelease.ps1 -Repository $env:GITHUB_REPOSITORY -Version $env:RELEASE_VERSION -Revision $env:GITHUB_SHA -ArtifactDirectory "$env:RUNNER_TEMP/windows-release-artifact"
+      - run: echo 'No publication authority in this workflow. Retain the exact release-evidence bundle; terminal review, post-review human qualification and separate explicit release authorization remain required.'

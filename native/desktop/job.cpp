@@ -90,7 +90,8 @@ void Job::log_locked(std::string_view message) {
     messages_.push_back({elapsed, std::string(message.substr(0, 4096))});
 }
 
-void Job::start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings) {
+void Job::start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
+                CliRuntimeFactory injected_runtime, RuntimeProvider injected_provider) {
     if (worker_.joinable()) worker_.join();
     {
         std::lock_guard lock(mutex_);
@@ -109,8 +110,9 @@ void Job::start(std::filesystem::path input, std::filesystem::path base_dir, boo
                    " s, silence detection and denoising " + (settings.silence_detect ? "on" : "off"));
     }
     try {
-        worker_ = std::jthread([this, input = std::move(input), base_dir = std::move(base_dir), folder, format, settings](std::stop_token stop) {
-            run(stop, input, base_dir, folder, format, settings);
+        worker_ = std::jthread([this, input = std::move(input), base_dir = std::move(base_dir), folder, format, settings,
+                                injected_runtime = std::move(injected_runtime), injected_provider=std::move(injected_provider)](std::stop_token stop) {
+            run(stop, input, base_dir, folder, format, settings, injected_runtime, injected_provider);
         });
     } catch (const std::exception& error) {
         std::lock_guard lock(mutex_);
@@ -122,7 +124,8 @@ void Job::start(std::filesystem::path input, std::filesystem::path base_dir, boo
 }
 
 void Job::run(std::stop_token stop, const std::filesystem::path& input,
-              const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings) {
+              const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
+              const CliRuntimeFactory& injected_runtime, const RuntimeProvider& injected_provider) {
     int status = 2;
     try {
         CliOptions options;
@@ -144,12 +147,12 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         options.runtime.base_dir = base_dir;
         options.runtime.on_model_selected = [this](auto device, auto model) {
             std::lock_guard lock(mutex_);
-            data_.device = device;
-            data_.model = model;
+            data_.activity = "Model attempt: " + std::string(model) + " (" + std::string(device) + ")";
+            log_locked(data_.activity);
         };
         options.recursive = folder;
         options.format = format;
-        options.preview = native_media_preview;
+        options.preview = native_media_preview && !injected_runtime && !injected_provider;
         BatchObserver observer;
         observer.files_found = [this](std::size_t count) {
             std::lock_guard lock(mutex_); data_.found = count;
@@ -192,12 +195,19 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             const auto now = std::chrono::steady_clock::now();
             check_pace_locked(now);
             pace_.end(now);
-            if (name == "inference" && data_.device == "NPU") pace_.begin(pending_seconds, now);
+            if (name == "inference" && data_.device == "NPU" && pending_seconds > 0) pace_.begin(pending_seconds, now);
             if (data_.stage != name) data_.activity.clear();
             data_.stage = name;
         };
         observer.device = [this](auto name) {
-            std::lock_guard lock(mutex_); data_.device = name;
+            std::lock_guard lock(mutex_);
+            data_.activity = "Preparing device: " + std::string(name);
+            log_locked(data_.activity);
+        };
+        observer.runtime_ready = [this](auto device, auto model) {
+            std::lock_guard lock(mutex_);
+            data_.device = device;
+            data_.model = model;
         };
         observer.error = [this](auto message) {
             std::lock_guard lock(mutex_); data_.error = message;
@@ -225,7 +235,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             std::lock_guard lock(mutex_);
             data_.output_path = path_text(target);
         };
-        if constexpr (!native_media_preview)
+        if (!options.preview)
             observer.resume_duration = [](const auto& path) { return AudioReader(path).duration_seconds(); };
         observer.probe_input = [this](const auto& path) {
             {
@@ -234,7 +244,7 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             }
             probe_native_media(path);
         };
-        const auto factory = native_runtime_factory([&](const PreparedWindow& window) {
+        const WindowInference observe_window = [&](const PreparedWindow& window) {
             const auto& pcm = window.processed.audio;
             // Sample the post-gate signal at 12 Hz. Only the two FFTs bracketing
             // the displayed instant need to be evaluated on the render thread.
@@ -267,14 +277,16 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
             data_.analyzed_seconds += window.source_duration_seconds;
             pending_seconds = window.source_duration_seconds;
             data_.active_end = window.start_seconds + pending_seconds;
-        }, stop);
+        };
+        const auto factory = injected_provider ? injected_provider(observe_window,stop) : native_runtime_factory(observe_window,stop);
         std::istringstream input_stream;
         DiagnosticLog sink([this](std::string_view message) {
             std::lock_guard lock(mutex_);
             log_locked(message);
         });
         std::ostream diagnostics(&sink);
-        status = run_batch(std::move(options), factory, input_stream, diagnostics, false, false, observer, stop, true);
+        status = run_batch(std::move(options), injected_runtime ? injected_runtime : factory,
+                           input_stream, diagnostics, false, false, observer, stop, true);
         record_stage();
         std::ostringstream timing;
         timing << "Run timing (seconds)" << std::fixed << std::setprecision(2);

@@ -3,10 +3,12 @@
 #include "desktop/waveform.hpp"
 #include "native_job.hpp"
 #include "resume.hpp"
+#include "checkpoint_time.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <numbers>
 #include <sstream>
@@ -81,12 +83,17 @@ void batch_contract(const fs::path& root) {
             emit({.25, 1.5, "Text from test audio"});
             progress(3., 3.);
             return FileResponse{};
-        }};
+        }, "large-v3-turbo"};
     };
     CliOptions options;
     options.inputs = {root};
     options.recursive = true;
     options.format = TranscriptFormat::txt;
+    std::string selected_model;
+    options.runtime.on_model_selected = [&](auto device, auto model) {
+        require(device == "CPU", "resolved desktop device");
+        selected_model = model;
+    };
     std::size_t discovered = 0, skipped = 0, saved = 0, cues = 0;
     std::vector<std::string> model_activity;
     std::vector<double> seconds;
@@ -103,6 +110,10 @@ void batch_contract(const fs::path& root) {
         seconds.push_back(value);
     };
     require(run_batch(options, factory, input, errors, false, false, observer, {}, true) == 0, "batch failed");
+    require(selected_model == "large-v3-turbo" &&
+            errors.str().find("Selected model: large-v3-turbo") != std::string::npos &&
+            errors.str().find("Using model: fixture") != std::string::npos,
+            "shared CLI/desktop selected identity and path");
     require(discovered == 2 && setups == 1 && skipped == 1 && saved == 1 && cues == 1, "incorrect UI counts");
     require(seconds == std::vector{0., 3.}, "incorrect progress sequence");
     require(model_activity == std::vector<std::string>{"Using cached model", "Done"},
@@ -113,7 +124,7 @@ void batch_contract(const fs::path& root) {
     std::ifstream written(root / "nested" / "new.txt");
     std::string generated{std::istreambuf_iterator<char>(written),{}};
     require(generated.starts_with("# Transcription of new.WAV - 00:00:03.000") &&
-            generated.find(" - Model: fixture (CPU)") != std::string::npos &&
+            generated.find(" - Model: large-v3-turbo (CPU)") != std::string::npos &&
             generated.ends_with("\n\nText from test audio\n"), "TXT header or text differs");
 
     const auto cancelled = root / "cancel.wav";
@@ -162,6 +173,21 @@ void batch_contract(const fs::path& root) {
         require(!file.path().filename().string().starts_with(".transcribe-"), "preflight left a temporary transcript");
 }
 void resume_contract(const fs::path& root) {
+    using detail::checkpoint_ticks;
+    using detail::same_checkpoint_ticks;
+    require(checkpoint_ticks(std::numeric_limits<std::int64_t>::min()) == "-9223372036854775808" &&
+            checkpoint_ticks(std::numeric_limits<std::int64_t>::max()) == "9223372036854775807" &&
+            checkpoint_ticks(0) == "0", "signed file clock decimal format");
+    require(same_checkpoint_ticks("+00123", "123") && same_checkpoint_ticks("-00123", "-123") &&
+            same_checkpoint_ticks("-000", "0") && !same_checkpoint_ticks("123x", "123") &&
+            !same_checkpoint_ticks("-", "0") && !same_checkpoint_ticks("124", "123") &&
+            !same_checkpoint_ticks("18446744073709551616", "0"), "file clock tick validation");
+#ifdef __SIZEOF_INT128__
+    __extension__ typedef __int128 WideTick;
+    require(checkpoint_ticks(std::numeric_limits<WideTick>::min()) == "-170141183460469231731687303715884105728" &&
+            checkpoint_ticks(std::numeric_limits<WideTick>::max()) == "170141183460469231731687303715884105727",
+            "wide file clock decimal format");
+#endif
     fs::create_directories(root);
     for (const auto format : {TranscriptFormat::srt, TranscriptFormat::txt}) {
         const auto media = root / (format == TranscriptFormat::srt ? "s.wav" : "t.wav");
@@ -198,6 +224,35 @@ void resume_contract(const fs::path& root) {
         require(run() == 130 && fs::is_regular_file(target), "Stop lost the partial transcript");
         const auto partial = find_resume(media,target,format,3.,[]{});
         require(partial && partial->seconds == 1. && partial->cues == 1 && !partial->complete, "invalid checkpoint");
+        const auto sidecar = checkpoint_path(target);
+        std::ifstream saved(sidecar,std::ios::binary);
+        const std::string original_state(std::istreambuf_iterator<char>(saved), {});
+        saved.close();
+        std::istringstream fields(original_state);
+        std::vector<std::string> tokens;
+        for (std::string value; fields >> value;) tokens.push_back(std::move(value));
+        require(tokens.size() == 11, "checkpoint wire format changed");
+        const auto rewrite = [&] {
+            std::ofstream file(sidecar,std::ios::binary);
+            for (const auto& value : tokens) file << value << ' ';
+            file << '\n';
+        };
+        const auto original_ticks = tokens[2];
+        for (const auto* invalid : {"not-ticks", "170141183460469231731687303715884105728"}) {
+            tokens[2] = invalid;
+            rewrite();
+            require(!find_resume(media,target,format,3.,[]{}), "invalid checkpoint ticks accepted");
+        }
+        tokens[2] = original_ticks.starts_with('-') ? "-000" + original_ticks.substr(1) : "+000" + original_ticks;
+        rewrite();
+        require(bool(find_resume(media,target,format,3.,[]{})), "equivalent decimal ticks rejected");
+        std::ofstream(sidecar,std::ios::binary) << original_state;
+        auto moved = media;
+        moved += ".moved.wav";
+        fs::rename(media, moved);
+        require(!find_resume(moved,target,format,3.,[]{}), "moved media checkpoint accepted");
+        fs::rename(moved, media);
+        require(bool(find_resume(media,target,format,3.,[]{})), "restored media checkpoint rejected");
         if (format == TranscriptFormat::txt) {
             fs::remove(checkpoint_path(target));
             const auto imported = find_resume(media,target,format,3.,[]{});
@@ -223,8 +278,16 @@ void resume_contract(const fs::path& root) {
         require(!find_resume(media,target,format,3.,[]{}), "stale source checkpoint accepted");
         fs::remove(checkpoint_path(target));
         if (format == TranscriptFormat::srt) {
-            std::ofstream(target) << "1\n00:00:00,000 --> 00:00:01,000\nFirst";
+            // Exact LF expectations need a binary fixture on Windows too.
+            std::ofstream(target,std::ios::binary) << "1\n00:00:00,000 --> 00:00:01,000\nFirst";
             require(run() == 0 && resumed == 1. && read() == expected, "imported SRT boundary or numbering");
+            fs::remove(checkpoint_path(target));
+            const std::string crlf_prefix = "1\r\n00:00:00,000 --> 00:00:01,000\r\nFirst";
+            std::ofstream(target,std::ios::binary) << crlf_prefix;
+            resumed = -1;
+            require(run() == 0 && resumed == 1. &&
+                    read() == crlf_prefix + "\n\n2\n00:00:01,000 --> 00:00:03,000\nSecond\n\n",
+                    "CRLF import changed prefix bytes or resumed numbering");
             fs::remove(checkpoint_path(target));
             for (const auto* end : {"999999:59:59,999","00:00:04,000","-1:00:00,000","00:99:00,000"}) {
                 std::ofstream(target) << "1\n00:00:00,000 --> " << end << "\nFirst\n";
@@ -243,6 +306,83 @@ void resume_contract(const fs::path& root) {
             std::ofstream(target) << "Different text";
             require(run() != 0 && read() == "Different text", "unverified TXT changed");
         }
+    }
+}
+
+void confirmed_engine_contract(const fs::path& root) {
+    using namespace std::chrono_literals;
+    fs::create_directories(root);
+    // Both waits are bounded. Release on every assertion/error before Job's
+    // joining destructor, so a failed precondition cannot strand its worker.
+    struct Gate {
+        std::promise<void> entered, release;
+        std::shared_future<void> released = release.get_future().share();
+        bool opened = false;
+        void open() { if (!opened) { opened=true;release.set_value(); } }
+        ~Gate() { open(); }
+    };
+    for (const auto* outcome : {"fallback", "failed", "stopped"}) {
+        const auto media=root/(std::string(outcome)+".wav");
+        constexpr std::array<unsigned char,44> header{
+            'R','I','F','F',164,2,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,
+            1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0,'d','a','t','a',128,2,0,0};
+        { std::ofstream out(media,std::ios::binary);
+          out.write(reinterpret_cast<const char*>(header.data()),header.size());
+          const std::array<char,640> silence{};out.write(silence.data(),silence.size()); }
+        Gate gate;
+        auto entered=gate.entered.get_future();
+        std::vector<std::string> attempts;
+        Job job;
+        struct ReleaseBeforeJoin { Gate& gate; ~ReleaseBeforeJoin() { gate.open(); } } cleanup{gate};
+        const CliRuntimeFactory factory=[&](const CliOptions& options,const RuntimeLogger& log,const PreparationStarted& preparing) {
+            const auto setup=prepare_whisper_runtime(options.runtime,[]{return std::vector<std::string>{"NPU","GPU","CPU"};},
+                [&](const auto&) { return ModelArtifact{root/"synthetic-model","fixture",{}}; },
+                [&](const PipelineAttempt& attempt) {
+                    attempts.push_back(attempt.device);
+                    const auto tentative=job.snapshot();
+                    require(tentative.device.empty() && tentative.model.empty(),"preparation exposed a confirmed desktop engine");
+                    if(attempts.size()==1) {
+                        gate.entered.set_value();
+                        require(gate.released.wait_for(5s)==std::future_status::ready,"fixture release timed out");
+                    }
+                    if(std::string_view(outcome)=="failed" ||
+                        (std::string_view(outcome)=="fallback" && attempt.device=="NPU"))
+                        throw std::runtime_error("synthetic initialization failure");
+                },[&](auto){return path_text(root);},[](const auto&){},log,
+                [&](const PipelineEvent& event){
+                    if(!event.error) { preparing(event.attempt.device);log("Loading synthetic model on "+event.attempt.device); }
+                });
+            return CliRuntime{setup.device.selected,setup.model.path,
+                [](const auto&,const auto&,auto&,const auto& emit,const auto& progress,const auto& stage) {
+                    stage("inference");emit({.001,.015,"Injected speech"});progress(.02,.02);return FileResponse{};
+                },"fixture-"+setup.device.selected};
+        };
+        job.start(media,root,false,TranscriptFormat::srt,{1,false},factory);
+        const auto observed=entered.wait_for(5s);
+        if(observed!=std::future_status::ready) { job.stop();gate.open(); }
+        require(observed==std::future_status::ready,"preparation gate was not reached");
+        const auto preparing=job.snapshot();
+        require(preparing.state==RunState::running && preparing.device.empty() && preparing.model.empty() &&
+                preparing.activity.find("NPU")!=std::string::npos,"attempt must be preparation activity only");
+        if(std::string_view(outcome)=="stopped")job.stop();
+        gate.open();
+        const auto deadline=std::chrono::steady_clock::now()+5s;
+        while(job.snapshot().state==RunState::running && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::sleep_for(2ms);
+        const auto terminal=job.snapshot();
+        require(terminal.state!=RunState::running,"released desktop worker did not settle");
+        const bool succeeded=std::string_view(outcome)=="fallback";
+        require(terminal.state==(succeeded?RunState::finished:std::string_view(outcome)=="stopped"?RunState::stopped:RunState::failed),"wrong preparation outcome");
+        require(terminal.warning.empty(),"preparation hints produced an NPU pace warning");
+        if(succeeded) {
+            require(attempts==std::vector<std::string>{"NPU","GPU"} && terminal.device=="GPU" && terminal.model=="fixture-GPU", "confirmed engine differs from successful fallback");
+            require(fs::exists(root/"fallback.srt") && terminal.output_path==path_text(root/"fallback.srt"),"injected output differs from advertised path");
+        }else {
+            require(terminal.device.empty() && terminal.model.empty(),"failed/stopped preparation retained a confirmed engine");
+            require(!fs::exists(root/(std::string(outcome)+".srt")),"failed/stopped preparation emitted output");
+        }
+        const auto logs=job.log();
+        require(std::any_of(logs.entries.begin(),logs.entries.end(),[](const auto& entry){return entry.text.find("Model attempt:")!=std::string::npos;}),"attempted model missing from desktop log");
     }
 }
 
@@ -329,7 +469,7 @@ void preview_contract(const fs::path& root) {
             "settings, completed audio or retained timeline differ");
     options.runtime.model_arg = "OpenVINO/whisper-tiny-fp16-ov";
     require(run_batch(options, factory, input, errors, false, false, observer) == 2 &&
-            windows == 2 && errors.str().find("selection require the Windows transcriber") != std::string::npos,
+            windows == 2 && errors.str().find("Model setup options require a production build") != std::string::npos,
             "preview accepted a model selection");
 }
 } // namespace
@@ -342,6 +482,7 @@ int main(int argc, char** argv) {
             fs::remove_all(root);
             batch_contract(root);
             resume_contract(root / "resume");
+            confirmed_engine_contract(root / "confirmed-engine");
             if constexpr (native_media_preview) preview_contract(root / "preview");
         }
     } catch (const std::exception& error) {

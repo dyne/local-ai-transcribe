@@ -1,5 +1,5 @@
 #pragma once
-#include "transcript.hpp"
+#include "cli.hpp"
 
 #include <array>
 #include <chrono>
@@ -47,6 +47,8 @@ struct JobSnapshot {
     bool silence_detect = true;
     RunState state = RunState::idle;
     TranscriptFormat format = TranscriptFormat::srt;
+    // device/model identify a successfully returned runtime only. Tentative
+    // selections belong to preparation activity and the session log.
     std::string stage, activity, device, model, current_file, latest_file, error, warning;
     std::size_t found = 0, saved = 0, previewed = 0, skipped = 0, failed = 0;
     std::size_t cues = 0, pending_cues = 0, windows = 0, quiet = 0;
@@ -61,14 +63,19 @@ struct JobSnapshot {
 
 class Job {
 public:
-    void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings);
+    using RuntimeProvider = std::function<CliRuntimeFactory(WindowInference, std::stop_token)>;
+    // An explicitly injected factory exercises the same desktop worker with
+    // synthetic runtime/output only; ordinary launches use the native profile.
+    void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
+               CliRuntimeFactory injected_runtime = {}, RuntimeProvider injected_provider = {});
     void stop() { worker_.request_stop(); }
     JobSnapshot snapshot();
     RunLog log() const;
 
 private:
     void run(std::stop_token stop, const std::filesystem::path& input,
-             const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings);
+             const std::filesystem::path& base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
+             const CliRuntimeFactory& injected_runtime, const RuntimeProvider& injected_provider);
     void log_locked(std::string_view message);
     mutable std::mutex mutex_;
     void check_pace_locked(std::chrono::steady_clock::time_point now);

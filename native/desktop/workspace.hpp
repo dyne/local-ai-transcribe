@@ -11,11 +11,20 @@ enum class Command { none, choose, file, folder, start, stop, open_output };
 
 class Workspace {
 public:
-    explicit Workspace(const std::filesystem::path& base_dir);
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    std::function<void(std::string_view, ImVec2, ImVec2, bool, bool)> control_observer;
+    std::array<double,2> signal_observation() const {
+        double level=0;for(float band:displayed_bands_)level+=band;
+        return {waveform_motion_.cursor,level};
+    }
+#endif
+    explicit Workspace(const std::filesystem::path& base_dir, bool preview);
+    ~Workspace();
     Command draw(const JobSnapshot& job, const Job& run, const std::filesystem::path& selection, bool folder,
                  int& format, AudioSettings& settings, const Waveform* wave, bool choosing, bool stopping, std::string_view dialog_error, float scale);
 
 private:
+    void observe_control(std::string_view label);
     void draw_waveform(const JobSnapshot& job, const Waveform* wave, ImVec2 size);
     WaveformMotion waveform_motion_;
     std::string waveform_file_;
@@ -40,6 +49,7 @@ private:
     imkit::Theme format_theme_;
     imkit::AnimationState control_motion_;
     float scale_ = 0;
+    bool preview_ = true;
 
 };
 } // namespace transcribe::desktop

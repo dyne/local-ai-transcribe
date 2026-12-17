@@ -6,6 +6,7 @@ Run a local, offline NPU smoke against a built or extracted native executable.
 Requires an installed NPU driver and a complete cached/local NPU export. Every
 invocation creates a new evidence subdirectory; existing results are preserved.
 Supply your own audio file. Optional expected TXT enforces an exact byte match.
+Human-owned after terminal review; forbidden in CI and supervised sessions.
 #>
 [CmdletBinding()]
 param(
@@ -18,11 +19,13 @@ param(
     [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedModelRevision,
     [string]$Probe,
     [switch]$ValidateCacheReuse,
+    [switch]$HumanQualification,
     [string[]]$RuntimeDirectories = @(),
     [ValidateRange(1, 7200)][int]$TimeoutSeconds = 1800
 )
 $ErrorActionPreference = 'Stop'
-if ($env:GITHUB_ACTIONS -eq 'true') { throw 'NPU smoke must run locally, outside GitHub Actions.' }
+Import-Module "$PSScriptRoot/HumanQualification.psm1" -Force
+Assert-HumanQualification -Confirmed:$HumanQualification
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $InputFile = (Resolve-Path -LiteralPath $InputFile).Path
 if (-not [IO.File]::Exists($Executable) -or -not [IO.File]::Exists($InputFile)) { throw 'Executable and InputFile must be files.' }

@@ -1,9 +1,12 @@
 #include "transcript_output.hpp"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <climits>
 #include <cstdio>
+#include <fstream>
+#include <optional>
 #include <streambuf>
 #include <system_error>
 #ifdef _WIN32
@@ -21,6 +24,9 @@
 
 namespace transcribe {
 namespace {
+auto output_stamp(const std::filesystem::path& path) {
+    return std::pair(std::filesystem::file_size(path),std::filesystem::last_write_time(path));
+}
 int exclusive(const std::filesystem::path& path) {
 #ifdef _WIN32
     int fd = -1;
@@ -114,6 +120,9 @@ struct TranscriptOutput::Impl {
     std::filesystem::path target, working;
     FileBuffer buffer;
     std::ostream output;
+    std::unique_ptr<FileBuffer> prefix_lock;
+    std::optional<decltype(output_stamp(std::filesystem::path{}))> prefix_stamp;
+    std::function<void()> validate_prefix;
     bool completed = false;
     std::function<void(const std::string&)> cleanup_error;
     Impl(std::filesystem::path destination, std::filesystem::path temporary, int fd,
@@ -130,7 +139,7 @@ struct TranscriptOutput::Impl {
 TranscriptOutput::TranscriptOutput(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 TranscriptOutput::~TranscriptOutput() = default;
 std::ostream& TranscriptOutput::stream() { return impl_->output; }
-bool TranscriptOutput::replacing() const { return impl_->working != impl_->target; }
+bool TranscriptOutput::replacing() const { return impl_->working != impl_->target && !impl_->prefix_stamp; }
 void TranscriptOutput::probe(const std::filesystem::path& path, [[maybe_unused]] bool appending) {
     const auto status = std::filesystem::symlink_status(path);
     if (std::filesystem::exists(status)) {
@@ -179,9 +188,11 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::open(const std::filesystem::
     try { return std::unique_ptr<TranscriptOutput>(new TranscriptOutput(std::make_unique<Impl>(path, working, fd, cleanup_error))); }
     catch (...) { close_fd(fd); std::error_code ignored; std::filesystem::remove(working, ignored); throw; }
 }
-std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem::path& path) {
+std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem::path& path,
+    const std::function<void()>& check_cancelled, const std::function<void()>& validate_prefix) {
 #ifdef _WIN32
-    HANDLE handle = CreateFileW(path.c_str(), FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+    HANDLE handle = CreateFileW(path.c_str(), FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_DELETE,
         nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
         throw std::system_error(GetLastError(), std::system_category(), "Cannot resume transcript");
@@ -204,10 +215,30 @@ std::unique_ptr<TranscriptOutput> TranscriptOutput::append(const std::filesystem
     }
 #endif
     if (fd < 0) throw std::system_error(errno, std::generic_category(), "Cannot append transcript");
-    std::unique_ptr<Impl> impl;
-    try { position_fd(fd,0,SEEK_END); impl = std::make_unique<Impl>(path,path,fd,nullptr); }
+    std::unique_ptr<FileBuffer> lock;
+    try { lock = std::make_unique<FileBuffer>(fd); }
     catch (...) { close_fd(fd); throw; }
-    impl->completed = true; // An existing prefix belongs to the user on every exit path.
+    if (check_cancelled) check_cancelled();
+    const auto original = output_stamp(path);
+    const auto [temporary, temporary_fd] = create_temporary(path.parent_path());
+    std::unique_ptr<Impl> impl;
+    try { impl = std::make_unique<Impl>(path,temporary,temporary_fd,nullptr); }
+    catch (...) { close_fd(temporary_fd); std::error_code ignored; std::filesystem::remove(temporary,ignored); throw; }
+    impl->prefix_lock = std::move(lock);
+    impl->prefix_stamp = original;
+    impl->validate_prefix = validate_prefix;
+    std::ifstream input(path,std::ios::binary);
+    if (!input) throw std::runtime_error("Cannot read the verified transcript prefix.");
+    std::array<char,65536> bytes;
+    while (input) {
+        if (check_cancelled) check_cancelled();
+        input.read(bytes.data(),static_cast<std::streamsize>(bytes.size()));
+        impl->output.write(bytes.data(),input.gcount());
+        if (!impl->output) throw std::runtime_error("Cannot stage the verified transcript prefix.");
+    }
+    if (!input.eof() || input.bad() || output_stamp(path) != original)
+        throw std::runtime_error("Transcript changed while preparing resume.");
+    if (validate_prefix) validate_prefix();
     return std::unique_ptr<TranscriptOutput>(new TranscriptOutput(std::move(impl)));
 }
 void TranscriptOutput::patch_header(std::size_t offset, std::string_view bytes) { impl_->buffer.patch(offset,bytes); }
@@ -215,6 +246,20 @@ void TranscriptOutput::commit() {
     impl_->output.flush();
     if (!impl_->output) throw std::runtime_error("Output write failed.");
     if (impl_->buffer.close() != 0) throw std::system_error(errno, std::generic_category(), "Cannot close output");
+#ifdef _WIN32
+    // Legacy Windows replacement cannot replace a target with our writable
+    // prefix handle still open, even when that handle permits delete sharing.
+    // Keep it locked throughout staging, then close and revalidate the target
+    // immediately before the atomic replacement.
+    if (impl_->prefix_lock) {
+        if (impl_->prefix_lock->close() != 0)
+            throw std::system_error(errno, std::generic_category(), "Cannot close transcript prefix");
+        impl_->prefix_lock.reset();
+    }
+#endif
+    if (impl_->prefix_stamp && output_stamp(impl_->target) != *impl_->prefix_stamp)
+        throw std::runtime_error("Transcript changed during resume. Original kept.");
+    if (impl_->validate_prefix) impl_->validate_prefix();
     if (impl_->working != impl_->target) {
 #ifdef _WIN32
         if (!MoveFileExW(impl_->working.c_str(), impl_->target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))

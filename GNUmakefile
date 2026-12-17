@@ -2,6 +2,7 @@ SHELL := /bin/sh
 CMAKE ?= cmake
 BUILD_DIR ?= build/native
 CMAKE_OPTIONS ?=
+PROFILE ?= local-preview
 PWSH ?= pwsh
 REVISION ?= $(shell git rev-parse HEAD)
 VALIDATION_WORK ?=
@@ -12,7 +13,7 @@ VALIDATION ?= NPU
 all: build
 
 configure:
-	$(CMAKE) -S . -B "$(BUILD_DIR)" -DCMAKE_BUILD_TYPE=Release $(CMAKE_OPTIONS)
+	$(CMAKE) -S . -B "$(BUILD_DIR)" -DCMAKE_BUILD_TYPE=Release -DTRANSCRIBE_PROFILE=$(PROFILE) $(CMAKE_OPTIONS) -DTRANSCRIBE_BUILD_GUI=ON
 
 build: configure
 	$(CMAKE) --build "$(BUILD_DIR)" --config Release --parallel 2 --verbose

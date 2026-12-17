@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cerrno>
 #include <cmath>
 #include <condition_variable>
 #include <csignal>
@@ -24,6 +25,7 @@
 #include <io.h>
 #include <windows.h>
 #else
+#include <poll.h>
 #include <unistd.h>
 #endif
 
@@ -65,8 +67,12 @@ bool listing(const CliOptions& options) { return lower(trim(options.runtime.devi
 const char* usage = "usage: local-ai-transcribe [-h] [-R] [-y] [--format {srt,txt}] [options] [input_paths ...]\n";
 void help(std::ostream& out, bool preview) {
     out << usage << '\n';
-    if (preview) out << "Preview local media without a model or transcript output. Inference options require Windows.\n\n";
+    if (preview) out << "Preview local media without a model or transcript output. Inference requires a production build.\n\n";
+#if TRANSCRIBE_LEGACY_OPENVINO
     else out << "Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.\n\n";
+#else
+    else out << "Production whisper.cpp CPU build. Transcribe local audio/video to SRT or TXT.\n\n";
+#endif
     out << R"(
 positional arguments:
   input_paths           Local media files, or directories when --recursive is set.
@@ -76,10 +82,23 @@ options:
   -R, --recursive       Find eligible audio/video files recursively within input directories.
   -y, --yes             Approve overwrite prompts for explicit files; recursive mode still skips non-empty output.
   --format {srt,txt}    Output format (default: srt).
+)";
+    if (preview) out << "  --device list         Show that preview has no inference devices.\n";
+#if TRANSCRIBE_LEGACY_OPENVINO
+    else out << R"(
   --device DEVICE       Device preference order, or 'list' (default: NPU,GPU,CPU).
   --model MODEL         OpenVINO model directory or Hugging Face org/repo; otherwise download the device default.
   --offline             Use local/cached models only; never download.
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
+)";
+#else
+    else out << "  --device DEVICE       Preference order or 'list'; this build supports CPU only.\n"
+                "  --model MODEL         Exact local GGML file or pinned repo@revision/filename; fetch only that file if absent.\n"
+                "  --offline             Resolve only local/shared-cache weights; never fetch.\n"
+                "  --language LANGUAGE   Auto detection (default), language code or legacy <|code|> token.\n"
+                "  CPU transcription uses verified GGML models and segment timestamps.\n";
+#endif
+    out << R"(
   --chunk-seconds CHUNK_SECONDS
                         Audio window in seconds, greater than 0 and at most 30 (default: 30).
   --silence-detect      Enable noise reduction and speech detection (default).
@@ -185,7 +204,7 @@ bool parse(const std::vector<std::string>& arguments, CliOptions& options) {
                 options.format = *value == "srt" ? TranscriptFormat::srt : TranscriptFormat::txt;
             } else if (key == "--device") {
                 if (options.preview && lower(trim(*value)) != "list")
-                    throw std::invalid_argument("device selection requires the Windows transcriber");
+                    throw std::invalid_argument("device selection requires a production build");
                 options.runtime.device_preference = *value;
             }
             else if (key == "--model") options.runtime.model_arg = *value;
@@ -258,12 +277,39 @@ int fail(std::ostream& errors, const std::string& reason, const std::vector<std:
     for (const auto& detail : details) errors << "- " << detail << '\n';
     return code;
 }
+bool confirmation_line(std::istream& input, std::string& answer) {
+#ifndef _WIN32
+    if (&input == &std::cin) {
+        // A signal can arrive after the prompt/check but before a blocking
+        // getline starts. Poll and recheck cancellation even when no new input
+        // arrives. Read one byte at a time so partial redirected lines cannot
+        // enter another uninterruptible line read or hide buffered answers.
+        answer.clear();
+        while (true) {
+            check_interrupted();
+            pollfd descriptor{STDIN_FILENO, POLLIN, 0};
+            const int ready = poll(&descriptor, 1, 100);
+            check_interrupted();
+            if (ready < 0) { if (errno == EINTR) continue; return false; }
+            if (!ready) continue;
+            char byte;
+            const auto count = read(STDIN_FILENO, &byte, 1);
+            check_interrupted();
+            if (count < 0) { if (errno == EINTR) continue; return false; }
+            if (count == 0) return !answer.empty();
+            if (byte == '\n') return true;
+            answer += byte;
+        }
+    }
+#endif
+    return static_cast<bool>(std::getline(input, answer));
+}
 bool confirm(const fs::path& path, std::istream& input, std::ostream& errors) {
     errors << "File exists: " << path_text(path) << '\n';
     while (true) {
         check_interrupted(); errors << "Overwrite? (Y/n) " << std::flush;
         std::string answer;
-        if (!std::getline(input, answer)) { check_interrupted(); errors << '\n'; return false; }
+        if (!confirmation_line(input, answer)) { check_interrupted(); errors << '\n'; return false; }
         answer = path_casefold(normalize_transcript_text(answer));
         if (answer.empty() || answer == "y" || answer == "yes") return true;
         if (answer == "n" || answer == "no") return false;
@@ -341,14 +387,14 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
     };
     try {
         if (options.preview) {
-            if (options.runtime.model_arg || options.language)
-                return report("Model and language selection require the Windows transcriber.", {}, 2);
+            if (options.runtime.model_arg || options.language || options.runtime.offline)
+                return report("Model setup options require a production build.", {}, 2);
             if (listing(options)) {
-                errors << "Media preview has no inference devices. Transcription requires Windows.\n";
+                errors << "Media preview has no inference devices. Transcription requires a production build.\n";
                 return 0;
             }
             if (options.runtime.device_preference != default_device_preference)
-                return report("Device selection requires the Windows transcriber.", {}, 2);
+                return report("Device selection requires a production build.", {}, 2);
             errors << "Media preview. Audio is analyzed without a model or transcript output.\n";
             if (options.output_dir && !fs::is_directory(*options.output_dir))
                 return report("Choose an existing directory to preview the output destination: " +
@@ -380,7 +426,12 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                             const auto source = stamp(path);
                             const auto point = find_resume(path,target,options.format,observer.resume_duration(path),check);
                             if (!point && before.bytes) errors << "Could not verify resume information for " << path_text(target) << '\n';
-                            if (point && !point->complete && before == stamp(target) && source == stamp(path)) {
+                            if (point && before == stamp(target) && source == stamp(path)) {
+                                if (point->complete) {
+                                    errors << "Skipped: " << path_text(path) << " (verified complete output: " << path_text(target) << ")\n";
+                                    finished(BatchFileResult::skipped,target);
+                                    continue;
+                                }
                                 candidates.emplace(path, ResumeCandidate{*point,before,source});
                                 pending.push_back(path);
                                 continue;
@@ -454,6 +505,13 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
             if (options.verbose) {
                 const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
                 std::ostringstream line; line << "[transcribe t+" << std::fixed << std::setprecision(2) << elapsed << "s] " << message << '\n'; errors << line.str();
+            } else if (!observer.runtime_message && (message.starts_with("Model discovery") ||
+                       message.starts_with("Model fetching") || message.starts_with("Model verification") ||
+                       message.starts_with("Model ready") || message.starts_with("Model failure") ||
+                       message.starts_with("Requested device order:") || message.starts_with("Available devices:") ||
+                       message.starts_with("Backend:") || message.starts_with("Device ") ||
+                       message.starts_with("Acceleration:"))) {
+                errors << message << '\n' << std::flush;
             }
         };
         CliRuntime runtime;
@@ -473,10 +531,15 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
         } catch (const ModelSetupError& error) {
             const std::string reason = error.what();
             return report(reason, {}, reason.starts_with("Model directory not found:") ? 2 : reason.starts_with("Failed to create WhisperPipeline on ") ? 4 : 3);
-        } catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
+        } catch (const RuntimeCreationError& error) { return report(error.what(), {}, 4); }
+        catch (const std::invalid_argument& error) { return report(error.what(), {}, 2); }
         if (!options.preview) {
             if (observer.device) observer.device(runtime.device);
-            errors << "Using device: " << runtime.device << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
+            const auto label = runtime.model_label.empty() ? path_text(runtime.model.filename()) : runtime.model_label;
+            if (options.runtime.on_model_selected) options.runtime.on_model_selected(runtime.device, label);
+            if (observer.runtime_ready) observer.runtime_ready(runtime.device, label);
+            errors << "Using device: " << runtime.device << "\nSelected model: " << label
+                   << "\nUsing model: " << path_text(runtime.model) << '\n' << std::flush;
         }
         if (options.output_dir && !options.preview) {
             try { fs::create_directories(*options.output_dir); }
@@ -509,8 +572,15 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                 std::string expected_text;
                 const auto candidate = candidates.find(path);
                 const auto source = resumable ? std::optional(stamp(path)) : std::nullopt;
+                const auto append_target = [&] {
+                    const auto original = stamp(target);
+                    return TranscriptOutput::append(target,check,[&, original] {
+                        if (stamp(target) != original)
+                            throw std::runtime_error("Transcript changed during resume. Original kept.");
+                    });
+                };
                 if (candidate != candidates.end()) {
-                    destination = TranscriptOutput::append(target);
+                    destination = append_target();
                     if (stamp(target) != candidate->second.output || source != candidate->second.source)
                         throw std::runtime_error("Media or transcript changed since the resume check.");
                     point = candidate->second.point;
@@ -524,7 +594,7 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     }
                     errors << "Resuming " << path_text(target) << " at " << point.seconds << " s\n";
                 } else if (resumable && keep_existing && fs::is_regular_file(fs::symlink_status(target)) && fs::file_size(target) == 0) {
-                    destination = TranscriptOutput::append(target);
+                    destination = append_target();
                     if (fs::file_size(target) != 0) throw std::runtime_error("Transcript changed during setup.");
                 } else if (!options.preview) {
                     destination = TranscriptOutput::open(target, options.yes, options.recursive || keep_existing,
@@ -547,7 +617,8 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         if (*source != stamp(path)) errors << "Source changed during transcription. Checkpoint belongs to the original media.\n";
                         point.cues = writer->count();
                         point.last_end_ms = writer->last_end_ms();
-                        point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
+                        if (!runtime.transcribe_windows)
+                            point.seconds = std::max(point.seconds, point.last_end_ms / 1000.);
                         point.complete = complete;
                         save_resume(*source,target,point);
                     } catch (const std::exception& e) {
@@ -557,10 +628,27 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                         else if (observer.error) observer.error(warning);
                     }
                 };
-                const auto progress = [&](double seconds, std::optional<double> total) {
-                    check();
+                const auto initial_cues = point.cues;
+                const auto initial_seconds = point.seconds;
+                bool incomplete_window_output = false;
+                const auto save_partial = [&](bool intentional_stop) {
+                    if (!resumable || !destination || incomplete_window_output || point.replay_text || !destination->stream() ||
+                        (!intentional_stop && destination->replacing()) ||
+                        (writer->count() <= initial_cues && point.seconds <= initial_seconds)) return;
+                    destination->commit();
+                    checkpoint(false);
+                    errors << "Partial transcript saved: " << path_text(target) << '\n';
+                };
+                const auto validate_progress = [&](double seconds) {
+                    if (!std::isfinite(seconds) || seconds < 0 || (resumable && seconds > 3.6e9))
+                        throw std::invalid_argument("Runtime returned invalid source progress.");
+                };
+                const auto advance_source = [&](double seconds) {
+                    validate_progress(seconds);
                     point.seconds = std::max(point.seconds,seconds);
                     if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
+                };
+                const auto notify_progress = [&](double seconds,std::optional<double> total) {
                     if (observer.progress) observer.progress(seconds, total);
                     if (!terminal) return;
                     std::ostringstream line; line.imbue(std::locale::classic());
@@ -568,10 +656,11 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     if (total) line << '/' << std::max(*total, seconds);
                     line << "s"; errors << line.str() << std::flush; rendered = true;
                 };
-                FileResponse response;
-                try { response = runtime.transcribe(path, options, *preprocessor, [&](const auto& cue) {
+                const auto progress = [&](double seconds,std::optional<double> total) {
+                    check(); advance_source(seconds); notify_progress(seconds,total);
+                };
+                const auto write_cue = [&](const SubtitleCue& cue) {
                     if (!writer) throw std::logic_error("Preview attempted to emit a transcript cue.");
-                    check(); stage("output");
                     if (point.replay_text) {
                         if (normalize_transcript_text(cue.text) != expected_text)
                             throw std::runtime_error("Existing TXT differs from transcription. Original kept.");
@@ -590,19 +679,43 @@ int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream
                     writer->write(cue);
                     if (header) header->advance(std::max(point.seconds,writer->last_end_ms() / 1000.));
                     if (observer.cue_written && writer->count() != previous) observer.cue_written();
-                }, progress, stage);
+                };
+                FileResponse response;
+                try {
+                    if (runtime.transcribe_windows) {
+                        response = runtime.transcribe_windows(path,options,*preprocessor,
+                            [&](std::span<const SubtitleCue> cues,double end,std::optional<double> total) {
+                                check(); stage("output"); check(); validate_progress(end);
+                                // All already-decoded cues are bounded by one source window.
+                                // A new Stop cannot split its PCM/context at a cue boundary.
+                                // On any output/header/observer failure, abandon this output
+                                // transaction instead of publishing an incomplete window.
+                                incomplete_window_output = true;
+                                for (const auto& cue : cues) write_cue(cue);
+                                advance_source(end);
+                                incomplete_window_output = false;
+                                notify_progress(end,total);
+                            },progress,stage);
+                    } else {
+                        response = runtime.transcribe(path,options,*preprocessor,[&](const auto& cue) {
+                            check(); stage("output"); check(); write_cue(cue);
+                        },progress,stage);
+                    }
                     check();
                 } catch (const Interrupted&) {
-                    if (resumable && destination && !point.replay_text && (writer->count() > 0 || (point.seconds > 0 && !destination->replacing()))) {
-                        destination->commit();
-                        checkpoint(false);
-                        errors << "Partial transcript saved: " << path_text(target) << '\n';
-                    }
+                    save_partial(true);
                     throw;
                 }
                 catch (...) { if (rendered) errors << '\n'; throw; }
                 if (rendered) errors << '\n';
-                if (response.exit_code) { file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code); continue; }
+                if (response.exit_code) {
+                    // Keep successfully written windows for resumable jobs. An
+                    // unsuccessful explicit overwrite still preserves its old
+                    // target, and a failed stream is never published.
+                    save_partial(false);
+                    file_failed(path_text(path) + ": " + response.reason, response.details, response.exit_code);
+                    continue;
+                }
                 if (point.replay_text) { file_failed("Existing TXT extends beyond verified speech. Original kept.", {}, 2); continue; }
                 if (destination) {
                     stage("output"); destination->commit();

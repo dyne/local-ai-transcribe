@@ -3,6 +3,7 @@
 #include "transcript.hpp"
 #include <atomic>
 #include <istream>
+#include <span>
 #include <stop_token>
 
 namespace transcribe {
@@ -23,19 +24,26 @@ struct FileResponse {
     std::string reason;
     std::vector<std::string> details;
 };
-class Interrupted : public std::exception {
+class RuntimeCreationError : public std::runtime_error {
 public:
-    const char* what() const noexcept override { return "Interrupted"; }
+    using std::runtime_error::runtime_error;
 };
 void check_interrupted();
 bool interruption_requested();
 using StageObserver = std::function<void(const char*)>;
+// Borrowed, synchronous output for one completely decoded source window.
+// Once delivery begins, all cues and source-end progress form one stop boundary.
+using WindowCueConsumer = std::function<void(std::span<const SubtitleCue>, double, std::optional<double>)>;
 struct CliRuntime {
     std::string device;
     std::filesystem::path model;
     std::function<FileResponse(const std::filesystem::path&, const CliOptions&, FilePreprocessor&,
         const CueConsumer&, const WindowProgress&, const StageObserver&)> transcribe;
     std::string model_label{};
+    // Optional bounded-window route. Legacy and existing injected callers keep
+    // the individual-cue route above and its established stop semantics.
+    std::function<FileResponse(const std::filesystem::path&, const CliOptions&, FilePreprocessor&,
+        const WindowCueConsumer&, const WindowProgress&, const StageObserver&)> transcribe_windows{};
 };
 using PreparationStarted = std::function<void(const std::string&)>;
 using CliRuntimeFactory = std::function<CliRuntime(const CliOptions&, const RuntimeLogger&, const PreparationStarted&)>;
@@ -57,6 +65,9 @@ struct BatchObserver {
     RuntimeLogger runtime_message;
     // When supplied, check each pending file and its destination before model setup.
     std::function<void(const std::filesystem::path&)> probe_input;
+    // Confirmed only after successful factory return and the post-setup stop
+    // check. device and on_model_selected retain their preparation callbacks.
+    std::function<void(std::string_view device, std::string_view model)> runtime_ready;
 };
 int run_batch(CliOptions options, const CliRuntimeFactory& factory, std::istream& input,
               std::ostream& errors, bool terminal, bool sampling_available,

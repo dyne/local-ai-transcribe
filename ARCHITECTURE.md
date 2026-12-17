@@ -1,12 +1,14 @@
 # Architecture
 
 local-ai-transcribe is a native desktop and command-line app for local media.
-On Windows, OpenVINO Whisper creates SubRip subtitles or plain text beside the
-input. The Linux development preview runs the media workflow without activating
+Production uses whisper.cpp CPU to create SubRip subtitles or plain text beside
+the input; legacy Windows retains OpenVINO. The development preview runs the media workflow without activating
 Whisper or publishing transcripts.
 
 - `native/main.cpp`, `native/native_job.cpp`: executable composition and shared
-  media pipeline with a Windows-only inference stage.
+  media pipeline with profile-selected inference.
+- `native/whisper_runtime.*`, `native/whisper_backend.cpp`: bounded window and
+  language validation, C API model/state ownership and centisecond conversion.
 - `native/desktop/`: SDL3, Clay and ImKit workspace, native pickers, a worker, and
   an in-memory run log.
 - `native/cli.*`: validation, one-runtime batch execution and terminal display.
@@ -24,13 +26,20 @@ The per-file use case accepts a cue output callback. The CLI supplies an SRT
 or TXT writer according to `--format` (SRT by default). The service never collects
 the full transcript or audio track.
 
-On Windows, a batch constructs one Whisper runtime and processes input paths
+A batch constructs one Whisper runtime and processes input paths
 in order. The desktop probes pending inputs and output locations before runtime
 creation. Linux preview processes the same media windows and displays the same
-audio telemetry. Model selection and transcript publication belong to Windows.
+audio telemetry. Model selection and transcript publication require production
+or legacy Windows.
 Recursive input directories are scanned for eligible media extensions; overlapping
 roots are deduplicated before runtime creation. Whisper always transcribes.
 Each file gets a new preprocessor so VAD/hangover state cannot leak between files.
+whisper.cpp keeps one model context per batch and recreates inference state per
+file. Each bounded call disables backend VAD, translation, prior prompts and
+cross-window text context. The source clock belongs to the job, so backend
+offset/duration remain zero. Nonempty inputs below 1920 samples are zero-padded
+only for that call; output stays within the unpadded source interval. This
+minimum follows pinned mel/decode-loop source, not a real-model observation.
 Native FFmpeg decodes the first audio stream into bounded windows of at most 30 seconds.
 It does not decode video. Frame presentation timestamps are normalized to the
 container timeline, preserving A/V offsets and timestamp discontinuities.
@@ -82,29 +91,32 @@ stages the matched runtime DLLs beside the executables. The optional
 device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
-Hosted PR checks compile the Windows app and companion using pinned SDK
-and native source dependencies. A push to main or manual release-workflow
-run reuses that Windows build with `-PackageOnly`, retaining the ZIP and checksum
-in one artifact named for the checkout SHA. Package metadata uses that exact SHA.
-CI does not download models or run inference; package-only mode skips CTest,
-installed checks and smoke. Linux source builds support model-free testing.
-`tools/native/BuildAndPackage.ps1 -BuildOnly` uses the same compile path.
-Without either build-only mode, the script runs independent checks, packages and verifies
-the extracted archive outside the source tree. Test-only process probes record
-module paths and child observations without entering the package.
-`SmokeNpu.ps1` requires user-supplied audio and records offline NPU selection,
-cache reuse and the actual transcript. Expected text is optional for a manual
-smoke; when supplied, exact bytes are enforced.
+Required PR checks run GUI-enabled preview/legacy inventories, production CPU
+on the three OS families/four architectures, native diagnostics and independent
+clean installed jobs. Linux distribution uses the pinned Dyne static-x11 action;
+local Linux remains preview. `Model-free required` also depends on the exact
+release matrix, which joins archive/source identities, CTest/JUnit and inventory
+hashes, native GUI captures, GitHub artifact IDs/digests and installed receipts
+from the same source/run/attempt. All checks use synthetic or injected inputs.
+The legacy `BuildAndPackage.ps1` compile/package-only modes remain explicit
+tools and cannot satisfy release qualification. Test-only observers never enter
+the shipped packages. Real-model smoke tools remain human-only after terminal
+review; no supervised or CI command acquires or initializes weights.
 
-The first public release is Windows-only. A read-only version job uses pinned
+The previous public release is Windows-only. A read-only version job uses pinned
 ietf-tools/semver-action against the exact event SHA and highest reachable stable
 tag. The native cutover requires v2.2.0 -> v3.0.0 with BREAKING CHANGE; subsequent
-no-bump ranges skip publication. On main, a separate write-enabled publisher
-verifies the artifact checksum and source stamps, creates an exact lightweight
-tag and draft, uploads and verifies both assets, then publishes. Retries resume
-matching drafts or verify an existing public release without changing it.
-Local NPU accuracy testing remains the user's pre-merge check. Linux packaging
-and publication are deferred.
+no-bump ranges skip candidate release creation. The main release workflow builds
+the complete versioned candidate but holds publication, with no write-enabled
+job. The retained publisher defaults to dry-run and requires an immutable matrix,
+terminal review, later human qualification and later separate authorization.
+Only a separately authorized publication could create an exact lightweight tag,
+resume a matching draft, verify all eight archive/checksum assets, and publish.
+Conflicting identities fail; public releases stay read-only. Source/artifact
+change invalidates approval digests. Windows rollback selects a retained previous
+installation without rewriting tags, models or transcripts. See
+`tests/reference/release-gates.md` and `tests/reference/compatibility-guide.md` for the evidence
+contract, OS/signing limits and pending real quality/hardware checks.
 
 The Python application, PyInstaller spec and reference capture tools are
 archived on the `old/python-prototype` branch. Historical reference reproduction

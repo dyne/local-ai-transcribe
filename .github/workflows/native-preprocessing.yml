@@ -1,7 +1,6 @@
-name: Native Windows CLI build
+name: Native Windows model-free checks
 
 on:
-  pull_request:
   push:
     branches: [port/native-transcribe]
   workflow_dispatch:
@@ -24,8 +23,9 @@ permissions:
 
 jobs:
   windows-cli:
-    name: Windows x64 CLI
+    name: Windows x64 desktop model-free (GUI ON)
     runs-on: windows-2025
+    timeout-minutes: 60
     env:
       TRANSCRIBE_RELEASE_VERSION: ${{ inputs.release_version }}
       PACKAGE_ONLY: ${{ inputs.package && 'true' || 'false' }}
@@ -33,6 +33,13 @@ jobs:
       - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
+      - name: Validate model-free oracle and gate
+        if: ${{ !inputs.package }}
+        shell: pwsh
+        run: |
+          ./tests/native/ReferenceQuality.ps1
+          ./tests/native/ReferenceFixtures.ps1 -Work "$env:RUNNER_TEMP/reference-fixtures"
+          ./tests/native/CTestGate.ps1 -Work "$env:RUNNER_TEMP/ctest-negative"
       - name: Ensure FFmpeg build tools are available
         shell: pwsh
         run: |
@@ -41,7 +48,7 @@ jobs:
             & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Compile the native transcriber and converter
+      - name: Build and execute the native model-free suite
         shell: pwsh
         run: |
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -50,9 +57,30 @@ jobs:
           Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
           $work = Join-Path $env:RUNNER_TEMP 'native-cli-build'
-          $mode = if ($env:PACKAGE_ONLY -eq 'true') { @{ PackageOnly = $true } } else { @{ BuildOnly = $true } }
-          ./tools/native/BuildAndPackage.ps1 -Work $work -Revision (git rev-parse HEAD) -MsysRoot C:/msys64 @mode
+          $mode = if ($env:PACKAGE_ONLY -eq 'true') { @{ PackageOnly = $true } } else { @{ TestOnly = $true } }
+          ./tools/native/BuildAndPackage.ps1 -Work $work -Revision (git rev-parse HEAD) -MsysRoot C:/msys64 -Gui ON @mode
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.package && always() }}
+        with:
+          name: windows-model-free-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/native-cli-build/ctest/*.json
+            ${{ runner.temp }}/native-cli-build/ctest/*.xml
+            ${{ runner.temp }}/native-cli-build/ctest/*.log
+            ${{ runner.temp }}/native-cli-build/ctest/*.stdout
+            ${{ runner.temp }}/native-cli-build/ctest/*.stderr
+            ${{ runner.temp }}/native-cli-build/ctest/*.txt
+            ${{ runner.temp }}/native-cli-build/ctest/*.cmake
+            ${{ runner.temp }}/native-cli-build/ctest/desktop-application/
+            ${{ runner.temp }}/native-cli-build/ctest/desktop-native/
+            ${{ runner.temp }}/native-cli-build/native-build-environment.json
+            ${{ runner.temp }}/native-cli-build/ffmpeg/install/build-options.txt
+            ${{ runner.temp }}/native-cli-build/build/CMakeCache.txt
+            ${{ runner.temp }}/native-cli-build/build/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ runner.temp }}/ctest-negative/*.log
+            ${{ runner.temp }}/ctest-negative/*.xml
       - uses: actions/upload-artifact@v6
         if: ${{ inputs.package }}
         with:

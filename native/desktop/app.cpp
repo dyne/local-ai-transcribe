@@ -2,6 +2,7 @@
 #include "brand.hpp"
 #include "workspace.hpp"
 #include "cli.hpp"
+#include "native_job.hpp"
 
 #include <SDL3/SDL.h>
 #define SDL_MAIN_HANDLED
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iostream>
 #ifdef _WIN32
 #include "windows_picker.hpp"
 #define WIN32_LEAN_AND_MEAN
@@ -22,6 +24,9 @@
 namespace transcribe::desktop {
 namespace {
 namespace fs = std::filesystem;
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+DesktopTestHooks* test_hooks = nullptr;
+#endif
 
 struct DialogResult {
     std::string path, error;
@@ -97,6 +102,9 @@ void open_transcript(const fs::path& output) {
 #ifdef _WIN32
     if (GetFileAttributesW(path.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT)
         throw std::runtime_error("Cannot open a linked transcript.");
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    if(test_hooks && test_hooks->open) { test_hooks->open(path,path_text(path));return; }
+#endif
     if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
         throw std::runtime_error("Could not open the transcript in its associated application.");
 #else
@@ -107,6 +115,9 @@ void open_transcript(const fs::path& output) {
             c == '/' || c == '.' || c == '-' || c == '_') url += static_cast<char>(c);
         else { url += '%'; url += hex[c >> 4]; url += hex[c & 15]; }
     }
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    if(test_hooks && test_hooks->open) { test_hooks->open(path,url);return; }
+#endif
     if (!SDL_OpenURL(url.c_str())) throw std::runtime_error(SDL_GetError());
 #endif
 }
@@ -120,7 +131,11 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
     const auto* path = SDL_GetBasePath();
     if (!path) throw std::runtime_error(SDL_GetError());
     const auto base_dir = path_from_utf8(path);
-    const auto preferences = preferences_path();
+    fs::path preferences;
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    if(test_hooks)preferences=test_hooks->preferences;else
+#endif
+    preferences=preferences_path();
     int format = 0;
     AudioSettings settings;
     if (!preferences.empty()) {
@@ -132,7 +147,17 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
             loaded.chunk_seconds >= 1 && loaded.chunk_seconds <= 30) settings = loaded;
     }
 
-    Workspace workspace(base_dir);
+    bool preview=native_media_preview;
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    if(test_hooks && (test_hooks->runtime || test_hooks->runtime_provider))preview=false;
+#endif
+    Workspace workspace(base_dir,preview);
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    std::vector<DesktopControl> controls;
+    workspace.control_observer=[&](auto label,auto min,auto max,bool visible,bool enabled) {
+        controls.push_back({std::string(label),min.x,min.y,max.x-min.x,max.y-min.y,visible,enabled});
+    };
+#endif
     Job job;
     WaveformLoader waveform;
     fs::path waveform_path;
@@ -178,9 +203,15 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         if (closing && !picker.pending() && snapshot.state != RunState::running) break;
         if (snapshot.state != RunState::running) stopping = false;
 
-        const float scale = std::clamp(SDL_GetWindowDisplayScale(window), .75f, 3.f) /
+        float scale = std::clamp(SDL_GetWindowDisplayScale(window), .75f, 3.f) /
             std::max(1.f, SDL_GetWindowPixelDensity(window));
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+        if(test_hooks) { scale=test_hooks->font_scale;controls.clear(); }
+#endif
         if (last_scale != scale) {
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+            if(test_hooks)SDL_SetWindowMinimumSize(window,460,510);else
+#endif
             SDL_SetWindowMinimumSize(window, static_cast<int>(460 * scale), static_cast<int>(510 * scale));
             last_scale = scale;
         }
@@ -197,6 +228,9 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         if (!closing) {
             switch (command) {
                 case Command::choose:
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+                    if(test_hooks && test_hooks->choose) { const auto selected=test_hooks->choose(false);if(!selected.empty())select(selected);break; }
+#endif
 #ifdef _WIN32
                     dialog_error.clear();
                     try {
@@ -209,11 +243,18 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
                 case Command::file:
                 case Command::folder:
                     dialog_error.clear();
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+                    if(test_hooks && test_hooks->choose) { const auto selected=test_hooks->choose(command==Command::folder);if(!selected.empty())select(selected);break; }
+#endif
                     picker.show(window, command == Command::folder, selection, folder);
                     break;
                 case Command::start:
                     show_run = true;
-                    job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt, settings);
+                    job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt, settings
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+                        ,test_hooks ? test_hooks->runtime : CliRuntimeFactory{},test_hooks ? test_hooks->runtime_provider : Job::RuntimeProvider{}
+#endif
+                    );
                     break;
                 case Command::stop: stopping = true; job.stop(); break;
                 case Command::open_output:
@@ -230,6 +271,10 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         SDL_SetRenderDrawColor(renderer, 9, 15, 25, 255);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+        if(test_hooks && test_hooks->frame)test_hooks->frame({window,renderer,snapshot,selection,settings,format,controls,
+            wave ? std::string_view(wave->source_description) : std::string_view{},workspace.signal_observation()});
+#endif
         SDL_RenderPresent(renderer);
         if (!vsync || (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)) SDL_Delay(16);
     }
@@ -246,6 +291,9 @@ int run_desktop() {
 #endif
     SDL_SetMainReady();
     if (!SDL_Init(SDL_INIT_VIDEO)) {
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+        if(test_hooks)std::cerr<<SDL_GetError()<<'\n';else
+#endif
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", SDL_GetError(), nullptr);
         return 1;
     }
@@ -256,11 +304,30 @@ int run_desktop() {
     SDL_GetDisplayUsableBounds(display, &bounds);
     const int width = bounds.w > 0 ? std::min(static_cast<int>(1120 * scale), bounds.w - 24) : 1120;
     const int height = bounds.h > 0 ? std::min(static_cast<int>(740 * scale), bounds.h - 32) : 740;
-    SDL_Window* window = SDL_CreateWindow("Local AI Transcribe", std::max(width, 460), std::max(height, 510),
+    int initial_width=std::max(width,460),initial_height=std::max(height,510);
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+    if(test_hooks) {
+        initial_width=test_hooks->width;initial_height=test_hooks->height;
+        if(test_hooks->fit_native_viewport && bounds.w>0 && bounds.h>0) {
+            // Native CI desktops may expose a small usable Cocoa viewport.
+            // Fit only this test host; the dummy capture matrix stays exact.
+            initial_width=std::min(initial_width,bounds.w-24);
+            initial_height=std::min(initial_height,bounds.h-32);
+        }
+    }
+#endif
+    SDL_Window* window = SDL_CreateWindow("Local AI Transcribe", initial_width, initial_height,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (window) set_window_icon(window);
+#ifdef TRANSCRIBE_MUSL_STATIC_DESKTOP
+    SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, "software") : nullptr;
+#else
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
+#endif
     if (!renderer) {
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+        if(test_hooks)std::cerr<<SDL_GetError()<<'\n';else
+#endif
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", SDL_GetError(), window);
         SDL_DestroyWindow(window);
         SDL_Quit();
@@ -279,6 +346,9 @@ int run_desktop() {
         if (!renderer_ready) throw std::runtime_error("Could not initialize the SDL3 ImGui backends.");
         result = run(window, renderer);
     } catch (const std::exception& error) {
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+        if(test_hooks)std::cerr<<error.what()<<'\n';else
+#endif
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Local AI Transcribe", error.what(), window);
     }
     if (renderer_ready) ImGui_ImplSDLRenderer3_Shutdown();
@@ -289,4 +359,12 @@ int run_desktop() {
     SDL_Quit();
     return result;
 }
+#ifdef TRANSCRIBE_DESKTOP_TESTING
+int run_desktop_test(DesktopTestHooks& hooks) {
+    test_hooks=&hooks;
+    const int result=run_desktop();
+    test_hooks=nullptr;
+    return result;
+}
+#endif
 } // namespace transcribe::desktop

@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Human production qualification process record, version 1",
+  "type": "object",
+  "required": ["schemaVersion","owner","reviewedSource","observedAt","artifact","engine","model","platform","fixture","settings","run","metrics","output","evidence"],
+  "properties": {
+    "schemaVersion": {"const":1},
+    "owner": {"const":"human-after-terminal-review"},
+    "reviewedSource": {"$ref":"#/definitions/revision"},
+    "observedAt": {"type":"string","format":"date-time"},
+    "artifact": {
+      "type":"object", "required":["packageSha256","applicationSha256","companionSha256","gui"],
+      "properties": {"packageSha256":{"$ref":"#/definitions/digest"},"applicationSha256":{"$ref":"#/definitions/digest"},"companionSha256":{"$ref":"#/definitions/digest"},"gui":{"const":true}}
+    },
+    "engine": {
+      "type":"object", "required":["name","revision","profile"],
+      "properties": {"name":{"const":"whisper.cpp"},"revision":{"const":"96ec4d9823e9d0211944172da35f9f29134af990"},"profile":{"const":"production"}}
+    },
+    "model": {
+      "type":"object", "required":["tier","selector","sha256","bytes","format"],
+      "properties": {"tier":{"enum":["tiny","large-v3-turbo"]},"selector":{"type":"string","minLength":1},"sha256":{"$ref":"#/definitions/digest"},"bytes":{"type":"integer","minimum":1},"format":{"const":"GGML-F16"}}
+    },
+    "platform": {
+      "type":"object", "required":["os","osVersion","architecture","device","hardware","threads","memoryMeasurement"],
+      "properties": {"os":{"enum":["Windows","Linux","macOS"]},"osVersion":{"$ref":"#/definitions/text"},"architecture":{"$ref":"#/definitions/text"},"device":{"const":"CPU"},"hardware":{"$ref":"#/definitions/text"},"threads":{"type":"integer","minimum":1},"memoryMeasurement":{"$ref":"#/definitions/text"}}
+    },
+    "fixture": {
+      "type":"object", "required":["id","sha256","referenceSha256","durationSeconds","language","provenance"],
+      "properties": {"id":{"$ref":"#/definitions/text"},"sha256":{"$ref":"#/definitions/digest"},"referenceSha256":{"$ref":"#/definitions/digest"},"durationSeconds":{"type":"number","exclusiveMinimum":0},"language":{"$ref":"#/definitions/text"},"provenance":{"$ref":"#/definitions/text"}}
+    },
+    "settings": {
+      "type":"object", "required":["task","format","language","chunkSeconds","silenceDetect"],
+      "properties": {"task":{"const":"transcribe"},"format":{"enum":["srt","txt"]},"language":{"$ref":"#/definitions/text"},"chunkSeconds":{"type":"number","exclusiveMinimum":0,"maximum":30},"silenceDetect":{"type":"boolean"}}
+    },
+    "run": {
+      "type":"object", "required":["case","cacheBeforeSha256","cacheAfterSha256","offline","acquisitionSeconds"],
+      "properties": {"case":{"enum":["cold","warm","offline","stop-resume","batch","multilingual","short-tail"]},"cacheBeforeSha256":{"$ref":"#/definitions/digest"},"cacheAfterSha256":{"$ref":"#/definitions/digest"},"offline":{"type":"boolean"},"acquisitionSeconds":{"type":"number","minimum":0}}
+    },
+    "metrics": {
+      "type":"object", "required":["exit","elapsedSeconds","rtf","peakResidentBytes","wer","cer","boundaryErrorSeconds","cueCount","normalizedWords","qualityPassed","failures"],
+      "properties": {"exit":{"type":"integer"},"elapsedSeconds":{"type":"number","minimum":0},"rtf":{"type":"number","minimum":0},"peakResidentBytes":{"type":"integer","minimum":0},"wer":{"type":"number","minimum":0},"cer":{"type":"number","minimum":0},"boundaryErrorSeconds":{"type":["number","null"],"minimum":0},"cueCount":{"type":"integer","minimum":0},"normalizedWords":{"type":"string"},"qualityPassed":{"type":"boolean"},"failures":{"type":"array","items":{"type":"string"}}}
+    },
+    "output": {
+      "type":"object", "required":["sha256","sourcePositionSeconds","txtCreationMetadataVerified"],
+      "properties": {"sha256":{"type":["string","null"],"pattern":"^[0-9a-f]{64}$"},"sourcePositionSeconds":{"type":"number","minimum":0},"txtCreationMetadataVerified":{"type":["boolean","null"]}}
+    },
+    "evidence": {"type":"object","required":["commands","stdoutSha256","stderrSha256","referenceRecordSha256"],"properties":{"commands":{"type":"array","minItems":1,"items":{"$ref":"#/definitions/text"}},"stdoutSha256":{"$ref":"#/definitions/digest"},"stderrSha256":{"$ref":"#/definitions/digest"},"referenceRecordSha256":{"$ref":"#/definitions/digest"}}}
+  },
+  "allOf": [
+    {"if":{"properties":{"model":{"properties":{"tier":{"const":"tiny"}}}}},"then":{"properties":{"model":{"properties":{"selector":{"const":"ggerganov/whisper.cpp@5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin"},"sha256":{"const":"be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"},"bytes":{"const":77691713}}}}}},
+    {"if":{"properties":{"model":{"properties":{"tier":{"const":"large-v3-turbo"}}}}},"then":{"properties":{"model":{"properties":{"selector":{"const":"ggerganov/whisper.cpp@5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin"},"sha256":{"const":"1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"},"bytes":{"const":1624555275}}}}}}
+  ],
+  "definitions": {
+    "digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "revision":{"type":"string","pattern":"^[0-9a-f]{40}$"},
+    "text":{"type":"string","minLength":1}
+  }
+}
