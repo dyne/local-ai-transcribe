@@ -204,7 +204,8 @@ jobs:
         include:
           - os: windows-2025
             platform: windows-x64
-          - os: macos-26
+          - os: xcode-27
+            build_os: macos-26
             platform: macos-arm64
           - os: macos-26-intel
             platform: macos-x86_64
@@ -212,7 +213,7 @@ jobs:
     with:
       os: ${{ matrix.os }}
       platform: ${{ matrix.platform }}
-      artifact: production-${{ matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+      artifact: production-${{ matrix.build_os || matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
       archive: local-ai-transcribe-${{ matrix.platform }}.zip
   musl:
     uses: ./.github/workflows/desktop-linux-release.yml

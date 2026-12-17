@@ -9,7 +9,9 @@ The final **Model-free required** status rejects failed, skipped or cancelled la
 The profile boundary adds four required production CPU compilation/staged-help
 lanes (three OSes, two macOS architectures, GUI ON), plus the approved static
 Linux musl distribution build. Independent clean installed jobs qualify all four
-shipping artifacts in the same run/attempt. The exact source/CTest/native GUI/
+shipping artifacts in the same run/attempt. The macOS Arm64 clean-install job
+uses the `xcode-27` runner and downloads the unchanged archive built on
+`macos-26`. The exact source/CTest/native GUI/
 archive/installed matrix must pass before `Model-free required` succeeds.
 The model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
