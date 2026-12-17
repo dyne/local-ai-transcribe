@@ -55,7 +55,7 @@ jobs:
   qualification:
     name: Exact desktop release candidate
     needs: version
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     uses: ./.github/workflows/model-free.yml
     with:
       release_version: ${{ needs.version.outputs.version }}
