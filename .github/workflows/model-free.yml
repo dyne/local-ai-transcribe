@@ -3,7 +3,7 @@ name: Native model-free preview checks
 on:
   pull_request:
   push:
-    branches: [main, port/whisper-cpp]
+    branches: [main]
   workflow_dispatch:
   workflow_call:
     inputs:

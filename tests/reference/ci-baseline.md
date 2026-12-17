@@ -1,8 +1,9 @@
 # Model-free CI baseline
 
-`model-free.yml` runs for pull requests, pushes to main/port/whisper-cpp, and
-manual dispatch. It calls the reusable Windows workflow and requires Linux
-GUI-enabled suites plus macOS dependency diagnostics. The same application
+`model-free.yml` runs for pull requests, pushes to `main`, and manual dispatch.
+The pull-request trigger covers topic updates without a duplicate push run.
+The workflow calls the reusable Windows workflow and requires Linux GUI-enabled
+suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
 The final **Model-free required** status rejects failed, skipped or cancelled lanes.
 The profile boundary adds four required production CPU compilation/staged-help
