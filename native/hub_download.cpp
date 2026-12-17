@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <exception>
 #include <fstream>
 #include <limits>
@@ -112,21 +113,43 @@ class CacheLock {
     int handle_ = -1;
 #endif
 public:
-    explicit CacheLock(const fs::path& file) {
+    explicit CacheLock(const fs::path& file, const HubDownloadOptions& options) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(options.transfer_timeout_seconds);
 #ifdef _WIN32
         handle_ = CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                               nullptr, OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         if (handle_ == INVALID_HANDLE_VALUE) throw ModelSetupError("Cannot open Hub cache lock.");
         BY_HANDLE_FILE_INFORMATION info{};
-        if (!GetFileInformationByHandle(handle_, &info) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
-            !LockFileEx(handle_, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, MAXDWORD, &range_)) {
-            CloseHandle(handle_); throw ModelSetupError("Cannot acquire Hub cache lock.");
+        if (!GetFileInformationByHandle(handle_, &info) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            CloseHandle(handle_); throw ModelSetupError("Unsafe Hub cache lock.");
         }
 #else
         handle_ = open(file.c_str(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
         if (handle_ < 0) throw ModelSetupError("Cannot open Hub cache lock.");
-        if (flock(handle_, LOCK_EX) != 0) { close(handle_); throw ModelSetupError("Cannot acquire Hub cache lock."); }
 #endif
+        try {
+            for (;;) {
+                if (options.check_cancelled) options.check_cancelled();
+#ifdef _WIN32
+                if (LockFileEx(handle_, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+                              0, MAXDWORD, MAXDWORD, &range_)) break;
+                if (GetLastError() != ERROR_LOCK_VIOLATION) throw ModelSetupError("Cannot acquire Hub cache lock.");
+#else
+                if (flock(handle_, LOCK_EX | LOCK_NB) == 0) break;
+                if (errno != EWOULDBLOCK && errno != EAGAIN && errno != EINTR)
+                    throw ModelSetupError("Cannot acquire Hub cache lock.");
+#endif
+                if (std::chrono::steady_clock::now() >= deadline) throw ModelSetupError("Hub cache lock wait timed out.");
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+        } catch (...) {
+#ifdef _WIN32
+            CloseHandle(handle_);
+#else
+            close(handle_);
+#endif
+            throw;
+        }
     }
     CacheLock(const CacheLock&) = delete;
     CacheLock& operator=(const CacheLock&) = delete;
@@ -196,7 +219,7 @@ Address address(const std::string& value, const HubDownloadOptions& options, con
     if (!url_part(url.get(), CURLUPART_USER).empty() || !url_part(url.get(), CURLUPART_PASSWORD).empty())
         throw ModelSetupError("URL credentials are forbidden for model transfers.");
     const bool loopback = host == "127.0.0.1" || host == "[::1]";
-#ifdef _WIN32
+#if defined(_WIN32) || defined(TRANSCRIBE_HUB_PRODUCTION_TLS)
     if (scheme != "https" && !(scheme == "http" && options.allow_loopback_http &&
                                (loopback || host == "localhost")))
         throw ModelSetupError("Model transfers require HTTPS.");
@@ -238,7 +261,9 @@ struct TransferProgress {
 int transfer_progress(void* context, curl_off_t, curl_off_t downloaded, curl_off_t, curl_off_t) noexcept {
     auto& progress = *static_cast<TransferProgress*>(context);
     const auto now = std::chrono::steady_clock::now();
-    if (downloaded > 0 && now >= progress.next) {
+    try { if (progress.options.check_cancelled) progress.options.check_cancelled(); }
+    catch (...) { progress.error = std::current_exception(); return 1; }
+    if (progress.options.observe_progress && !progress.file.empty() && downloaded > 0 && now >= progress.next) {
         long response = 0;
         if (curl_easy_getinfo(progress.handle, CURLINFO_RESPONSE_CODE, &response) != CURLE_OK || response != 200) return 0;
         progress.next = now + std::chrono::seconds(1);
@@ -264,6 +289,7 @@ template<class Open> void transfer(const std::string& initial, const std::string
     std::uint64_t limit, Open open, std::string_view file = {}, std::uint64_t total = 0) {
     TransferProgress progress{options, file, total, std::chrono::steady_clock::now(), {}};
     for (unsigned attempt = 0; attempt < options.attempts; ++attempt) {
+        if (options.check_cancelled) options.check_cancelled();
         auto current = address(initial, options);
         bool retry = false;
         for (unsigned hop = 0; hop <= 8; ++hop) {
@@ -289,7 +315,7 @@ template<class Open> void transfer(const std::string& initial, const std::string
             option(handle.get(), CURLOPT_WRITEFUNCTION, &receive);
             option(handle.get(), CURLOPT_WRITEDATA, &sink);
             option(handle.get(), CURLOPT_USERAGENT, "local-ai-transcribe/native");
-            if (!file.empty() && options.observe_progress) {
+            if (options.check_cancelled || (!file.empty() && options.observe_progress)) {
                 progress.handle = handle.get();
                 option(handle.get(), CURLOPT_NOPROGRESS, 0L);
                 option(handle.get(), CURLOPT_XFERINFOFUNCTION, &transfer_progress);
@@ -316,7 +342,13 @@ template<class Open> void transfer(const std::string& initial, const std::string
             if (options.observe_activity) options.observe_activity("Model connection interrupted. Retrying…");
             break;
         }
-        if (retry) std::this_thread::sleep_for(options.retry_delay * (attempt + 1));
+        if (retry) {
+            const auto deadline=std::chrono::steady_clock::now()+options.retry_delay*(attempt+1);
+            while (std::chrono::steady_clock::now()<deadline) {
+                if (options.check_cancelled) options.check_cancelled();
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+        }
     }
     throw ModelSetupError("Model transfer attempts exhausted.");
 }
@@ -385,7 +417,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     const auto cache = root / path_utf8(repo_name);
     real_directory(cache);
     if (options.observe_activity) options.observe_activity("Waiting for the shared model cache");
-    CacheLock lock(cache / ".native-download.lock");
+    CacheLock lock(cache / ".native-download.lock", options);
     if (const auto cached = cached_whisper_export(repo, root)) return {*cached, "hf-cache", repo};
     real_directory(cache / "snapshots"); real_directory(cache / "refs"); real_directory(cache / "blobs");
     const auto endpoint = address(options.endpoint, options);
@@ -467,5 +499,77 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     sync_file(ref_temp);
     replace_file(ref_temp, cache / "refs" / "main");
     return {published, "hf-cache", repo};
+}
+
+GgmlModelArtifact download_hub_ggml(const GgmlModelIdentity& identity, const fs::path& root,
+    const std::optional<std::string>& token, const HubDownloadOptions& options) {
+    if (options.check_cancelled) options.check_cancelled();
+    static CurlRuntime runtime;
+    (void)runtime;
+    if (!options.attempts || options.attempts>10 || options.retry_delay.count()<0 ||
+        options.connect_timeout_seconds<=0 || options.transfer_timeout_seconds<=0)
+        throw ModelSetupError("Invalid Hub transfer limits.");
+    if (token && std::any_of(token->begin(),token->end(),[](unsigned char c){return c<32 || c==127;}))
+        throw ModelSetupError("Invalid Hub token.");
+    const std::string repo(identity.repo), revision(identity.revision), filename(identity.filename);
+    const auto slash=repo.find('/');
+    if (slash==std::string::npos || repo.find('/',slash+1)!=std::string::npos ||
+        !repo_component(repo.substr(0,slash)) || !repo_component(repo.substr(slash+1)) ||
+        !hex_string(revision,40) || !hex_string(identity.sha256,64) ||
+        !export_component(filename) || !identity.bytes ||
+        identity.bytes>static_cast<std::uintmax_t>(std::numeric_limits<std::int64_t>::max()))
+        throw ModelSetupError("Invalid pinned GGML download identity.");
+    auto directory="models--"+repo; directory.replace(directory.find('/'),1,"--");
+    const auto cache=root/path_utf8(directory);
+    const auto published=cache/"snapshots"/path_utf8(revision)/path_utf8(filename);
+    const auto root_utf8=root.u8string();
+    const ModelEnvironment env=[&](auto key){return key=="HF_HUB_CACHE" ? std::string(root_utf8.begin(),root_utf8.end()) : std::string{};};
+    GgmlResolutionOptions verification;
+    verification.check_cancelled=options.check_cancelled;
+    verification.observe_activity=options.observe_activity;
+    const auto cached=[&]() -> std::optional<GgmlModelArtifact> {
+        std::error_code ec;
+        if (!fs::exists(fs::symlink_status(published,ec))) return {};
+        return resolve_ggml_model({ggml_model_selector(identity),"CPU",{},true},env,
+                                 std::span(&identity,1),verification);
+    };
+    if (const auto ready=cached()) return *ready;
+    // Validate the network boundary before creating any cache state.
+    const auto endpoint=address(options.endpoint,options);
+    if (endpoint.url.find('?')!=std::string::npos || options.endpoint.find('#')!=std::string::npos)
+        throw ModelSetupError("Hub endpoint cannot contain query or fragment.");
+    fs::create_directories(root); real_directory(cache);
+    if (options.observe_activity) options.observe_activity("Model discovery: waiting for shared weights cache");
+    CacheLock lock(cache/".native-download.lock",options);
+    if (const auto ready=cached()) return *ready;
+    Staging staging(cache);
+    const auto temporary=staging.path/path_utf8(filename);
+    auto base=endpoint.url; while (base.ends_with('/')) base.pop_back();
+    try {
+        if (options.observe_activity) options.observe_activity("Model fetching: "+std::string(identity.name));
+        transfer(base+"/"+escaped_path(repo)+"/resolve/"+revision+"/"+escaped(filename),
+            endpoint.origin,token,options,std::max<std::uint64_t>(identity.bytes,65536),[&] {
+                return std::make_unique<std::ofstream>(temporary,std::ios::binary|std::ios::trunc);
+            },filename,identity.bytes);
+        // Verify the exact pinned file, including its type, before publication.
+        auto staged_verification=verification;
+        staged_verification.observe_activity=[&](std::string_view message) {
+            if (options.observe_activity && message.starts_with("Model verification")) options.observe_activity(message);
+        };
+        const auto temporary_utf8=temporary.u8string();
+        auto verified=resolve_ggml_model({std::string(temporary_utf8.begin(),temporary_utf8.end()),"CPU",{},true},
+            env,std::span(&identity,1),staged_verification);
+        sync_file(temporary);
+        if (options.check_cancelled) options.check_cancelled();
+        real_directory(cache/"snapshots"); real_directory(published.parent_path());
+        replace_file(temporary,published);
+        if (options.observe_progress) options.observe_progress(filename,identity.bytes,identity.bytes);
+        verified.path=fs::canonical(published); verified.source="hf-cache";
+        if (options.observe_activity) options.observe_activity("Model ready: "+std::string(identity.name));
+        return verified;
+    } catch (...) {
+        if (options.observe_activity) options.observe_activity("Model failure: transfer or verification did not complete");
+        throw;
+    }
 }
 } // namespace transcribe

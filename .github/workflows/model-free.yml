@@ -1,0 +1,270 @@
+name: Native model-free preview checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, port/whisper-cpp]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TRANSCRIBE_RELEASE_VERSION: ${{ inputs.release_version }}
+
+jobs:
+  windows:
+    uses: ./.github/workflows/native-preprocessing.yml
+    with:
+      package: false
+  linux:
+    name: Linux desktop model-free (GUI ON)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache pkg-config libssl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libgl-dev libegl-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+      - name: Validate model-free oracle and gate
+        shell: pwsh
+        run: |
+          ./tests/native/ReferenceQuality.ps1
+          ./tests/native/ReferenceFixtures.ps1 -Work "$env:RUNNER_TEMP/reference-fixtures"
+          ./tests/native/CTestGate.ps1 -Work "$env:RUNNER_TEMP/ctest-negative"
+      - name: Build pinned native dependencies and preview
+        run: |
+          set -euo pipefail
+          cmake -DDESTINATION="$RUNNER_TEMP/ffmpeg" -DCCACHE="$(command -v ccache)" -P cmake/BuildFFmpeg.cmake
+          cmake -S . -B "$RUNNER_TEMP/preview" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DTRANSCRIBE_PROFILE=local-preview -DTRANSCRIBE_BUILD_GUI=ON -DTRANSCRIBE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg/install" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DTRANSCRIBE_SOURCE_REVISION="$(git rev-parse HEAD)"
+          cmake --build "$RUNNER_TEMP/preview" --parallel 2 --verbose
+      - name: Require exact executed inventory and JUnit results
+        shell: pwsh
+        run: |
+          ./tools/native/InvokeModelFreeTests.ps1 -Build "$env:RUNNER_TEMP/preview" -Evidence "$env:RUNNER_TEMP/model-free-results" -Gui ON -Revision (git rev-parse HEAD)
+          cmake "-DSOURCE=$env:GITHUB_WORKSPACE" "-DBUILD=$env:RUNNER_TEMP/preview" "-DWORK=$env:RUNNER_TEMP/profile-results" -DPROFILE=local-preview -P tests/native/BuildProfile.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: linux-model-free-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/model-free-results/*.json
+            ${{ runner.temp }}/model-free-results/*.xml
+            ${{ runner.temp }}/model-free-results/*.log
+            ${{ runner.temp }}/model-free-results/*.stdout
+            ${{ runner.temp }}/model-free-results/*.stderr
+            ${{ runner.temp }}/model-free-results/*.txt
+            ${{ runner.temp }}/model-free-results/*.cmake
+            ${{ runner.temp }}/preview/CMakeCache.txt
+            ${{ runner.temp }}/preview/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ runner.temp }}/ffmpeg/install/build-options.txt
+            ${{ runner.temp }}/ctest-negative/*.log
+            ${{ runner.temp }}/ctest-negative/*.xml
+            ${{ runner.temp }}/profile-results/
+            ${{ runner.temp }}/model-free-results/preview-guard/
+            ${{ runner.temp }}/model-free-results/desktop-application/
+            ${{ runner.temp }}/model-free-results/desktop-native/
+  production:
+    name: Production desktop CPU (${{ matrix.os }}, GUI ON)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, macos-26-intel, windows-2025]
+        include:
+          - os: ubuntu-24.04
+            arch: x86_64
+          - os: macos-26
+            arch: arm64
+          - os: macos-26-intel
+            arch: x86_64
+          - os: windows-2025
+            arch: x64
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install Linux platform build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache pkg-config libssl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libgl-dev libegl-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+      - name: Ensure macOS native build tools
+        if: runner.os == 'macOS'
+        run: |
+          for tool in ninja pkg-config; do
+            if ! command -v "$tool" >/dev/null; then brew install "$tool"; fi
+          done
+          brew list --versions openssl@3 || brew install openssl@3
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - name: Validate image-default Arm Xcode and C++20 cancellation
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        shell: pwsh
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+        run: |
+          $env:DEVELOPER_DIR = (& xcode-select -p).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $env:DEVELOPER_DIR) { throw 'Cannot resolve image-default Xcode.' }
+          ./tools/native/MacCancellationPreflight.ps1 -Evidence "$env:RUNNER_TEMP/arm-toolchain"
+          "SDKROOT=$env:SDKROOT" >> $env:GITHUB_ENV
+          "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
+          "MACOSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET" >> $env:GITHUB_ENV
+          "CC=$(& xcrun --find clang)" >> $env:GITHUB_ENV
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve selected Xcode C compiler.' }
+          "CXX=$(& xcrun --find clang++)" >> $env:GITHUB_ENV
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve selected Xcode C++ compiler.' }
+      - name: Ensure Windows FFmpeg orchestration tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $missing = @('make', 'cmp', 'pkg-config') | Where-Object { -not (Test-Path "C:/msys64/usr/bin/$_.exe") }
+          if ($missing) {
+            & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build production CPU and require applicable model-free CTest and staged entrypoints
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio C++ tools were not found.' }
+            Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+            Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          }
+          if ($IsLinux) {
+            ./tools/native/BuildProductionProfile.ps1 -Work "$env:RUNNER_TEMP/production" -Revision (git rev-parse HEAD)
+          } else {
+            ./tools/native/BuildDesktopRelease.ps1 -Work "$env:RUNNER_TEMP/production" -Revision (git rev-parse HEAD) -Architecture '${{ matrix.arch }}'
+          }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: production-${{ matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/production/evidence/
+            ${{ runner.temp }}/production/qualification-contract/*.json
+            ${{ runner.temp }}/production/negative-gate/*.log
+            ${{ runner.temp }}/production/negative-gate/*.xml
+            ${{ runner.temp }}/production/build/CMakeCache.txt
+            ${{ runner.temp }}/production/build/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ runner.temp }}/production/build/whisper-sources.txt
+            ${{ runner.temp }}/production/build/compile_commands.json
+            ${{ runner.temp }}/production/ffmpeg/install/build-options.txt
+            ${{ runner.temp }}/production/build/local-ai-transcribe-*.zip*
+            ${{ runner.temp }}/production/package-evidence/
+            ${{ runner.temp }}/production/installed/
+            ${{ runner.temp }}/production/build/process-observation/
+            ${{ runner.temp }}/production/openssl-source.json
+            ${{ runner.temp }}/production/openssl-formula.rb
+            ${{ runner.temp }}/arm-toolchain/
+  macos-diagnostics:
+    name: macOS baseline dependency diagnostics
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Capture current tools and application blockers
+        shell: pwsh
+        run: |
+          ./tools/native/MacBaselineDiagnostics.ps1 -Evidence "$env:RUNNER_TEMP/macos-diagnostics"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: macos-baseline-diagnostics-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/macos-diagnostics/*.json
+            ${{ runner.temp }}/macos-diagnostics/*.log
+            ${{ runner.temp }}/macos-diagnostics/*.version
+            ${{ runner.temp }}/macos-diagnostics/*.stdout
+            ${{ runner.temp }}/macos-diagnostics/*.stderr
+            ${{ runner.temp }}/macos-diagnostics/*.txt
+  installed:
+    name: Current installed matrix (${{ matrix.platform }})
+    needs: production
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: windows-x64
+          - os: macos-26
+            platform: macos-arm64
+          - os: macos-26-intel
+            platform: macos-x86_64
+    uses: ./.github/workflows/qualify-installed.yml
+    with:
+      os: ${{ matrix.os }}
+      platform: ${{ matrix.platform }}
+      artifact: production-${{ matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+      archive: local-ai-transcribe-${{ matrix.platform }}.zip
+  musl:
+    uses: ./.github/workflows/desktop-linux-release.yml
+    with:
+      release_version: ${{ inputs.release_version || '' }}
+  release-matrix:
+    name: Exact source and installed release matrix
+    needs: [windows, linux, macos-diagnostics, production, installed, musl]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: production-*
+          path: ${{ runner.temp }}/release-evidence/inputs
+      - uses: actions/download-artifact@v6
+        with:
+          name: linux-x86_64-musl-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence/inputs/linux-x86_64-musl-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: current-installed-*
+          path: ${{ runner.temp }}/release-evidence/inputs
+      - name: Bind source, full CTest, GUI captures and installed archive identities
+        shell: pwsh
+        run: ./tools/native/CreateReleaseMatrix.ps1 -Root "$env:RUNNER_TEMP/release-evidence" -Revision $env:GITHUB_SHA -Repository $env:GITHUB_REPOSITORY -RunId $env:GITHUB_RUN_ID -Attempt $env:GITHUB_RUN_ATTEMPT -Version '${{ inputs.release_version }}'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/release-evidence/
+  required:
+    name: Model-free required
+    needs: [windows, linux, macos-diagnostics, production, installed, musl, release-matrix]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every test lane and the diagnostic lane
+        env:
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+          MACOS_RESULT: ${{ needs.macos-diagnostics.result }}
+          PRODUCTION_RESULT: ${{ needs.production.result }}
+          INSTALLED_RESULT: ${{ needs.installed.result }}
+          MUSL_RESULT: ${{ needs.musl.result }}
+          MATRIX_RESULT: ${{ needs.release-matrix.result }}
+        run: |
+          for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT" "$PRODUCTION_RESULT" "$INSTALLED_RESULT" "$MUSL_RESULT" "$MATRIX_RESULT"; do
+            if [ "$result" != success ]; then
+              echo "Required model-free lane did not succeed: $result"
+              exit 1
+            fi
+          done

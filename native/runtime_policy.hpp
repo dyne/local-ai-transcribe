@@ -3,6 +3,10 @@
 #include <utility>
 
 namespace transcribe {
+class Interrupted : public std::exception {
+public:
+    const char* what() const noexcept override { return "Interrupted"; }
+};
 inline constexpr std::string_view default_device_preference = "NPU,GPU,CPU";
 
 struct DeviceSelection {
@@ -65,7 +69,9 @@ using RuntimeLogger = std::function<void(const std::string&)>;
 
 // Device listing throws before touching models, environment/cache paths, or
 // pipeline construction. The returned setup borrows no backend state: the
-// constructor callback owns its successfully created pipeline.
+// constructor callback owns its successfully created pipeline. Initialization
+// failures try each available requested kind once, in order (CPU retains its
+// static-property retry). Resolution/cache failures never change the model.
 RuntimeSetup prepare_whisper_runtime(const RuntimeRequest& request,
     const DeviceQuery& query, const ModelResolver& resolve_model,
     const PipelineConstructor& construct,

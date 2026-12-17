@@ -1,0 +1,33 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "local-preview",
+      "displayName": "Model-free local preview",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/local-preview",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "TRANSCRIBE_PROFILE": "local-preview",
+        "TRANSCRIBE_BUILD_GUI": "ON",
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "production",
+      "displayName": "Explicit production CPU build",
+      "inherits": "local-preview",
+      "binaryDir": "${sourceDir}/build/production",
+      "cacheVariables": { "TRANSCRIBE_PROFILE": "production", "BUILD_TESTING": "OFF" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "local-preview", "configurePreset": "local-preview" },
+    { "name": "production", "configurePreset": "production" }
+  ],
+  "testPresets": [
+    { "name": "local-preview", "configurePreset": "local-preview", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } }
+  ]
+}

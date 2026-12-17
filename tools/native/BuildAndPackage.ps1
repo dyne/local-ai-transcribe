@@ -8,16 +8,24 @@ param(
     [string]$SdkArchive,
     [switch]$BuildOnly,
     [switch]$PackageOnly,
+    [switch]$TestOnly,
+    [ValidateSet('ON')][string]$Gui = 'ON',
+    [switch]$HumanQualification,
     [ValidateSet('NPU', 'ModelIndependent')][string]$Validation = 'NPU',
     [string]$HubCache,
     [string]$NpuModelRevision = 'b568445dd5dc8c695bde596f8acbb4694fd6ba64',
     [string]$MsysRoot = $env:MSYS2_ROOT
 )
 $ErrorActionPreference = 'Stop'
+if (@($BuildOnly, $PackageOnly, $TestOnly | Where-Object { $_ }).Count -gt 1) { throw '-BuildOnly, -PackageOnly and -TestOnly are mutually exclusive.' }
+if (-not ($BuildOnly -or $PackageOnly -or $TestOnly) -and $Validation -eq 'NPU') {
+    Import-Module "$PSScriptRoot/HumanQualification.psm1" -Force
+    Assert-HumanQualification -Confirmed:$HumanQualification
+}
 if (-not $IsWindows) { throw 'Windows is required for native inference packaging. Use CMake for the Linux media preview.' }
-if ($BuildOnly -and $PackageOnly) { throw '-BuildOnly and -PackageOnly are mutually exclusive.' }
-if ($env:GITHUB_ACTIONS -eq 'true' -and -not ($BuildOnly -or $PackageOnly)) { throw 'GitHub Actions requires -BuildOnly or -PackageOnly; model validation must run locally.' }
-if (-not ($BuildOnly -or $PackageOnly) -and $Validation -eq 'NPU' -and -not $InputFile) { throw '-Validation NPU requires -InputFile with your local audio file.' }
+if ($env:GITHUB_ACTIONS -eq 'true' -and -not ($BuildOnly -or $PackageOnly -or $TestOnly)) { throw 'GitHub Actions requires -BuildOnly, -PackageOnly or -TestOnly; all supervised validation is model-free.' }
+if ($TestOnly -and ($InputFile -or $ExpectedTranscriptFile -or $HubCache)) { throw '-TestOnly uses injected outputs and synthetic fixtures, not real media/model arguments.' }
+if (-not ($BuildOnly -or $PackageOnly -or $TestOnly) -and $Validation -eq 'NPU' -and -not $InputFile) { throw '-Validation NPU requires -InputFile with your local audio file.' }
 if ($ExpectedTranscriptFile -and $Validation -ne 'NPU') { throw '-ExpectedTranscriptFile requires -Validation NPU.' }
 if ($InputFile) {
     $InputFile = (Resolve-Path -LiteralPath $InputFile).Path
@@ -87,6 +95,7 @@ $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
 if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
 Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', "-DBUILD_TESTING=$(($BuildOnly -or $PackageOnly) ? 'OFF' : 'ON')",
+    '-DTRANSCRIBE_PROFILE=legacy-windows', "-DTRANSCRIBE_BUILD_GUI=$Gui",
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
     "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install", "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($env:TRANSCRIBE_RELEASE_VERSION) {
@@ -112,6 +121,10 @@ if ($BuildOnly) {
     return
 }
 Invoke-Native $cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
+if ($TestOnly) {
+    & "$PSScriptRoot/InvokeModelFreeTests.ps1" -Build "$Work/build" -Evidence "$Work/ctest" -Gui $Gui -Revision $Revision
+    return
+}
 Invoke-Native $ctest @('--test-dir', "$Work/build", '--no-tests=error', '--output-on-failure', '--output-junit', "$Work/native-tests.xml")
 Invoke-Native $cmake @('--build', "$Work/build", '--target', 'native-package')
 $probe = "$Work/build/installed-process-probe.exe"
@@ -122,7 +135,7 @@ if ($Validation -eq 'NPU') {
         ExpectedModelRevision = $NpuModelRevision; Probe = $probe; ValidateCacheReuse = $true }
     if ($HubCache) { $smoke.HubCache = $HubCache }
     if ($ExpectedTranscriptFile) { $smoke.ExpectedTranscriptFile = $ExpectedTranscriptFile }
-    & "$PSScriptRoot/SmokeNpu.ps1" @smoke
+    & "$PSScriptRoot/SmokeNpu.ps1" @smoke -HumanQualification
     if ($LASTEXITCODE -ne 0) { throw 'Extracted NPU release validation failed.' }
 }
 Write-Output "Native package: $Work/build/$assetName"

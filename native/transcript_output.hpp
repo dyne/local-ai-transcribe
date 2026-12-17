@@ -8,7 +8,7 @@
 
 namespace transcribe {
 // Exclusive creation and same-directory replacement preserve existing output
-// until a complete successful transcript is closed. Destruction removes partials.
+// until a successful commit is closed. Destruction removes uncommitted staging.
 class TranscriptOutput {
 public:
     // Verify same-directory creation, writing and cleanup without publishing.
@@ -16,7 +16,11 @@ public:
     static std::unique_ptr<TranscriptOutput> open(const std::filesystem::path& path,
         bool assume_yes, bool recursive, const std::function<bool()>& confirm,
         const std::function<void(const std::string&)>& cleanup_error = {});
-    static std::unique_ptr<TranscriptOutput> append(const std::filesystem::path& path);
+    // Copy the verified prefix to a same-directory staging file under a source
+    // lock. Failed appends/header patches leave the original bytes untouched.
+    static std::unique_ptr<TranscriptOutput> append(const std::filesystem::path& path,
+        const std::function<void()>& check_cancelled = {},
+        const std::function<void()>& validate_prefix = {});
     ~TranscriptOutput();
     std::ostream& stream();
     void patch_header(std::size_t offset, std::string_view bytes);

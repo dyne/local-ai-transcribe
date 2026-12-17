@@ -38,7 +38,7 @@ std::unique_ptr<ov::genai::WhisperPipeline> construct(const PipelineAttempt& att
 } // namespace
 std::vector<std::string> query_openvino_devices() {
     try {return ov::Core().get_available_devices();}
-    catch(const std::exception&){return {};}
+    catch(const std::exception& error){throw ModelSetupError(std::string("OpenVINO device query failed: ")+error.what());}
 }
 NativePipeline create_native_pipeline(const std::filesystem::path& model,const std::string& device,
     const std::filesystem::path& cache,const PipelineObserver& observer) {
