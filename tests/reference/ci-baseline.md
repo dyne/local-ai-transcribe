@@ -1,7 +1,9 @@
 # Model-free CI baseline
 
-`model-free.yml` runs for pull requests, pushes to `main`, and manual dispatch.
-The pull-request trigger covers topic updates without a duplicate push run.
+`model-free.yml` runs for pull requests, manual dispatch, and reusable calls.
+On pushes to `main`, `build-and-release.yaml` calls it once after version
+resolution. When there is no version bump, the same test matrix runs with an
+empty release version.
 The workflow calls the reusable Windows workflow and requires Linux GUI-enabled
 suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.

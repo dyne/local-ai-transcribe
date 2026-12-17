@@ -28,10 +28,11 @@ does not convert a PR merge artifact into an artifact of a later main/review SHA
 Rebuild/requalify that exact SHA when necessary. Do not edit/stamp/repack archives
 after qualification: any byte change invalidates all later approvals.
 
-The main release workflow retains pinned conventional semantic version
-resolution and full reachable tag history. The historical v2.2.0 native cutover
+The main release workflow runs the desktop matrix once per push after pinned
+conventional semantic version resolution over full reachable tag history. The historical v2.2.0 native cutover
 still requires v3.0.0 with a real BREAKING CHANGE footer; later ranges require
-their conventional bump. No-bump ranges skip candidate release creation.
+their conventional bump. No-bump ranges still run the full model-free matrix
+with an empty release version and skip the release handoff.
 The intended version is configured before the GUI/CLI/companion package build
 and retained in all four package metadata records (and macOS bundle version).
 PR development matrices have an empty assigned release version and cannot pass
