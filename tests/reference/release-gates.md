@@ -92,6 +92,11 @@ workflow that supplies write credentials or invokes this mode now. The human
 must separately arrange an authorized delivery step after review/qualification;
 this document does not grant an assistant permission to publish or create it.
 
+For new drafts the publisher keeps the version as the title and asks GitHub
+to [generate release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
+from merged pull requests. The dry run shows the request without contacting
+GitHub. Resuming a draft preserves its notes, including any manual edits.
+
 The retained publisher never overwrites a tag or asset. It requires an exact
 lightweight tag, creates/resumes only a matching draft, uploads missing matching
 assets, validates every expected asset and the tag, then permits draft-to-public

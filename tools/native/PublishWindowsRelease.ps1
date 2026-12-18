@@ -17,10 +17,19 @@ if ($Publish -and $AllowSyntheticDryRun) { throw 'Synthetic evidence is dry-run 
 $eligibility=Test-ReleaseEligibility $EvidenceDirectory $Revision $Repository $Version -AllowSynthetic:$AllowSyntheticDryRun
 $ArtifactDirectory = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
 if ($ArtifactDirectory -cne (Resolve-Path "$EvidenceDirectory/assets").Path) { throw 'Use the artifacts bound by the reviewed evidence bundle.' }
+$draftRequest = @{
+    tag_name = $Version
+    target_commitish = $Revision
+    name = $Version
+    draft = $true
+    generate_release_notes = $true
+}
 if (-not $Publish) {
     $state=if($PublicationState){Get-Content -Raw $PublicationState | ConvertFrom-Json}else{@{tag=$null;release=$null}}
     $operations=@(Get-ReleasePublicationPlan $eligibility $Revision $Version $state)
-    @{mode='dry-run'; sourceRevision=$Revision; matrixSHA256=$eligibility.matrixSHA256; publicReleaseAllowed=$false; operations=$operations} | ConvertTo-Json -Depth 6
+    $plan = @{mode='dry-run'; sourceRevision=$Revision; matrixSHA256=$eligibility.matrixSHA256; publicReleaseAllowed=$false; operations=$operations}
+    if ('create-draft' -in $operations) { $plan.draftRequest = $draftRequest }
+    $plan | ConvertTo-Json -Depth 6
     return
 }
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
@@ -136,11 +145,8 @@ if (-not $tag) {
     if (-not (Get-Tag)) { throw 'Created tag was not observed.' }
 }
 if (-not $release) {
-    $body = "# $Version`n`nSource: $Revision`nReviewed four-artifact matrix SHA-256: $($eligibility.matrixSHA256)`nWindows archive SHA-256: $archiveHash`n`n" +
-        [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ReleaseNotes.md'))
     $request = Join-Path $scratch 'release.json'
-    @{ tag_name = $Version; target_commitish = $Revision; draft = $true; name = $Version; body = $body } |
-        ConvertTo-Json -Compress | Set-Content -LiteralPath $request -Encoding utf8NoBOM
+    $draftRequest | ConvertTo-Json -Compress | Set-Content -LiteralPath $request -Encoding utf8NoBOM
     # Keep the ID returned by creation. The release list can omit a new draft.
     $release = Invoke-Gh @('api', '--method', 'POST', "repos/$Repository/releases", '--input', $request) |
         ConvertFrom-Json
