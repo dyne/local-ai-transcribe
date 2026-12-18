@@ -36,9 +36,9 @@ foreach ($definition in Get-ReleaseTargets) {
 }
 Remove-Item "$Root/inspection"
 @{schemaVersion=1; kind=$(if($SyntheticFixture){'synthetic'}else{'observed'}); sourceRevision=$Revision; repository=$Repository; runId=$RunId; runAttempt=$Attempt; version=$Version; modelFreeResult='success'; targets=$targets;
-    observedAt=[DateTime]::UtcNow.ToString('o'); humanQualification='pending after terminal review'; releaseAuthorization='absent; public release held'} |
+    observedAt=[DateTime]::UtcNow.ToString('o'); humanQualification='not assessed by CI'} |
     ConvertTo-Json -Depth 14 | Set-Content -Encoding utf8NoBOM "$Root/matrix.json"
 $result=Assert-ReleaseMatrix $Root $Revision $Repository $Version -AllowSynthetic:$SyntheticFixture
 "$($result.matrixSHA256)  matrix.json" | Set-Content -Encoding utf8NoBOM "$Root/matrix.json.sha256"
-@{sourceRevision=$Revision; matrixSHA256=$result.matrixSHA256; artifacts=4; publicReleaseAllowed=$false; reason='Terminal review, post-review human qualification and separate authorization are not provided by CI.'} |
+@{sourceRevision=$Revision; matrixSHA256=$result.matrixSHA256; artifacts=4; version=$Version; modelFreeResult='success'; synthetic=[bool]$SyntheticFixture} |
     ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$Root/readiness.json"

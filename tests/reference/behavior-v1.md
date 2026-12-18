@@ -155,7 +155,7 @@ transcription, quality or performance result claimed. Assistants must not run,
 schedule or dispatch these procedures locally or in CI. A manual workflow
 trigger is not an allowed substitute for the human's independent Windows shell.
 The human keeps these measurements separate from automated test evidence and
-holds public release and inference/parity claims until qualification passes.
+holds inference/parity claims until qualification passes.
 
 1. After terminal review, retain the accepted full SHA and exact production
    artifact SHA256 hashes. Use a clean oracle checkout at that SHA. Preserve a

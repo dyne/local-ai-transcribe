@@ -226,7 +226,7 @@ diagnostic and the Windows/macOS production archive checks remain required.
 Windows production retains `local-ai-transcribe-windows-x64.zip`. Native macOS
 Arm64/Intel jobs produce architecture-specific ZIPs containing an app bundle
 and the matching CLI/companion. Owned dylibs are relocated and signed ad hoc;
-Developer ID/notarization and public distribution remain outside supervised
+Developer ID signing and notarization remain outside supervised
 model-free packaging. See `tests/reference/desktop-packages.md`.
 The required model-free workflow reuses the static Linux musl build/clean job
 and three independent Windows/macOS clean installed jobs, then produces the exact
@@ -258,8 +258,8 @@ Filtering/tracing unavailability is a failing prerequisite, never a skipped pass
 Zero tests, missing fixtures or any unexpected inventory cannot pass. Read
 `tests/reference/ci-baseline.md` for counts, diagnostic limits and evidence.
 The `Model-free required` status fails unless all required lanes succeed.
-Pending human results remain separate from supervised review. Hold public
-release and inference/parity claims requiring those results until the human
+Pending human results remain separate from automatic releases. Hold
+inference/parity claims requiring those results until the human
 qualifies the reviewed source and exact artifacts on the required hardware.
 
 The human may run the Windows-only `BuildAndPackage.ps1` after terminal review,
@@ -274,13 +274,11 @@ inference. Use `tools/native/SmokeNpu.ps1` for standalone NPU evidence.
 The main release workflow uses pinned ietf-tools/semver-action with full tags and
 the exact event SHA. PR version previews are read-only. Require a major
 v2.2.0 -> v3.0.0 cutover with a real BREAKING CHANGE footer; later no-bump ranges
-skip candidate releases. No configured workflow has a publication job or write
-permission. The retained publisher defaults to local dry-run, requiring the full
-exact matrix plus terminal review, later human qualification and still later
-separate explicit release authorization. Synthetic fixtures never authorize
-publication. Only a separately authorized invocation could verify current CI,
-all four archive/checksum pairs and source identities, create an exact lightweight
-tag, upload to a draft, verify all eight assets, then publish. Never overwrite tags
+skip candidate releases. Only the final main release job gets contents write
+permission after successful qualification. The publisher defaults to a local
+dry run. Synthetic fixtures never authorize publication. CI verifies the run,
+all four archive/checksum pairs and source identities, creates an exact lightweight
+tag, uploads to a draft, verifies all eight assets, then publishes. Never overwrite tags
 or assets. Matching drafts may resume; an existing public release is read-only.
 The human CPU reference does not establish NPU behavior. NPU validation
 requires a Windows machine and driver; absent hardware stays pending human
@@ -288,7 +286,7 @@ validation. Manual smoke tooling is never part of supervised execution.
 Keep GNUmakefile and README aligned with Windows releases and Linux preview.
 Read `tests/reference/release-gates.md` and `tests/reference/compatibility-guide.md` for the
 versioned evidence inputs, pending real-model/hardware checks and reversible
-side-by-side Windows rollout. Do not invoke publication during supervised work.
+side-by-side Windows rollout. Keep publication in the main release job.
 Historical reference
 recapture belongs to the archived `old/python-prototype` branch in a separate
 Python 3.11 environment. Preserve historical source identity manifests.

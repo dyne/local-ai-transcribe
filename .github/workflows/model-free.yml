@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      evidence_attempt:
+        description: Run attempt that produced the complete evidence bundle
+        value: ${{ jobs.release-matrix.outputs.attempt }}
     inputs:
       release_version:
         type: string
@@ -223,6 +227,8 @@ jobs:
   release-matrix:
     name: Exact source and installed release matrix
     needs: [production, installed, musl]
+    outputs:
+      attempt: ${{ steps.evidence.outputs.attempt }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.0.2
@@ -248,6 +254,8 @@ jobs:
           name: release-evidence-${{ github.sha }}-${{ github.run_attempt }}
           if-no-files-found: error
           path: ${{ runner.temp }}/release-evidence/
+      - id: evidence
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
   required:
     name: Model-free required
     needs: [windows, linux, macos-diagnostics, production, installed, musl, release-matrix]

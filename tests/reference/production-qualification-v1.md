@@ -5,7 +5,8 @@ Owner: **the human, after terminal whole-branch review**. All results below are
 not acquire weights, initialize a model or execute transcription. A successful
 schema/comparator fixture or injected application test is not a real inference
 result. Qualification tools stay in the source checkout, outside distributed
-binaries. Public release and inference/parity claims remain held until the
+binaries. Automatic publication is independent of this procedure.
+Inference/parity claims remain held until the
 human records successful qualification of the reviewed source and exact assets.
 
 ## Source, artifacts and models

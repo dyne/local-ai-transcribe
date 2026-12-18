@@ -62,10 +62,10 @@ removed before signing starts. Nested dylibs and the companion receive ad-hoc
 signatures first; the top-level bundle is sealed last, without separately
 signing its main executable as a bundle. Strict nested-code and bundle
 verification repeats after ZIP extraction. No deep-sign shortcut is used.
-These are development artifacts: bundle version0.0.0/build1 and exact source
-revision are recorded; a semantic release version is assigned later by the
-publication workflow. Windows packages are unsigned. No Developer ID,
-notarization, Windows signing credentials or public release is attempted.
+Development bundles use version 0.0.0/build 1. Release builds receive the
+semantic version before packaging. The publisher uploads the tested bytes.
+Windows packages are unsigned. No Developer ID, notarization or Windows
+signing credentials are used.
 Gatekeeper/quarantine acceptance is outside this model-free package check.
 
 Each ZIP includes licenses, dependency/source pins, runtime source paths,

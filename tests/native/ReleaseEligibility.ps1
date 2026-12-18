@@ -74,7 +74,7 @@ foreach ($entry in @(@('terminal-review','terminal-review','00:01'),@('human-qua
     Write-Json "$baseline/$($entry[0]).json" $approval
 }
 $results=[Collections.Generic.List[object]]::new()
-$eligibility=Test-ReleaseEligibility $baseline $revision $repository $version -AllowSynthetic
+$eligibility=Test-ReviewedQualification $baseline $revision $repository $version -AllowSynthetic
 $results.Add(@{name='complete-synthetic-dry-run';passed=$true})
 $crlfRoot="$Work/windows-crlf-inventory"
 Copy-Item -LiteralPath $baseline -Destination $crlfRoot -Recurse
@@ -96,7 +96,7 @@ function Reject([string]$Name,[scriptblock]$Mutation,[string]$Expected) {
     Copy-Item -LiteralPath $baseline -Destination $root -Recurse
     & $Mutation $root
     $failed=$false
-    try { $null=Test-ReleaseEligibility $root $revision $repository $version -AllowSynthetic }
+    try { $null=Test-ReviewedQualification $root $revision $repository $version -AllowSynthetic }
     catch { $failed=$true; $_ | Out-String | Set-Content "$root/rejection.txt"; if ($_.Exception.Message -notmatch $Expected) { throw "Wrong denial for $Name`: $($_.Exception.Message)" } }
     if (-not $failed) { throw "Release gate accepted $Name" }
     $results.Add(@{name=$Name;passed=$true})
@@ -141,6 +141,35 @@ $resumed=@(Get-ReleasePublicationPlan $eligibility $revision $version @{tag=@{ty
 if ('create-exact-lightweight-tag' -in $resumed -or 'create-draft' -in $resumed -or 'upload-only-missing-matching-assets' -notin $resumed) { throw 'Matching drafts must resume without replacing identities.' }
 $results.Add(@{name='matching-draft-resume';passed=$true})
 function gh { throw 'No GitHub call is permitted in a dry-run fixture.' }
+# The live publisher checks the workflow identity, including on publish-only retries.
+$run=@{id=12;run_attempt=1;status='in_progress';head_sha=$revision;head_branch='main';event='push';path='.github/workflows/build-and-release.yaml'}
+$identity=@{kind='observed';sourceRevision=$revision;runId='12';runAttempt='1'}
+Assert-PublicationRun $run $identity '12' '1' '1' 'push'
+$retry=$run.Clone()
+$retry.run_attempt=2
+$retry.event='workflow_dispatch'
+Assert-PublicationRun $retry $identity '12' '2' '1' 'workflow_dispatch'
+$results.Add(@{name='main-and-publish-only-retry';passed=$true})
+foreach ($key in @('id','run_attempt','head_sha','head_branch','event','path','status')) {
+    $wrong=$run.Clone()
+    $wrong[$key]='other'
+    $failed=$false
+    try { Assert-PublicationRun $wrong $identity '12' '1' '1' 'push' } catch { $failed=$true }
+    if (-not $failed) { throw "Accepted incorrect run field $key" }
+    $results.Add(@{name="reject-run-$key";passed=$true})
+}
+foreach ($key in @('kind','runId','runAttempt')) {
+    $wrong=$identity.Clone()
+    $wrong[$key]='other'
+    $failed=$false
+    try { Assert-PublicationRun $run $wrong '12' '1' '1' 'push' } catch { $failed=$true }
+    if (-not $failed) { throw "Accepted incorrect matrix field $key" }
+    $results.Add(@{name="reject-evidence-$key";passed=$true})
+}
+# The automated release path needs the matrix alone. Never invent approvals.
+foreach ($name in @('terminal-review','human-qualification','release-authorization')) {
+    Remove-Item -LiteralPath "$baseline/$name.json"
+}
 $before=@(Get-ChildItem $baseline -File -Recurse | Sort-Object FullName | ForEach-Object { (Get-FileHash $_.FullName).Hash }) -join ','
 & "$PSScriptRoot/../../tools/native/PublishWindowsRelease.ps1" -Repository $repository -Version $version -Revision $revision -ArtifactDirectory "$baseline/assets" -EvidenceDirectory $baseline -AllowSyntheticDryRun > "$Work/publisher-dry-run.json"
 $dry=Get-Content -Raw "$Work/publisher-dry-run.json"|ConvertFrom-Json

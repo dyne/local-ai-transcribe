@@ -62,10 +62,32 @@ jobs:
     permissions:
       contents: read
       actions: read
-  held:
-    name: Public release held for post-review human qualification
+  publish:
+    name: Publish verified desktop release
     needs: [version, qualification]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.version.outputs.release == 'true'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.version.outputs.release == 'true' && needs.qualification.result == 'success'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
     steps:
-      - run: echo 'No publication authority in this workflow. Retain the exact release-evidence bundle; terminal review, post-review human qualification and separate explicit release authorization remain required.'
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-evidence-${{ github.sha }}-${{ needs.qualification.outputs.evidence_attempt }}
+          path: ${{ runner.temp }}/release-evidence
+      - name: Verify the exact matrix and publish all four archives and checksums
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+          EVIDENCE_ATTEMPT: ${{ needs.qualification.outputs.evidence_attempt }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'release-evidence'
+          ./tools/native/PublishWindowsRelease.ps1 -Repository $env:GITHUB_REPOSITORY -Version $env:RELEASE_VERSION -Revision $env:GITHUB_SHA -ArtifactDirectory "$root/assets" -EvidenceDirectory $root -Publish

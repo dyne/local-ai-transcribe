@@ -28,8 +28,8 @@ installation and release fixtures. All four shipping targets still require
 their full production suites, native captures, clean installation checks
 and a single matrix for the exact source, run and attempt.
 
-All configured workflows are read-only (`contents: read`, plus `actions: read`
-where artifact provenance is queried); checkout does not retain Git
+All build and test jobs are read-only. Only the final release job on `main`
+has `contents: write` and `actions: read`. Checkout does not retain Git
 credentials. Each matrix job uses its own runner-temp build/cache/fixture and
 evidence directories; no shared workflow cache can import another candidate's
 test results. Only pinned source/SDK dependencies are acquired. No workflow

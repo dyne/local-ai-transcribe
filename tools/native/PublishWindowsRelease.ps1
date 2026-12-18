@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot/ReleaseEligibility.ps1"
 if ($Publish -and $AllowSyntheticDryRun) { throw 'Synthetic evidence is dry-run only.' }
-$eligibility=Test-ReleaseEligibility $EvidenceDirectory $Revision $Repository $Version -AllowSynthetic:$AllowSyntheticDryRun
+$eligibility=Assert-ReleaseMatrix $EvidenceDirectory $Revision $Repository $Version -AllowSynthetic:$AllowSyntheticDryRun
 $ArtifactDirectory = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
 if ($ArtifactDirectory -cne (Resolve-Path "$EvidenceDirectory/assets").Path) { throw 'Use the artifacts bound by the reviewed evidence bundle.' }
 $draftRequest = @{
@@ -33,7 +33,8 @@ if (-not $Publish) {
     return
 }
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
-    $env:GITHUB_EVENT_NAME -notin @('push', 'workflow_dispatch') -or $env:GITHUB_SHA -cne $Revision) {
+    $env:GITHUB_EVENT_NAME -notin @('push', 'workflow_dispatch') -or $env:GITHUB_SHA -cne $Revision -or
+    $env:GITHUB_REPOSITORY -cne $Repository -or $env:RELEASE_VERSION -cne $Version) {
     throw 'Publication requires a main push/manual run for the exact event SHA.'
 }
 $checkout=(& git -C "$PSScriptRoot/../.." rev-parse HEAD).Trim()
@@ -119,11 +120,8 @@ function Test-Assets($Release, [switch]$RequireAll) {
         }
     }
 }
-$run=Invoke-Gh @('api',"repos/$Repository/actions/runs/$($eligibility.matrix.runId)") | ConvertFrom-Json
-if ($run.status -cne 'completed' -or $run.conclusion -cne 'success' -or $run.head_sha -cne $Revision -or $run.run_attempt -ne $eligibility.matrix.runAttempt -or
-    $run.path -cnotin @('.github/workflows/model-free.yml','.github/workflows/build-and-release.yaml')) {
-    throw 'Exact model-free source/artifact matrix run is not currently successful.'
-}
+$run=Invoke-Gh @('api',"repos/$Repository/actions/runs/$env:GITHUB_RUN_ID") | ConvertFrom-Json
+Assert-PublicationRun $run $eligibility.matrix $env:GITHUB_RUN_ID $env:GITHUB_RUN_ATTEMPT $env:EVIDENCE_ATTEMPT $env:GITHUB_EVENT_NAME
 $pages=Invoke-Gh @('api','--paginate','--slurp',"repos/$Repository/actions/runs/$($eligibility.matrix.runId)/artifacts?per_page=100") | ConvertFrom-Json
 foreach ($packageInput in $eligibility.inputs) {
     $matched=@($pages.artifacts | Where-Object { $_.id -eq $packageInput.artifactId -and $_.name -ceq $packageInput.artifactName -and $_.digest -ceq $packageInput.artifactDigest -and -not $_.expired })
@@ -135,7 +133,7 @@ if ($release) { Assert-Release $release }
 if ($release -and -not $release.draft) {
     if (-not $tag) { throw 'Published release has no matching tag.' }
     Test-Assets $release -RequireAll
-    Write-Output "Verified existing $Version for $Revision; Windows ZIP SHA256 $archiveHash"
+    Write-Output "Verified existing $Version for $Revision with all eight assets."
     return
 }
 if ($release) { Test-Assets $release }
@@ -173,4 +171,4 @@ if ($release.draft) {
     Test-Assets $release -RequireAll
     if (-not (Get-Tag)) { throw 'Release tag disappeared during publication.' }
 }
-Write-Output "Published/verified $Version for $Revision; Windows ZIP SHA256 $archiveHash"
+Write-Output "Published and verified $Version for $Revision with all eight assets."

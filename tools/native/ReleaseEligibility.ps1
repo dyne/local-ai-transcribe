@@ -111,7 +111,21 @@ function Assert-ReleaseMatrix([string]$Root,[string]$Revision,[string]$Repositor
     }
     return @{matrix=$matrix; matrixSHA256=(Get-FileHash "$Root/matrix.json").Hash.ToLowerInvariant(); assets=$assets; inputs=$packageInputs}
 }
-function Test-ReleaseEligibility([string]$Root,[string]$Revision,[string]$Repository,[string]$Version,[switch]$AllowSynthetic) {
+function Assert-PublicationRun($Run, $Matrix, [string]$RunId, [string]$RunAttempt, [string]$EvidenceAttempt, [string]$Event) {
+    # The publisher is the last job in the live workflow. Its successful
+    # qualification dependency supplies the bundle attempt, even on a job retry.
+    if ($Matrix.kind -cne 'observed' -or $Matrix.runId -cne $RunId -or $Matrix.runAttempt -cne $EvidenceAttempt -or
+        $EvidenceAttempt -cnotmatch '^[1-9][0-9]*$' -or [long]$EvidenceAttempt -gt [long]$RunAttempt -or
+        [string]$Run.id -cne $RunId -or [string]$Run.run_attempt -cne $RunAttempt -or
+        $Run.status -cne 'in_progress' -or $Run.head_sha -cne $Matrix.sourceRevision -or
+        $Run.head_branch -cne 'main' -or $Run.event -cne $Event -or $Event -cnotin @('push','workflow_dispatch') -or
+        $Run.path -cne '.github/workflows/build-and-release.yaml') {
+        throw 'Evidence must come from the successful qualification job of this main release workflow.'
+    }
+}
+
+# Optional review records support human inference claims independently of publication.
+function Test-ReviewedQualification([string]$Root,[string]$Revision,[string]$Repository,[string]$Version,[switch]$AllowSynthetic) {
     if ($Revision -cnotmatch '^[a-f0-9]{40}$' -or $Version -cnotmatch '^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$') { throw 'An exact SHA and semantic release version are required.' }
     $result=Assert-ReleaseMatrix $Root $Revision $Repository $Version -AllowSynthetic:$AllowSynthetic
     $review=Get-Content -Raw "$Root/terminal-review.json" | ConvertFrom-Json

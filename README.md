@@ -1,11 +1,11 @@
 # local-ai-transcribe
 
 Create **SRT subtitles or plain text beside your local audio/video files** using
-the native desktop or command line. The production candidate uses whisper.cpp
+the native desktop or command line. The production release uses whisper.cpp
 on CPU on Linux x86-64, Windows MSVC x64 and macOS Arm64/Intel. The previous
 Windows release and the `legacy-windows` build retain OpenVINO NPU/GPU/CPU.
 Audio is processed on the machine. Real-model parity of the new artifacts is
-pending human qualification after terminal review; public rollout is held.
+pending human qualification.
 Network access is needed only to download a missing model; `--offline` prohibits
 downloads.
 
@@ -14,7 +14,9 @@ same executable to run it from a terminal or script.
 
 ## Install
 
-The existing public release is Windows-only. Production candidate archives are
+Download your platform archive and its SHA-256 checksum from
+[GitHub Releases](https://github.com/dyne/local-ai-transcribe/releases/latest).
+The desktop archives are
 `local-ai-transcribe-windows-x64.zip`, `local-ai-transcribe-macos-arm64.zip`,
 `local-ai-transcribe-macos-x86_64.zip`, and
 `local-ai-transcribe-linux-x86_64-musl.tar.gz`. See the
@@ -478,7 +480,8 @@ archives and a source/digest-bound release matrix. The
 `Model-free required`. On `main`, a release bump triggers fresh builds of the
 four shipping packages with the intended version, their full production tests,
 clean installs and evidence checks. Without a bump, CI stops after version
-resolution. Publication stays on hold and workflows have read-only permissions.
+resolution. After successful qualification, the final job automatically
+publishes all four packages and checksums with GitHub-generated release notes.
 CI never acquires, initializes or transcribes real model weights.
 The release workflow previews the version read-only on PRs with pinned
 `ietf-tools/semver-action`, using full tag history and the exact event SHA.
@@ -487,12 +490,11 @@ the `feat(cli)!` commit subject and real `BREAKING CHANGE:` footer when merging,
 including a squash merge. Later releases use ordinary Conventional Commit bumps;
 a commit range with no version bump skips release creation.
 
-The retained publisher defaults to a local dry run. It requires the complete
-exact source/artifact matrix, terminal review, later human qualification and
-still later separate release authorization; no configured workflow invokes its
-publication mode. All four archives and checksums must match. Existing tags and
-assets are immutable; matching drafts can resume, and existing public releases
-are checked read-only. See [release gates and the human handoff](tests/reference/release-gates.md).
+The publisher defaults to a dry run locally. Only the final release job on
+`main` gets write access. It checks all eight draft assets against the exact
+source and package digests before publishing. Existing tags and assets are
+immutable. Matching drafts can resume, and existing public releases are
+checked read-only. See [release gates](tests/reference/release-gates.md).
 Model-free CI establishes no transcript accuracy or hardware parity.
 
 `--profile --profile-output path.svg` uses the optional native in-process

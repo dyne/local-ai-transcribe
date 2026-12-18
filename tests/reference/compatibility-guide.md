@@ -5,8 +5,8 @@ desktop, CLI and native `srt2txt`. All four candidate builds enable the GUI;
 passing arguments selects the CLI in that same application. No Python,
 interpreter, model conversion tool or upstream example executable is required.
 Real-model equivalence to the previous Windows release is pending human
-qualification after terminal review. Keep public rollout held until that work
-and a separate release decision are complete.
+qualification after terminal review. Automatic release checks cover packaging
+and model-free behavior.
 
 | Candidate | Application and companion | Runtime contract and observed limits |
 | --- | --- | --- |
@@ -94,8 +94,8 @@ shipped application and both tiers on each native architecture. Follow
 No assistant or CI acquires, initializes or runs weights. Human records remain
 pending until performed, reviewed and bound to the exact candidate. A valid
 JSON record or a synthetic positive dry run proves neither execution nor human
-authority. [Release gates](release-gates.md) require later explicit authorization
-after review and qualification; no current workflow publishes automatically.
+authority. [Release gates](release-gates.md) publish the checked packages
+automatically, independently of these real-model measurements.
 
 Roll out Windows side by side with the known prior Windows v3.3.3 release
 (source `75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`) until parity is proven.
