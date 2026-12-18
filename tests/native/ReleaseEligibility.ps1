@@ -145,6 +145,14 @@ $before=@(Get-ChildItem $baseline -File -Recurse | Sort-Object FullName | ForEac
 & "$PSScriptRoot/../../tools/native/PublishWindowsRelease.ps1" -Repository $repository -Version $version -Revision $revision -ArtifactDirectory "$baseline/assets" -EvidenceDirectory $baseline -AllowSyntheticDryRun > "$Work/publisher-dry-run.json"
 $dry=Get-Content -Raw "$Work/publisher-dry-run.json"|ConvertFrom-Json
 if ($dry.publicReleaseAllowed -ne $false -or $dry.mode -cne 'dry-run') { throw 'Dry-run exposed publication.' }
+$draft=$dry.draftRequest
+if ($draft.tag_name -cne $version -or $draft.name -cne $version -or $draft.target_commitish -cne $revision -or
+    $draft.draft -isnot [bool] -or -not $draft.draft -or
+    $draft.generate_release_notes -isnot [bool] -or -not $draft.generate_release_notes -or
+    'body' -in $draft.PSObject.Properties.Name) {
+    throw 'New drafts must request GitHub notes without a fixed body.'
+}
+$results.Add(@{name='new-draft-github-generated-notes';passed=$true})
 $after=@(Get-ChildItem $baseline -File -Recurse | Sort-Object FullName | ForEach-Object { (Get-FileHash $_.FullName).Hash }) -join ','
 if ($before -cne $after) { throw 'Dry-run modified its input evidence or assets.' }
 $results.Add(@{name='publisher-dry-run-no-external-call';passed=$true})
