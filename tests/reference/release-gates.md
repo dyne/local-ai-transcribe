@@ -1,9 +1,11 @@
 # Exact-candidate release gates
 
-`Model-free required` depends on the preview/legacy inventories, four production
-build lanes, native diagnostics, three clean Windows/macOS installed jobs, the
-reusable approved Linux musl build/clean installed job, and the final exact
-release matrix. No skipped/cancelled/failed dependency passes. Repository
+`Model-free required` always requires the Windows and both macOS production
+builds, their clean installed jobs, the Linux musl build and clean installed
+job, and the exact release matrix. PRs and manual model-free runs also require
+Windows legacy, Linux preview, standard Ubuntu production, macOS diagnostics
+and the synthetic installation and release fixtures. No skipped, cancelled
+or failed required job passes. Repository
 protection must separately require this status; no repository settings are
 changed here. No `pull_request_target` runs branch code.
 
@@ -28,11 +30,12 @@ does not convert a PR merge artifact into an artifact of a later main/review SHA
 Rebuild/requalify that exact SHA when necessary. Do not edit/stamp/repack archives
 after qualification: any byte change invalidates all later approvals.
 
-The main release workflow runs the desktop matrix once per push after pinned
-conventional semantic version resolution over full reachable tag history. The historical v2.2.0 native cutover
+The main release workflow resolves a version over full reachable tag history
+using the pinned semantic version action. The historical v2.2.0 native cutover
 still requires v3.0.0 with a real BREAKING CHANGE footer; later ranges require
-their conventional bump. No-bump ranges still run the full model-free matrix
-with an empty release version and skip the release handoff.
+their conventional bump. No-bump ranges stop after version resolution.
+Release candidates and exact tag retries run only the four shipping targets.
+Each target must provide fresh production CTest, GUI and clean install evidence.
 The intended version is configured before the GUI/CLI/companion package build
 and retained in all four package metadata records (and macOS bundle version).
 PR development matrices have an empty assigned release version and cannot pass
@@ -40,7 +43,7 @@ the semantic-version publication gate. Windows naming stays
 `local-ai-transcribe-windows-x64.zip`.
 
 No current workflow has a publication job or `contents: write` permission.
-The main release workflow builds the full model-free candidate/evidence and
+The main release workflow builds the four packages and their evidence and
 explicitly holds public release. Build success or workflow dispatch grants no
 release authorization. A future separately authorized publishing invocation
 requires these files beside the immutable matrix:

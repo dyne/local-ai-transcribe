@@ -1,13 +1,13 @@
 # Model-free CI baseline
 
 `model-free.yml` runs for pull requests, manual dispatch, and reusable calls.
-On pushes to `main`, `build-and-release.yaml` calls it once after version
-resolution. When there is no version bump, the same test matrix runs with an
-empty release version.
-The workflow calls the reusable Windows workflow and requires Linux GUI-enabled
+On `main`, `build-and-release.yaml` calls it only when version resolution
+selects a release candidate. An unversioned PR or manual model-free run
+calls the reusable Windows workflow and requires Linux GUI-enabled
 suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
-The final **Model-free required** status rejects failed, skipped or cancelled lanes.
+The final **Model-free required** status rejects failed, skipped or cancelled
+required jobs.
 The profile boundary adds four required production CPU compilation/staged-help
 lanes (three OSes, two macOS architectures, GUI ON), plus the approved static
 Linux musl distribution build. Independent clean installed jobs qualify all four
@@ -22,7 +22,11 @@ Repository branch
 protection must require that status to enforce it on merges; this implementation
 does not modify repository settings. The old Windows compile-only PR trigger is
 replaced by the model-free caller. Compile/package-only tools cannot satisfy
-release gates; main release candidates reuse the full required workflow.
+release gates. Versioned runs omit Windows legacy, Linux preview, standard
+Ubuntu production and macOS diagnostics. They also omit the synthetic
+installation and release fixtures. All four shipping targets still require
+their full production suites, native captures, clean installation checks
+and a single matrix for the exact source, run and attempt.
 
 All configured workflows are read-only (`contents: read`, plus `actions: read`
 where artifact provenance is queried); checkout does not retain Git

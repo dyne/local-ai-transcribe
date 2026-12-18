@@ -471,13 +471,15 @@ libraries. Models are acquired separately on Windows.
 
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
 
-GitHub Actions requires the complete GUI-enabled preview/legacy and production
+Pull requests require the complete GUI-enabled preview/legacy and production
 model-free suites, native diagnostics, all four clean installed production
 archives and a source/digest-bound release matrix. The
 [CI baseline](tests/reference/ci-baseline.md) documents exact inventories and
-`Model-free required`. The main release workflow builds this same full matrix
-with the intended semantic version; it holds publication and has read-only
-permissions. CI never acquires, initializes or transcribes real model weights.
+`Model-free required`. On `main`, a release bump triggers fresh builds of the
+four shipping packages with the intended version, their full production tests,
+clean installs and evidence checks. Without a bump, CI stops after version
+resolution. Publication stays on hold and workflows have read-only permissions.
+CI never acquires, initializes or transcribes real model weights.
 The release workflow previews the version read-only on PRs with pinned
 `ietf-tools/semver-action`, using full tag history and the exact event SHA.
 The native cutover from `v2.2.0` requires a major bump to `v3.0.0`. Preserve

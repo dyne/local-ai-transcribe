@@ -234,8 +234,10 @@ source/CTest/native GUI/archive/installed release matrix. Consume only artifacts
 from the same source/run/attempt; historical L6 installed checks are dispatch-only
 and cannot qualify another source. Keep artifact IDs/digests and archive SHA,
 full CTest/JUnit and GUI captures bound to reviewed bytes. Main release candidates
-reuse the whole matrix with the intended semantic version configured before
-building; compile/package-only modes cannot satisfy release qualification.
+require all four shipping targets with the intended version configured before
+building, their full production tests and fresh installed checks. Keep preview,
+legacy, standard Ubuntu production and baseline diagnostics in the unversioned
+suite. Compile/package-only modes cannot satisfy release qualification.
 No workflow may acquire real model weights or execute transcription. Keep
 `CaptureReference.ps1` and `SmokeNpu.ps1` outside all automatic workflows and
 supervised test commands. The human-owned post-review procedure is recorded
