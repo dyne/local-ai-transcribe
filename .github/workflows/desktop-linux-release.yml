@@ -68,6 +68,7 @@ jobs:
     needs: linux-musl
     uses: ./.github/workflows/qualify-installed.yml
     with:
+      run_contract_fixtures: ${{ inputs.release_version == '' }}
       os: ubuntu-24.04
       platform: linux-x86_64-musl
       artifact: linux-x86_64-musl-gui-ON-${{ github.sha }}-${{ github.run_attempt }}

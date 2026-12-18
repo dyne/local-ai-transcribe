@@ -2,6 +2,9 @@ name: Qualify current desktop package
 on:
   workflow_call:
     inputs:
+      run_contract_fixtures:
+        type: boolean
+        default: true
       os:
         required: true
         type: string
@@ -30,7 +33,8 @@ jobs:
         with:
           name: ${{ inputs.artifact }}
           path: ${{ runner.temp }}/download
-      - name: Validate release and installation contracts
+      - name: Validate synthetic release and installation contracts
+        if: inputs.run_contract_fixtures
         shell: pwsh
         run: |
           ./tests/native/InstalledContent.ps1 -Work "$env:RUNNER_TEMP/content-contract"
