@@ -142,8 +142,8 @@ elseif(PROFILE STREQUAL "production")
 endif()
 set(profile_checks 4)
 if(PROFILE STREQUAL "production")
-    # Actual production entrypoint, synthetic files only. No valid weight bytes
-    # are supplied; identity failures must precede the pending engine refusal.
+    # Check synthetic identity failures without probing GPU drivers or acquiring
+    # weights. Device ordering is covered separately with injected loaders.
     file(WRITE "${WORK}/setup-input.wav" "synthetic setup input; never decoded")
     file(MAKE_DIRECTORY "${WORK}/legacy-ir")
     file(WRITE "${WORK}/legacy-ir/openvino_encoder_model.xml" "synthetic IR")
@@ -160,7 +160,7 @@ if(PROFILE STREQUAL "production")
             set(expected "invalid GGML header")
         endif()
         execute_process(COMMAND "${WORK}/stage/local-ai-transcribe${suffix}"
-            "${WORK}/setup-input.wav" --model "${model}" --offline
+            "${WORK}/setup-input.wav" --model "${model}" --device CPU --offline
             RESULT_VARIABLE code OUTPUT_FILE "${WORK}/setup-${case}.stdout"
             ERROR_FILE "${WORK}/setup-${case}.stderr")
         file(READ "${WORK}/setup-${case}.stderr" diagnostic)
