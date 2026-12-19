@@ -17,6 +17,22 @@ function Invoke-Native([string]$Program, [string[]]$Arguments) {
 }
 $cache = Get-Command ccache -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($IsWindows) {
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        # CI-only build tools. Keep the driver, registry and machine PATH untouched.
+        $version = '1.4.370.0'
+        $digest = '05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102'
+        $url = "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+        $archive = Join-Path $Work "vulkan-$version.exe"
+        $env:VULKAN_SDK = Join-Path $Work "VulkanSDK-$version"
+        Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2
+        if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne $digest) { throw 'Vulkan SDK digest mismatch.' }
+        $install = Start-Process -FilePath $archive -Wait -PassThru -ArgumentList @(
+            '--root', ('"' + $env:VULKAN_SDK + '"'), '--accept-licenses', '--default-answer',
+            '--confirm-command', 'install', 'copy_only=1')
+        if ($install.ExitCode -ne 0 -or !(Test-Path "$env:VULKAN_SDK/Bin/glslc.exe")) {
+            throw 'Vulkan SDK tool extraction failed.'
+        }
+    }
     # Keep MSVC's linker before MSYS2's unrelated link.exe. Use the same
     # native compiler/tool selection as the retained Windows entrypoint.
     $directories = foreach ($name in @('cmake', 'ninja', 'cl', 'link', 'lib', 'rc', 'mt', 'cvtres')) {
@@ -41,6 +57,18 @@ $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     '-DBUILD_TESTING=ON', '-DTRANSCRIBE_PROFILE=production',
     '-DTRANSCRIBE_BUILD_GUI=ON', "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install",
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
+if ($IsWindows) {
+    Invoke-Native cmake @('-DNATIVE_SDK_PLATFORM=windows_x64', "-DNATIVE_SDK_DESTINATION=$Work/sdk",
+        '-P', "$source/cmake/AcquireNativeSDK.cmake")
+    $sdk = @(Get-ChildItem "$Work/sdk" -Directory -Filter 'openvino_genai_*')
+    if ($sdk.Count -ne 1) { throw 'Expected one pinned OpenVINO GenAI SDK.' }
+    $root = $sdk[0].FullName
+    $options += @("-DCMAKE_PREFIX_PATH=$root/runtime/cmake;$Work/ffmpeg/install",
+        "-DTRANSCRIBE_NATIVE_SDK_ROOT=$root", '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release')
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        $options += '-DTRANSCRIBE_REQUIRE_VULKAN=ON'
+    }
+}
 if ($cache) { $options += @("-DCMAKE_C_COMPILER_LAUNCHER=$($cache.Source)", "-DCMAKE_CXX_COMPILER_LAUNCHER=$($cache.Source)") }
 $options += $ConfigureOptions
 if ($env:TRANSCRIBE_RELEASE_VERSION) { $options += "-DTRANSCRIBE_RELEASE_VERSION=$env:TRANSCRIBE_RELEASE_VERSION" }
@@ -50,6 +78,9 @@ Invoke-Native cmake @('--build', "$Work/build", '--parallel', '2', '--verbose')
 # The shared checker supplies its cache-bound FFmpeg runtime environment.
 Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/evidence",
     '-DPROFILE=production', '-P', "$source/tests/native/BuildProfile.cmake")
+if ($IsWindows -and $env:GITHUB_ACTIONS -eq 'true') {
+    Add-Content -LiteralPath "$Work/build/whisper-sources.txt" -Value "Vulkan SDK build tools $url SHA256 $digest. The host driver provides vulkan-1.dll."
+}
 & "$source/tests/native/ReferenceQuality.ps1" 1> "$Work/evidence/reference-quality.log" 2>&1
 & "$source/tests/native/ReferenceFixtures.ps1" -Work "$Work/oracle-fixtures" 1> "$Work/evidence/reference-fixtures.log" 2>&1
 & "$source/tests/native/ProductionQualification.ps1" -Work "$Work/qualification-contract" 1> "$Work/evidence/production-qualification.log" 2>&1
@@ -61,5 +92,5 @@ Invoke-Native cmake @("-DSOURCE=$source", "-DBUILD=$Work/build", "-DWORK=$Work/e
     os = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
     ctest = Get-Content -Raw "$Work/evidence/ctest/summary.json" | ConvertFrom-Json
-    coverage = 'GUI-enabled production CPU compilation, staged help/content and full exact model-free CTest with no macOS exclusions. Synthetic identity errors only; no real model initialization/inference or parity.'
+    coverage = 'GUI-enabled production compilation, staged help/content and full model-free CTest. Synthetic identity errors only. No real model initialization, acceleration or parity claim.'
 } | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8NoBOM "$Work/evidence/summary.json"

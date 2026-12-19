@@ -1,7 +1,7 @@
 # Verified GGML identities
 
 `native/ggml_models.*` provides discovery and verification for the shared
-engine adapter. Production creates the in-process whisper.cpp backend, preview
+engine adapter. The whisper.cpp adapter uses GGML on CPU, Metal or Vulkan. Preview
 remains inert and legacy Windows keeps its OpenVINO resolver and device defaults.
 
 Both supported models are multilingual F16, MIT licensed, from
@@ -28,17 +28,19 @@ unsupported. Exact Hub selection uses `repo@revision/filename`, for example
 `ggerganov/whisper.cpp@5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin`.
 Bare repositories, mutable revisions and directories are rejected: no sibling
 is silently selected. URLs are rejected without echoing credentials or queries.
-Old explicit OpenVINO IDs/IR paths report precise compatible GGML choices and
-leave the old cache intact; no conversion occurs.
+Windows routes complete OpenVINO exports and OpenVINO/repo selections
+to GenAI. Other loaders reject these formats and preserve the original cache.
+A cold GPU reporting enough space for Tiny but less than the Turbo estimate
+prefers Tiny. Explicit models always override this heuristic.
 
-The device-independent default quality tier checks its bundled exact filename,
+The default quality tier checks its bundled exact filename,
 then the shared Hub cache. After a pinned snapshot miss, implicit selection
 checks the repository's digest-named blob and previous revision snapshots for
 the same file. Each candidate must pass the same repository containment,
 header, length and SHA-256 checks. No refs or links are rewritten.
 The desktop can also reuse verified Tiny on a Turbo miss. Online, the user
 chooses whether to use Tiny or download Turbo. Offline, Tiny is reused directly.
-If only a previous default OpenVINO export exists, the desktop offers to
+If this loader cannot use an existing OpenVINO export, the desktop offers to
 download Turbo or cancel. Explicit files take precedence, and explicit Hub
 identities select only the pinned snapshot/file. A corrupt selected artifact
 fails without trying another tier/revision. Cache symlinks may resolve to blobs

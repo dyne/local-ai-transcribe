@@ -8,7 +8,7 @@ suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
 The final **Model-free required** status rejects failed, skipped or cancelled
 required jobs.
-The profile boundary adds four required production CPU compilation/staged-help
+The profile boundary adds four required production compilation/staged-help
 lanes (three OSes, two macOS architectures, GUI ON), plus the approved static
 Linux musl distribution build. Independent clean installed jobs qualify all four
 shipping artifacts in the same run/attempt. The macOS Arm64 clean-install job

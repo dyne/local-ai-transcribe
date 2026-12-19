@@ -5,6 +5,10 @@
 #include <span>
 
 namespace transcribe {
+class GgmlCacheMiss : public ModelSetupError {
+public:
+    using ModelSetupError::ModelSetupError;
+};
 struct GgmlModelIdentity {
     std::string_view name;
     std::string_view repo;
@@ -32,6 +36,7 @@ struct GgmlResolutionOptions {
     std::function<void(std::string_view)> observe_activity;
     std::function<void()> check_cancelled;
     ModelChooser choose_model{};
+    std::size_t free_gpu_bytes = 0; // zero means the driver did not report a budget
 };
 // Cache discovery and verification only. Acquisition is a separate boundary;
 // neither this call nor its injected manifest can initialize an engine.

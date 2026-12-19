@@ -45,6 +45,20 @@ void run(std::string_view name, const fs::path& root) {
         }
         require(actual[0].sha256=="1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69" &&
             actual[1].sha256=="be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21","verified upstream LFS digests");
+        request.selected_device="GPU";
+        request.offline=false;
+        GgmlResolutionOptions limited;
+        limited.free_gpu_bytes=512*1024*1024;
+        limited.download=[&](const auto& model) {
+            require(model.name=="tiny","limited GPU should fetch Tiny on cold start");
+            const auto path=snapshot/model.filename;
+            write(path,tiny);
+            return GgmlModelArtifact{path,"tiny",ggml_model_selector(model),tiny_hash,"fixture"};
+        };
+        require(resolve_ggml_model(request,env,manifest,limited).name=="tiny","fit cold GPU");
+        write(cached,large);
+        request.model_arg=ggml_model_selector(manifest.front());
+        require(resolve_ggml_model(request,env,manifest,limited).name=="large-v3-turbo","explicit GPU selection preserved");
     } else if (name=="local_unicode" || name=="renamed_local") {
         const auto local=root/fs::path(u8"音声 modèle")/(name=="renamed_local" ? "renamed.bin" : "ggml-large-v3-turbo.bin");
         write(local,large); request.model_arg=text(local);

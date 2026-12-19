@@ -8,6 +8,10 @@ class Interrupted : public std::exception {
 public:
     const char* what() const noexcept override { return "Interrupted"; }
 };
+class PipelineInitializationError : public ModelSetupError {
+public:
+    using ModelSetupError::ModelSetupError;
+};
 inline constexpr std::string_view default_device_preference = "NPU,GPU,CPU";
 
 struct DeviceSelection {

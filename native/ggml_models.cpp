@@ -114,7 +114,7 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
     if (options.check_cancelled) options.check_cancelled();
     if (options.observe_activity) options.observe_activity("Model discovery");
     if (manifest.empty()) throw ModelSetupError("No supported GGML models are configured.");
-    const GgmlModelIdentity* selected=&manifest.front(); // device-independent multilingual quality tier
+    const GgmlModelIdentity* selected=&manifest.front();
     if (request.model_arg) {
         const auto& arg=*request.model_arg;
         // A URI is never a local path or a repo ID; do not echo credentials or query strings.
@@ -158,7 +158,12 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
     const bool offline=request.offline || hub_offline(env);
     if (!request.model_arg) {
         if (auto match=previous_copy(root,*selected,options)) return *match;
-        if (options.choose_model) {
+        // Prefer reusing a verified Turbo. On a cold GPU, avoid acquiring a
+        // larger tier than the driver's reported free memory can accommodate.
+        const auto budget = options.free_gpu_bytes / (1024 * 1024);
+        const bool constrained = request.selected_device=="GPU" && options.free_gpu_bytes &&
+            budget < selected->estimated_memory_mib;
+        if (options.choose_model || constrained) {
             std::optional<GgmlModelArtifact> cached;
             for (const auto& alternative : manifest.subspan(1)) {
                 const auto bundled=request.base_dir/utf8(alternative.filename);
@@ -167,11 +172,16 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
                 if (fs::exists(fs::symlink_status(bundled,ec))) cached=verify(bundled,alternative,"bundled",{},options);
                 else if (fs::exists(fs::symlink_status(pinned,ec))) cached=verify(pinned,alternative,"hf-cache",cache,options);
                 else cached=previous_copy(cache,alternative,options);
+                if (constrained && alternative.estimated_memory_mib <= budget) {
+                    if (cached) return *cached;
+                    selected=&alternative;
+                    break;
+                }
                 if (cached) break;
             }
             if (offline || !options.download) {
                 if (cached) return *cached;
-            } else if (cached || has_legacy_export(request.base_dir,hub)) {
+            } else if (options.choose_model && (cached || has_legacy_export(request.base_dir,hub))) {
                 const ModelOffer offer{cached ? cached->name : "",std::string(selected->name),selected->bytes};
                 if (options.choose_model(offer)==ModelChoice::use_cached) {
                     if (!cached) throw ModelSetupError("No compatible Whisper model is cached.");
@@ -187,7 +197,7 @@ GgmlModelArtifact resolve_ggml_model(const ModelRequest& request, const ModelEnv
             throw ModelSetupError("Downloaded GGML identity does not match the requested model.");
         return verify(downloaded.path,*selected,"hf-cache",root,options);
     }
-    throw ModelSetupError(std::string(offline ? "Offline GGML cache miss. " : "GGML acquisition required. ")+
+    throw GgmlCacheMiss(std::string(offline ? "Offline GGML cache miss. " : "GGML acquisition required. ")+
         "Required exact identity: " + ggml_model_selector(*selected) +
         "\nPlace the verified file in the pinned Hub snapshot or pass its local filename. No model was substituted or downloaded.");
 }

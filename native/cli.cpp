@@ -71,7 +71,7 @@ void help(std::ostream& out, bool preview) {
 #if TRANSCRIBE_LEGACY_OPENVINO
     else out << "Transcribe local audio/video files to SRT subtitles or plain text beside each input using OpenVINO Whisper.\n\n";
 #else
-    else out << "Production whisper.cpp CPU build. Transcribe local audio/video to SRT or TXT.\n\n";
+    else out << "Production transcription with whisper.cpp CPU fallback. Transcribe local audio/video to SRT or TXT.\n\n";
 #endif
     out << R"(
 positional arguments:
@@ -92,11 +92,26 @@ options:
   --language LANGUAGE   Whisper language token, e.g. <|en|>.
 )";
 #else
-    else out << "  --device DEVICE       Preference order or 'list'; this build supports CPU only.\n"
+    else out <<
+#if TRANSCRIBE_HAS_OPENVINO
+                "  --device DEVICE       NPU,GPU,CPU in preference order or 'list'. OpenVINO on supported Intel hardware.\n"
+#if TRANSCRIBE_VULKAN
+                "                        Vulkan on supported GPUs.\n"
+#endif
+                "  --model MODEL         OpenVINO export directory, OpenVINO/repo, exact GGML file or pinned repo@revision/filename.\n"
+#else
+#if TRANSCRIBE_METAL
+                "  --device DEVICE       GPU,CPU in preference order or 'list'. Metal on supported GPUs.\n"
+#elif TRANSCRIBE_VULKAN
+                "  --device DEVICE       GPU,CPU in preference order or 'list'. Vulkan on supported GPUs.\n"
+#else
+                "  --device DEVICE       Preference order or 'list'; this build supports CPU only.\n"
+#endif
                 "  --model MODEL         Exact local GGML file or pinned repo@revision/filename; fetch only that file if absent.\n"
+#endif
                 "  --offline             Resolve only local/shared-cache weights; never fetch.\n"
                 "  --language LANGUAGE   Auto detection (default), language code or legacy <|code|> token.\n"
-                "  CPU transcription uses verified GGML models and segment timestamps.\n";
+                "  whisper.cpp uses verified GGML models and segment timestamps.\n";
 #endif
     out << R"(
   --chunk-seconds CHUNK_SECONDS
@@ -320,7 +335,9 @@ class Preparation {
 public:
     Preparation(std::ostream& errors, bool terminal) : errors_(errors), terminal_(terminal) {}
     void start(const std::string& device) {
-        if (started_) return;
+        if (started_ && device_ == device) return;
+        if (started_) finish(false);
+        stopped_ = false;
         started_ = true; device_ = device;
         errors_ << "Preparing Whisper model on " << device << "...\n" << std::flush;
         if (terminal_) worker_ = std::thread([this] {

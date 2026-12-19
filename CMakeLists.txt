@@ -17,14 +17,16 @@ endif()
 
 include(cmake/FFmpeg.cmake)
 
-if(TRANSCRIBE_LEGACY_RUNTIME)
+if(TRANSCRIBE_OPENVINO_RUNTIME)
     include(cmake/NativeSDK.cmake)
     find_package(OpenVINO ${TRANSCRIBE_OPENVINO_VERSION} EXACT REQUIRED COMPONENTS Runtime Threading)
     find_package(OpenVINOGenAI ${TRANSCRIBE_GENAI_VERSION} EXACT REQUIRED)
     add_library(transcribe-openvino-runtime native/openvino_runtime.cpp)
     target_link_libraries(transcribe-openvino-runtime PUBLIC transcribe-runtime-policy
-        openvino::genai openvino::runtime openvino::threading PRIVATE transcribe-hub nlohmann_json::nlohmann_json)
+        openvino::genai openvino::runtime openvino::threading PRIVATE transcribe-hub nlohmann_json::nlohmann_json transcribe-build-profile)
     set_target_properties(transcribe-openvino-runtime PROPERTIES CXX_EXTENSIONS OFF)
+endif()
+if(TRANSCRIBE_LEGACY_RUNTIME)
     add_executable(native-runtime-probe native/runtime_probe.cpp)
     target_link_libraries(native-runtime-probe PRIVATE transcribe-openvino-runtime nlohmann_json::nlohmann_json)
     set_target_properties(native-runtime-probe PROPERTIES CXX_EXTENSIONS OFF)
@@ -47,11 +49,19 @@ endif()
 
 add_library(transcribe-native-job STATIC native/native_job.cpp native/whisper_runtime.cpp)
 target_link_libraries(transcribe-native-job PUBLIC transcribe-cli PRIVATE transcribe-media)
-if(TRANSCRIBE_LEGACY_RUNTIME)
+if(TRANSCRIBE_OPENVINO_RUNTIME)
     target_link_libraries(transcribe-native-job PRIVATE transcribe-openvino-runtime)
-elseif(TRANSCRIBE_PROFILE STREQUAL "production")
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/openvino-paths.txt" CONTENT
+        "$<TARGET_FILE_DIR:openvino::runtime>;$<TARGET_FILE_DIR:openvino::genai>;$<TARGET_FILE_DIR:TBB::tbb>")
+endif()
+if(TRANSCRIBE_PROFILE STREQUAL "production")
     target_sources(transcribe-native-job PRIVATE native/whisper_backend.cpp)
     target_link_libraries(transcribe-native-job PRIVATE whisper transcribe-production-setup)
+    if(TRANSCRIBE_VULKAN AND WIN32)
+        # A missing GPU driver must not prevent startup or CPU transcription.
+        target_link_options(transcribe-native-job INTERFACE "/DELAYLOAD:vulkan-1.dll")
+        target_link_libraries(transcribe-native-job PRIVATE delayimp)
+    endif()
 endif()
 set_target_properties(transcribe-native-job PROPERTIES CXX_EXTENSIONS OFF)
 add_executable(local-ai-transcribe native/main.cpp)
@@ -116,8 +126,9 @@ if(BUILD_TESTING)
     if(WIN32)
         # Windows SDK and FFmpeg DLLs live outside the build tree.
         set(test_runtime "PATH=path_list_prepend:$<TARGET_FILE_DIR:FFmpeg::avformat>")
-        if(TRANSCRIBE_LEGACY_RUNTIME)
+        if(TRANSCRIBE_OPENVINO_RUNTIME)
             list(PREPEND test_runtime "PATH=path_list_prepend:$<TARGET_FILE_DIR:openvino::runtime>"
+                "PATH=path_list_prepend:$<TARGET_FILE_DIR:openvino::genai>"
                 "PATH=path_list_prepend:$<TARGET_FILE_DIR:TBB::tbb>")
         endif()
         set_tests_properties(${probe_tests} PROPERTIES ENVIRONMENT_MODIFICATION

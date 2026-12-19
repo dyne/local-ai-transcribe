@@ -1,16 +1,43 @@
 #include "whisper_runtime.hpp"
 #include "cli.hpp"
+#include "ggml_models.hpp"
 #include <whisper.h>
+#include <ggml-backend.h>
+#include <algorithm>
 #include <fstream>
 #include <limits>
+#include <tuple>
+#if defined(_WIN32) && TRANSCRIBE_VULKAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <cstdlib>
+#endif
 
 namespace transcribe {
 namespace {
+void prepare_drivers() {
+#if defined(_WIN32) && TRANSCRIBE_VULKAN
+    // The pinned GGML registry enumerates Vulkan even for a CPU context.
+    // Keep the system module loaded for all delayed imports, or disable
+    // registration before the first GGML API call on a driverless system.
+    static const bool safe = [] {
+        if (std::getenv("GGML_DISABLE_VULKAN")) return true;
+        if (LoadLibraryExW(L"vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) return true;
+        return _putenv_s("GGML_DISABLE_VULKAN", "1") == 0;
+    }();
+    if (!safe) throw std::runtime_error("Could not disable the unavailable Vulkan runtime.");
+#endif
+}
 class CApiBackend final : public WhisperBackend {
     std::unique_ptr<whisper_context, decltype(&whisper_free)> context_{nullptr, whisper_free};
     std::unique_ptr<whisper_state, decltype(&whisper_free_state)> state_{nullptr, whisper_free_state};
 public:
-    explicit CApiBackend(const std::filesystem::path& path) {
+    explicit CApiBackend(const std::filesystem::path& path, int gpu = -1) {
         // std::filesystem's native path preserves Windows Unicode names. The
         // loader is synchronous and never retains this borrowed stream.
         std::ifstream stream(path, std::ios::binary);
@@ -25,15 +52,20 @@ public:
         };
         loader.eof = [](void* context) { return static_cast<std::ifstream*>(context)->eof(); };
         loader.close = [](void*) {};
+        prepare_drivers();
         auto params = whisper_context_default_params();
-        params.use_gpu = false;
+        params.use_gpu = gpu >= 0;
+        if (params.use_gpu) params.gpu_device = gpu;
         context_.reset(whisper_init_with_params_no_state(&loader, params));
         if (!context_) throw std::runtime_error("whisper.cpp could not initialize the verified GGML model.");
+        // Allocate the first GPU state before confirming the device. A failed
+        // allocation can still fall back without replaying any file or output.
+        if (params.use_gpu) begin_file();
     }
     void begin_file() override {
         // Release before allocating the next file; do not retain prompt, mel,
         // detected language or generated results across source files.
-        state_.reset();
+        if (state_) return; // the first file can use the unused setup state
         state_.reset(whisper_init_state(context_.get()));
         if (!state_) throw std::runtime_error("whisper.cpp could not create per-file state.");
     }
@@ -111,5 +143,43 @@ public:
 } // namespace
 std::shared_ptr<WhisperBackend> create_whisper_backend(const std::filesystem::path& model) {
     return std::make_shared<CApiBackend>(model);
+}
+std::optional<WhisperGpu> preferred_whisper_gpu() {
+    prepare_drivers();
+    // whisper.cpp numbers GPU and integrated GPU devices together, excluding
+    // CPU and auxiliary accelerators from the ordinal.
+    int index = 0;
+    std::optional<WhisperGpu> best;
+    const auto rank = [](const WhisperGpu& gpu) {
+        const auto tiers = ggml_model_manifest();
+        const auto fit = std::find_if(tiers.begin(),tiers.end(),[&](const auto& model) {
+            return !gpu.free_bytes || gpu.free_bytes/(1024*1024) >= model.estimated_memory_mib;
+        });
+        return std::tuple{tiers.end()-fit,gpu.discrete,gpu.free_bytes};
+    };
+    for (std::size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+        const auto device = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(device);
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU) continue;
+        std::size_t available = 0, total = 0;
+        ggml_backend_dev_memory(device, &available, &total);
+        WhisperGpu candidate{index,i,std::string(ggml_backend_dev_name(device)) + " / " +
+            ggml_backend_dev_description(device),available,type==GGML_BACKEND_DEVICE_TYPE_GPU};
+        if (!best || rank(candidate)>rank(*best)) best = std::move(candidate);
+        ++index;
+    }
+    return best;
+}
+void check_whisper_gpu(const WhisperGpu& gpu) {
+    // whisper.cpp can continue with CPU after a null GPU backend. Probe only
+    // when attempting GPU setup, before acquisition and outside --device list.
+    if (gpu.registry_index >= ggml_backend_dev_count())
+        throw RuntimeCreationError("Selected GPU is no longer available.");
+    auto* backend = ggml_backend_dev_init(ggml_backend_dev_get(gpu.registry_index),nullptr);
+    if (!backend) throw RuntimeCreationError("Cannot initialize " + gpu.name);
+    ggml_backend_free(backend);
+}
+std::shared_ptr<WhisperBackend> create_whisper_gpu_backend(const std::filesystem::path& model, int index) {
+    return std::make_shared<CApiBackend>(model,index);
 }
 } // namespace transcribe

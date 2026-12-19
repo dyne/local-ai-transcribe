@@ -3,7 +3,7 @@
 The default is `TRANSCRIBE_PROFILE=local-preview` on every OS. The named
 `local-preview` and `production` configure/build presets use separate trees
 and explicitly select TRANSCRIBE_BUILD_GUI=ON.
-`production` is explicit and CPU-only at this milestone. `legacy-windows`
+`production` includes a portable whisper.cpp CPU fallback. `legacy-windows`
 preserves the previous OpenVINO runtime and package entrypoint, selected
 explicitly by BuildAndPackage.ps1. OS conditions still select filesystem,
 terminal, picker, TLS and DLL services.
@@ -15,11 +15,13 @@ statically and reports whisper_version when its factory is requested.
 That common CLI/desktop factory verifies the selected GGML identity, reports
 the name/path to diagnostics and the desktop observer, then constructs one C API
 model context per batch. A fresh inference state belongs to each file.
-Production help describes exact local/pinned-Hub model verification,
-offline resolution and CPU transcription; it advertises no
-legacy formats or device defaults. Online misses may acquire only the exact
-pinned file, with HTTPS and credential-safe redirects; offline never fetches.
-Legacy Windows is preserved. Preview never links this production setup/transport.
+Production help describes compiled loaders and exact model selection.
+Windows x64 includes the matched OpenVINO GenAI SDK and can use existing
+exports. Windows CI uses a pinned Vulkan SDK in copy-only mode for shader
+compilation. Vulkan is delay-loaded from the host driver. macOS enables
+Metal with embedded shaders and Accelerate. Non-static Linux builds enable
+Vulkan when the SDK, glslc and SPIRV-Headers are available. The static musl
+release excludes dynamic backends. Offline mode forbids downloads. Preview never links this production setup/transport.
 No model or cache can turn preview into
 production. Cached-model adversarial validation uses the required Linux
 `preview_cached_models_inert` test. It populates a synthetic complete export
@@ -44,8 +46,9 @@ v1.9.6 commit `96ec4d9823e9d0211944172da35f9f29134af990`.
 Archive SHA256:
 `4d46e659151f31535b3947e322a58b0c604d3cbe93dfb284294e989a19d25ad7`.
 CMake requires this hash. Source, weights and fixtures have separate identities.
-Server, upstream examples/tests/downloader, CoreML/OpenVINO and accelerator
-backends are disabled. GGML_NATIVE is OFF; no application-wide host ISA flag is
+Upstream examples, server, tests, downloader, CoreML and the whisper.cpp
+OpenVINO bridge are disabled. Windows uses the GenAI pipeline directly.
+GGML_NATIVE is OFF; no application-wide host ISA flag is
 added.
 
 The upstream repository advisory page listed no published maintainer advisories,
@@ -203,14 +206,14 @@ source-derived 1920 minimum and injected tests cannot establish real quality.
 
 The inherited exact Linux preview and legacy Windows GUI-enabled model-free
 inventories and macOS baseline diagnostics remain required. Production adds
-three GUI-enabled CPU lanes: Linux/macOS/Windows. CLI and converter help come
+GUI-enabled Linux, macOS and Windows lanes. CLI and converter help come
 from each same desktop build. BUILD_TESTING is ON in these production lanes.
 Each runs BuildProductionProfile.ps1, the full applicable inventory/JUnit gate,
 synthetic comparator/fixture/qualification-schema checks, and
 tests/native/BuildProfile.cmake:
 
-1. Inspect the graph for whisper/ggml-cpu and absence of legacy runtime,
-   model-fetch/server/upstream CLI targets.
+1. Inspect the graph for whisper/ggml-cpu and platform loaders. Reject
+   model-fetch, server and upstream CLI targets.
 2. Launch staged application --help with production identity.
 3. Launch staged srt2txt --help.
 4. Inspect the staged file inventory for weights, Python and inference tools.

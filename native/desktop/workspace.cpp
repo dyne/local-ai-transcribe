@@ -199,16 +199,17 @@ Command Workspace::model_dialog(const ModelOffer& offer) {
         const auto local = offer.cached == "tiny" ? "Tiny" : offer.cached;
         if (compact) ImGui::PushFont(theme_.fonts.regular, 14);
         if (cached) ImGui::TextWrapped("Whisper %s is already on this device.",local.c_str());
-        else ImGui::TextWrapped("This version needs whisper.cpp weights. Your older OpenVINO files will stay untouched.");
+        else ImGui::TextWrapped("This loader needs whisper.cpp weights. Your OpenVINO files will stay untouched.");
         ImGui::PushStyleColor(ImGuiCol_Text, mint);
-        ImGui::TextWrapped("Whisper %s · %s", name.c_str(), transfer_size(offer.bytes).c_str());
+        if (!offer.device.empty()) ImGui::TextWrapped("%s for %s", name.c_str(),offer.device.c_str());
+        else ImGui::TextWrapped("Whisper %s · %s", name.c_str(), transfer_size(offer.bytes).c_str());
         ImGui::PopStyleColor();
         if (compact) ImGui::PopFont();
         const auto button = [&](const char* label, Command action, imkit::ActionVariant variant) {
             if (imkit::ActionButton(label, variant, {ImGui::GetContentRegionAvail().x, 0}, {.theme=&theme_})) result = action;
             observe_control(label);
         };
-        if (cached) button(("Use " + local).c_str(), Command::use_cached, imkit::ActionVariant::Primary);
+        if (cached) button(compact && local.size()>8 ? "Use cached" : ("Use " + local).c_str(), Command::use_cached, imkit::ActionVariant::Primary);
         button(!compact && offer.recommended=="large-v3-turbo" ? "Download Turbo" : "Download",
                Command::download, cached ? imkit::ActionVariant::Secondary : imkit::ActionVariant::Primary);
         button("Cancel", Command::stop, imkit::ActionVariant::Secondary);

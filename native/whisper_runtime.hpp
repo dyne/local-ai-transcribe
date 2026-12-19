@@ -32,4 +32,14 @@ TranscriptResult transcribe_whisper_window(WhisperBackend& backend,
     const WhisperCancellation& cancelled = {});
 // Only production links this constructor; tests inject a synthetic backend.
 std::shared_ptr<WhisperBackend> create_whisper_backend(const std::filesystem::path& model);
+struct WhisperGpu {
+    int index;
+    std::size_t registry_index;
+    std::string name;
+    std::size_t free_bytes;
+    bool discrete;
+};
+std::optional<WhisperGpu> preferred_whisper_gpu();
+void check_whisper_gpu(const WhisperGpu& gpu);
+std::shared_ptr<WhisperBackend> create_whisper_gpu_backend(const std::filesystem::path& model, int index);
 } // namespace transcribe
