@@ -37,6 +37,8 @@ struct HardwareLoaders {
     DeviceQuery openvino_devices;
     CliRuntimeFactory openvino;
     std::function<Gpu()> gpu;
+    // Use a lightweight device query when GGML registration compiles shaders.
+    std::function<bool()> gpu_visible;
 };
 CliRuntimeFactory hardware_setup_factory(HardwareLoaders loaders, std::stop_token stop = {},
     const ModelEnvironment& environment = model_process_environment);

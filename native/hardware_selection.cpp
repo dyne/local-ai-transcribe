@@ -85,8 +85,12 @@ CliRuntimeFactory hardware_setup_factory(HardwareLoaders loaders, std::stop_toke
             }
         }
         check();
+        bool gpu_visible = false;
         if (!ir && loaders.gpu && (list || supports(requested,"GPU"))) {
-            try { gpu = loaders.gpu(); }
+            try {
+                if (list && loaders.gpu_visible) gpu_visible = loaders.gpu_visible();
+                else gpu = loaders.gpu();
+            }
             catch (const Interrupted&) { throw; }
             catch (const std::exception& e) {
                 if (log) log("Device discovery failed for whisper.cpp GPU: " + std::string(e.what()));
@@ -95,7 +99,7 @@ CliRuntimeFactory hardware_setup_factory(HardwareLoaders loaders, std::stop_toke
         check();
         std::vector<std::string> available;
         if (supports(devices,"NPU")) available.push_back("NPU");
-        if (gpu.create || supports(devices,"GPU")) available.push_back("GPU");
+        if (gpu_visible || gpu.create || supports(devices,"GPU")) available.push_back("GPU");
         if (!ir || supports(devices,"CPU")) available.push_back("CPU");
         if (list) throw DeviceListRequested(available);
         if (log) {
