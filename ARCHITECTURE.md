@@ -1,8 +1,8 @@
 # Architecture
 
 local-ai-transcribe is a native desktop and command-line app for local media.
-Production uses whisper.cpp CPU to create SubRip subtitles or plain text beside
-the input; legacy Windows retains OpenVINO. The development preview runs the media workflow without activating
+Production selects OpenVINO or whisper.cpp and writes SubRip subtitles or plain
+text beside the input. The development preview runs the media workflow without activating
 Whisper or publishing transcripts.
 
 - `native/main.cpp`, `native/native_job.cpp`: executable composition and shared
@@ -12,7 +12,9 @@ Whisper or publishing transcripts.
 - `native/desktop/`: SDL3, Clay and ImKit workspace, native pickers, a worker, and
   an in-memory run log.
 - `native/cli.*`: validation, one-runtime batch execution and terminal display.
-- `native/runtime_policy.*`: model/device selection and CPU pipeline fallback.
+- `native/hardware_selection.cpp` chooses between OpenVINO, Metal, Vulkan and
+  CPU using detected devices, the requested order and model compatibility.
+- `native/runtime_policy.*` handles OpenVINO setup and the CPU property retry.
 - `native/models.*`, `native/hub_download.*`: shared-cache resolution and native
   HTTPS downloads with integrity checks, atomic snapshots and offline policy.
 - `native/openvino_runtime.*`: matched native GenAI pipeline construction.
@@ -91,7 +93,7 @@ stages the matched runtime DLLs beside the executables. The optional
 device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
-Required PR checks run GUI-enabled preview/legacy inventories, production CPU
+Required PR checks run GUI-enabled preview/legacy inventories, production
 on the three OS families/four architectures, native diagnostics and independent
 clean installed jobs. Linux distribution uses the pinned Dyne static-x11 action;
 local Linux remains preview. `Model-free required` also depends on the exact

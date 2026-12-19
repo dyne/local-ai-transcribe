@@ -12,6 +12,6 @@ using WhisperBackendFactory = std::function<std::shared_ptr<WhisperBackend>(cons
 // Explicit injection for model-free contracts; never selected by app arguments
 // or environment. Production supplies the C API backend at composition time.
 ProductionRuntimeBuilder whisper_runtime_builder(WhisperBackendFactory create,
-    WindowInference observe_window = {}, std::stop_token stop = {});
+    WindowInference observe_window = {}, std::stop_token stop = {}, std::string device = "CPU");
 void probe_native_media(const std::filesystem::path& path);
 } // namespace transcribe

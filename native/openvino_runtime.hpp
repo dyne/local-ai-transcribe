@@ -19,5 +19,6 @@ struct NativeWhisperRuntime {
 };
 NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request,
     const ModelEnvironment& environment = model_process_environment,
-    const RuntimeLogger& logger = {},const PipelineObserver& observer = {});
+    const RuntimeLogger& logger = {},const PipelineObserver& observer = {},
+    const std::function<void()>& check_cancelled = {});
 } // namespace transcribe

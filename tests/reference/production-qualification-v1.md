@@ -33,7 +33,7 @@ must never fall back to another tier. Keep original OpenVINO exports separate.
 
 | OS | Tiny | Turbo | Current qualification limits |
 | --- | --- | --- | --- |
-| Windows x64 | Pending | Pending | CPU only in this profile; retained legacy OpenVINO is a separate reference. |
+| Windows x64 | Pending | Pending | Qualify OpenVINO and Vulkan separately from CPU and legacy. |
 | Linux x64 | Pending | Pending | Use the production artifact; local-preview cannot transcribe. |
 | macOS Arm64 and Intel | Pending | Pending | Native model-free application services and clean installed artifacts pass independently; real speech still requires the human on each exact architecture. |
 
@@ -152,17 +152,16 @@ does not authorize publication, distribution signing or a public release.
 ## Human accelerator qualification matrix
 
 This matrix is preparation for the human after terminal review, not permission
-for assistants or CI to run models. All rows remain pending. The current
-production artifact disables whisper.cpp GPU offload and supports CPU only;
-its `--device list` describes that usable build capability, not installed host
-hardware. OpenVINO enumeration describes plugin/driver visibility; successful
-pipeline initialization identifies a requested target, not full graph placement.
+for assistants or CI to run models. All rows remain pending. Production `--device list` reports visible
+device types for compiled loaders. Record the selected loader and verify
+encoder and decoder placement independently of discovery and initialization.
 
 | Hardware / profile | Current state | Evidence required before an acceleration/parity claim |
 | --- | --- | --- |
+| Windows x64, production | Pending | Verify OpenVINO NPU and GPU, Vulkan on a dedicated GPU, old export reuse, driverless CPU startup and fallback. Record drivers, model identity, memory, actual graph placement and runtime versions for each case. |
 | Windows x64, Intel NPU, legacy-windows | Retained reference path; real run pending | Exact reviewed ZIP/executable/DLL hashes, OpenVINO/GenAI/plugin versions, Intel CPU/NPU model and driver; successful explicit NPU initialization plus separately observed encoder and decoder placement. |
-| Apple Silicon, Metal, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact arm64 artifact and pinned backend/build flags, Metal device/OS/driver identity, usable device enumeration and actual graph placement; never label a CPU run Metal. |
-| Linux, available GPU, production | Unavailable in this CPU build; pending an authorized accelerated artifact | Exact artifact and backend/dependency hashes, GPU vendor/model/driver/runtime, build flags, usable device enumeration, actual encoder/decoder placement and any CPU fallback. Local supervised work stays preview only. |
+| macOS, Metal, production | Pending | Exact native artifact and pinned backend/build flags, Metal device/OS/driver identity, usable device enumeration and actual graph placement; never label a CPU run Metal. |
+| Linux, available GPU, production | Native Vulkan build only. Static release uses CPU. | Exact artifact and backend/dependency hashes, GPU vendor/model/driver/runtime, build flags, usable device enumeration, actual encoder/decoder placement and any CPU fallback. Local supervised work stays preview only. |
 
 For every future accelerator artifact, freeze its full source SHA, GUI-enabled
 build profile, package/application/companion and all sidecar hashes before any

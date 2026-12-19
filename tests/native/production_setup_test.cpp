@@ -10,9 +10,139 @@ namespace {
 namespace fs = std::filesystem;
 using namespace transcribe;
 void require(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
+void hardware_contract(const fs::path& root) {
+    const auto hub = root/"hub";
+    const ModelEnvironment env = [&](auto name) {
+        return name=="HF_HUB_CACHE" ? path_text(hub) : std::string{};
+    };
+    using Names = std::vector<std::string>;
+    Names devices{"CPU","GPU.0","NPU.0"}, calls, models;
+    bool gpu = false, discrete = false, discovery_error = false;
+    std::size_t free_bytes = 0;
+    enum class Failure { none, npu, all, model, interrupt } failure = Failure::none;
+    HardwareLoaders loaders;
+    loaders.openvino_devices = [&] {
+        if (discovery_error) throw ModelSetupError("no driver");
+        return devices;
+    };
+    loaders.openvino = [&](const CliOptions& o, const auto&, const auto&) {
+        const auto device = o.runtime.device_preference;
+        calls.push_back("IR "+device);
+        models.push_back(o.runtime.model_arg.value());
+        if (failure==Failure::interrupt) throw Interrupted();
+        if (failure==Failure::model) throw ModelSetupError("bad cache");
+        if (failure==Failure::all || (failure==Failure::npu && device=="NPU"))
+            throw PipelineInitializationError("unsupported operation");
+        return CliRuntime{device,{},{}};
+    };
+    loaders.cpu = [&](const CliOptions& o, const auto&, const auto&) {
+        calls.push_back("GGML CPU");
+        models.push_back(o.runtime.model_arg.value_or("auto"));
+        return CliRuntime{"CPU",{},{}};
+    };
+    loaders.gpu = [&]() -> HardwareLoaders::Gpu {
+        if (!gpu) return {};
+        return {production_setup_factory("fixture",{},env,[&](const ModelRequest& r) {
+            require(r.selected_device=="GPU","GGML GPU resolution");
+            calls.push_back("GGML GPU");
+            models.push_back(r.model_arg.value_or("auto"));
+            return GgmlModelArtifact{root/"verified.bin","tiny",{},{},{}};
+        },{},ggml_model_manifest(),[&](const auto&,const auto&,const auto&,const auto&) {
+            if (failure==Failure::all) throw RuntimeCreationError("GPU memory");
+            return CliRuntime{"GPU",{},{}};
+        },"synthetic GPU",free_bytes),discrete};
+    };
+    CliOptions options;
+    auto& request = options.runtime;
+    request.base_dir = root;
+    auto setup = [&] {
+        calls.clear();
+        models.clear();
+        return hardware_setup_factory(loaders,{},env)(options,{},{}).device;
+    };
+    request.device_preference = "list";
+    try {
+        hardware_setup_factory(loaders,{},[](auto)->std::string { throw std::runtime_error("list read environment"); })(options,{},{});
+        throw std::runtime_error("list started execution");
+    } catch (const DeviceListRequested& listed) {
+        require(listed.devices==Names{"NPU","GPU","CPU"} && calls.empty(),"list normalizes enumerated devices");
+    }
+    request.device_preference = default_device_preference;
+    const std::string turbo = "OpenVINO/whisper-large-v3-turbo-int8-ov";
+    require(setup()=="NPU" && models==Names{turbo},"prefer NPU with Turbo");
+    failure = Failure::npu;
+    require(setup()=="GPU" && calls==Names{"IR NPU","IR GPU"} && models==Names{turbo,turbo},"retry Turbo on GPU");
+    failure = Failure::all;
+    require(setup()=="CPU" && calls==Names{"IR NPU","IR GPU","IR CPU","GGML CPU"},"portable CPU fallback");
+    request.device_preference = "GPU,GPU";
+    try { setup(); throw std::runtime_error("unrequested CPU fallback"); }
+    catch (const RuntimeCreationError&) { require(calls==Names{"IR GPU"},"deduplicate attempts"); }
+    request.device_preference = default_device_preference;
+    failure = Failure::model;
+    try { setup(); throw std::runtime_error("model error swallowed"); }
+    catch (const ModelSetupError&) { require(calls==Names{"IR NPU"},"never retry model errors"); }
+    failure = Failure::interrupt;
+    try { setup(); throw std::runtime_error("interruption swallowed"); }
+    catch (const Interrupted&) { require(calls==Names{"IR NPU"},"never retry interruption"); }
+    failure = Failure::none;
+    discovery_error = true;
+    require(setup()=="CPU" && calls==Names{"GGML CPU"},"CPU when driver discovery fails");
+    discovery_error = false;
+    devices = {"CPU","GPU.1"};
+    require(setup()=="GPU" && models==Names{turbo},"prefer Turbo on Intel GPU without NPU");
+    request.offline = true;
+    require(setup()=="CPU" && calls==Names{"GGML CPU"},"no offline IR acquisition");
+    gpu = true;
+    discrete = true;
+    request.offline = false;
+    require(setup()=="GPU" && calls==Names{"GGML GPU"},"dedicated Vulkan GPU before cold integrated Intel GPU");
+    free_bytes = 128*1024*1024;
+    require(setup()=="CPU" && calls==Names{"GGML CPU"},"skip acquisition on exhausted GPU");
+    free_bytes = 0;
+    failure = Failure::all;
+    require(setup()=="CPU" && models==Names{"auto",path_text(root/"verified.bin")},"no second acquisition after GPU failure");
+    failure = Failure::none;
+    discrete = false;
+    request.offline = true;
+    request.model_arg = "explicit.bin";
+    require(setup()=="GPU" && calls==Names{"GGML GPU"},"explicit GGML selects native GPU");
+    failure = Failure::all;
+    require(setup()=="CPU" && models==Names{"explicit.bin","explicit.bin"},"keep GGML on fallback");
+    request.model_arg = "OpenVINO/custom";
+    try { setup(); throw std::runtime_error("explicit IR replaced"); }
+    catch (const RuntimeCreationError&) { require(calls==Names{"IR GPU","IR CPU"},"explicit IR loader only"); }
+    failure = Failure::none;
+    request.model_arg.reset();
+    const auto seed = [&](const std::string& name) {
+        const auto dir = hub/("models--OpenVINO--"+name)/"snapshots"/"old";
+        fs::create_directories(dir);
+        for (auto file : required_whisper_files) std::ofstream(dir/file) << "fixture";
+        return path_text(fs::absolute(dir));
+    };
+    const auto tiny = seed("whisper-tiny-fp16-ov");
+    int offers = 0;
+    ModelChoice choice = ModelChoice::use_cached;
+    request.choose_model = [&](const ModelOffer& offer) {
+        ++offers;
+        require(offer.cached=="tiny" && offer.device=="GPU","offer identifies cached model and device");
+        return choice;
+    };
+    require(setup()=="GPU" && models==Names{tiny} && !offers,"offline reuse without prompting");
+    request.offline = false;
+    require(setup()=="GPU" && models==Names{tiny} && offers==1,"keep cached Tiny");
+    choice = ModelChoice::download;
+    require(setup()=="GPU" && models==Names{turbo} && offers==2,"accept upgrade");
+    const auto cached = seed("whisper-large-v3-turbo-int8-ov");
+    require(setup()=="GPU" && models==Names{cached} && offers==2,"prefer cached Turbo");
+    request.device_preference = "CPU";
+    require(setup()=="CPU" && calls==Names{"IR CPU"} && models==Names{cached},"reuse compatible export on CPU");
+    request.model_arg = tiny;
+    require(setup()=="CPU" && models==Names{tiny},"explicit local IR wins");
+}
 void run(std::string_view test, const fs::path& root) {
     fs::create_directories(root);
     if(test=="devices") {
+        hardware_contract(root/"hardware");
         std::size_t resolutions=0, builds=0;
         bool fail=false;
         std::string messages;
@@ -45,7 +175,7 @@ void run(std::string_view test, const fs::path& root) {
             options.runtime.device_preference=raw;
             require(factory(options,log,{}).device=="CPU","preference selects only supported CPU");
         }
-        require(resolutions==3 && builds==3 && messages.find("GPU/NPU offload unavailable")!=std::string::npos &&
+        require(resolutions==3 && builds==3 && messages.find("Backend: whisper.cpp synthetic-version / CPU")!=std::string::npos &&
             messages.find("Acceleration: CPU encoder and decoder; GPU/NPU offload disabled")!=std::string::npos,"CPU build limitation and placement reported");
         fail=true;messages.clear();options.runtime.device_preference="GPU,CPU";
         try { (void)factory(options,log,{});throw std::runtime_error("initialization failure accepted"); }

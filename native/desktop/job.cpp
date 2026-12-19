@@ -197,12 +197,13 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         options.runtime.choose_model = [this, stop](const ModelOffer& offer) {
             std::unique_lock lock(mutex_);
-            if (!offer.cached.empty() && kept_model_ == offer.cached) return ModelChoice::use_cached;
+            const auto choice_key = offer.cached + "/" + offer.recommended;
+            if (!offer.cached.empty() && kept_model_ == choice_key) return ModelChoice::use_cached;
             choice_.reset();
             data_.offer = offer;
             if (!answered_.wait(lock, stop, [&] { return choice_.has_value(); }) || stop.stop_requested())
                 throw Interrupted();
-            if (*choice_ == ModelChoice::use_cached) kept_model_ = offer.cached;
+            if (*choice_ == ModelChoice::use_cached) kept_model_ = choice_key;
             log_locked(*choice_ == ModelChoice::use_cached ? "Using cached Whisper " + offer.cached :
                        "Downloading Whisper " + offer.recommended);
             return *choice_;

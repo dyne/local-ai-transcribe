@@ -5,7 +5,7 @@
 This repository builds **local-ai-transcribe**, a C++20 desktop and command-line
 application, and its native `srt2txt` companion. CMake's `TRANSCRIBE_PROFILE`
 selects inference independently of the host OS. `local-preview` is the default
-on all hosts; `production` explicitly builds pinned whisper.cpp CPU.
+on all hosts; `production` includes pinned whisper.cpp CPU and platform loaders.
 `legacy-windows` retains the existing Windows x64 OpenVINO entrypoint during
 migration; `BuildAndPackage.ps1` selects it explicitly.
 The human validates real transcripts and device behavior after terminal review,
@@ -87,9 +87,10 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
 - Configure, compile, test, profile and package native delivery without Python.
   Use the pinned native SDK and source dependencies; no Python SDK extraction,
   model conversion, embedded interpreter or Python helper process is permitted.
-- Preserve OpenVINO GenAI behavior in `legacy-windows`; production whisper.cpp
-  runtime integration follows the profile boundary milestone. Keep audio mono
-  float32 at 16000 Hz. Production uses the in-process whisper.cpp C API;
+- Preserve OpenVINO GenAI behavior in `legacy-windows`; production selects
+  OpenVINO on supported Intel hardware in Windows x64, Metal on macOS and
+  Vulkan in equipped Windows or non-static Linux builds. Keep audio mono
+  float32 at 16000 Hz. GGML inference uses the in-process whisper.cpp C API.
   supervised validation injects a backend and never initializes real weights.
 - Always use Whisper's `transcribe` task; do not expose translation options.
 - `-R` / `--recursive` takes directories and discovers eligible media recursively,
@@ -107,15 +108,16 @@ header geometry, SDL window icon, and embedded multi-size Windows ICO aligned.
   fixture transport remains restricted to loopback with no app link.
 - `--offline` must never download. Reuse the shared Hugging Face cache first.
 - Support `HF_TOKEN`; legacy Windows accepts local OpenVINO exports and org/repo
-  IDs, while production accepts exact local GGML files or repo@revision/filename.
+  IDs. Production accepts exact local GGML files or repo@revision/filename.
+  Windows x64 also accepts complete OpenVINO exports and OpenVINO/repo.
 - Legacy Windows default devices: NPU,GPU,CPU. Default NPU model:
   OpenVINO/whisper-large-v3-turbo-int8-ov; GPU/CPU: OpenVINO/whisper-tiny-fp16-ov.
   Probe OpenVINO visibility and try available requested device kinds in order
   after initialization failure only; retain CPU's static-property retry. Never
   change an explicit model, fall back outside the requested order, or retry
   after interruption/model-resolution/cache failure. Log each initialization
-  failure, fallback, final target and model. Production is CPU only with GPU/NPU
-  offload disabled; device listing describes usable build capabilities. An
+  failure, fallback, final target and model. Production defaults to NPU,GPU,CPU
+  and lists available device kinds for its compiled loaders. An
   OpenVINO target is not measured encoder/decoder placement or acceleration.
   Desktop engine fields use only the post-setup `runtime_ready` notification;
   tentative model/device callbacks update preparation activity/logs. Failed or
@@ -212,7 +214,7 @@ macOS baseline diagnostics. Windows reuses `native-preprocessing.yml` with
 `BuildAndPackage.ps1 -TestOnly`, `BUILD_TESTING=ON` and `-Gui ON`.
 `-TestOnly` returns after the model-free gate, before packaging or NPU validation.
 `-BuildOnly` remains an explicit compile-only tool, not a passing test result.
-The model-free workflow also requires production CPU GUI-enabled builds
+The model-free workflow also requires production GUI-enabled builds
 on Linux, macOS and Windows. These invoke `BuildProductionProfile.ps1` and
 `tests/native/BuildProfile.cmake` for graph/library, staged-help/content checks
 and BUILD_TESTING=ON full applicable model-free CTest through

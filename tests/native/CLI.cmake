@@ -30,6 +30,7 @@ foreach(case help parse option_values batch recursive overwrite lifecycle profil
         "-DCLI=$<TARGET_FILE:cli-test-driver>" "-DNO_PROFILE=$<TARGET_FILE:cli-test-driver-no-profile>"
         "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-tests/${case}" "-DCASE=${case}"
         "-DLEGACY=${TRANSCRIBE_LEGACY_RUNTIME}"
+        "-DOPENVINO=${TRANSCRIBE_OPENVINO_RUNTIME}" "-DMETAL=${TRANSCRIBE_METAL}" "-DVULKAN=${TRANSCRIBE_VULKAN}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/native/CLIContract.cmake")
 endforeach()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

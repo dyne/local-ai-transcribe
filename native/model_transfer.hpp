@@ -33,6 +33,7 @@ struct ModelOffer {
     std::string cached; // empty if only an incompatible OpenVINO export exists
     std::string recommended;
     std::uintmax_t bytes;
+    std::string device{};
 };
 enum class ModelChoice { use_cached, download };
 using ModelChooser = std::function<ModelChoice(const ModelOffer&)>;

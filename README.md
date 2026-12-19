@@ -1,9 +1,9 @@
 # local-ai-transcribe
 
 Create **SRT subtitles or plain text beside your local audio/video files** using
-the native desktop or command line. The production release uses whisper.cpp
-on CPU on Linux x86-64, Windows MSVC x64 and macOS Arm64/Intel. The previous
-Windows release and the `legacy-windows` build retain OpenVINO NPU/GPU/CPU.
+the native desktop or command line. Production builds select a Whisper runtime for the available hardware.
+Windows x64 supports OpenVINO and Vulkan, macOS supports Metal, and all
+platforms include whisper.cpp on CPU. The static Linux release uses CPU.
 Audio is processed on the machine. Real-model parity of the new artifacts is
 pending human qualification.
 Network access is needed only to download a missing model; `--offline` prohibits
@@ -36,8 +36,8 @@ PyInstaller, pip and model conversion tools are not required.
 Default source builds provide a **model-free media preview** for testing the
 app's workflow. Linux distribution builds are separately made in isolated CI
 with the approved Dyne static musl/X11 toolchain. CPU production needs no GPU/NPU
-driver. Legacy Windows GPU/NPU operation still requires the matching Intel
-drivers and native Level Zero loader. Models are acquired separately.
+driver. Windows acceleration requires the corresponding Intel or Vulkan
+drivers. The Intel NPU uses the driver's Level Zero loader. Models are acquired separately.
 
 ## Create subtitles or text
 
@@ -278,33 +278,40 @@ of quiet or sparse dialogue. Override these with `--vad-mode` and
 .\local-ai-transcribe.exe movie.mp4 --model .\ggml-tiny.bin --offline
 ```
 
-Production lists and supports CPU only, with GPU/NPU/Metal offload disabled.
-The default is multilingual Whisper Large v3 Turbo (1.62 GB). GGML is the
-file format used by whisper.cpp. The app also supports Whisper Tiny (77.7 MB).
-It checks for verified copies of the default beside the app and in the shared
-Hugging Face cache, including identical weights from older revisions.
-If only Tiny is available, the desktop offers **Use Tiny** or a Turbo download.
-Choosing Tiny applies for the rest of the session while Turbo is missing.
-Offline, the desktop uses the compatible cached model without prompting.
-The CLI keeps the Turbo default. Explicit `--model` choices always stay exact.
+The desktop and CLI try **NPU → GPU → CPU**. Use `--device list` to see
+available device types or `--device GPU,CPU` to restrict the order.
+Only initialization failures allow retries. A bad model, a cache error or
+cancellation stops setup. The run log records the loader and device attempts.
 
-Older Windows releases used OpenVINO exports of Whisper. The current engine
-cannot read those weights. If only an older default export is found, the
-desktop asks before downloading Turbo and leaves the old files intact.
-Choices come from the app's supported models and local files. There is no
-online update check. See [GGML identities/cache behavior](tests/reference/ggml-models.md).
+| Hardware | Automatic selection |
+| --- | --- |
+| Windows x64, supported Intel NPU | OpenVINO GenAI with Whisper Large v3 Turbo INT8 |
+| Windows x64, Intel GPU | OpenVINO GenAI with the same export. Multiple Intel GPUs are ordered by reported INT8 throughput when available. |
+| Windows x64, dedicated Vulkan GPU | whisper.cpp with Vulkan, preferred over acquiring a new Intel GPU export. A compatible OpenVINO cache takes precedence on Intel. |
+| macOS, Apple Silicon or Intel | whisper.cpp with Metal on supported GPUs and Accelerate for CPU work |
+| Linux | The static release uses whisper.cpp on CPU. Native builds with the Vulkan SDK can use Vulkan. |
+| CPU | Reuse a compatible Windows OpenVINO export when possible, otherwise use whisper.cpp. |
 
-Models resolve locally or from the shared Hugging Face cache before acquisition.
-`HF_TOKEN` is supported; `--offline` forbids acquisition and fails on a miss.
-A verified cached model is separate from accelerator or compiled state. Each
-batch reuses one loaded model and resets inference state per file.
+GGML is a file format for Whisper weights. The default whisper.cpp model is
+multilingual Large v3 Turbo (1.62 GB). On a cold GPU with less than the
+estimated 3000 MiB free, the app prefers Tiny (77.7 MB) if its estimated
+273 MiB fits. These are selection hints. They cannot guarantee speed or fit.
 
-The retained `legacy-windows` profile uses `NPU,GPU,CPU` and OpenVINO exports:
-NPU defaults to `OpenVINO/whisper-large-v3-turbo-int8-ov`, GPU/CPU to
-`OpenVINO/whisper-tiny-fp16-ov`. Its compiled cache remains at
-`%LOCALAPPDATA%\local-ai-transcribe\cache\openvino\<device>`. Keep it for rollback;
-production CPU does not reuse or convert it. A selected NPU target does not
-prove graph placement or a speedup. Hardware qualification remains human-owned.
+Windows recognizes complete Turbo INT8 and Tiny FP16 OpenVINO exports beside
+the app or in the shared Hugging Face cache. To use another complete export,
+pass its directory or an `OpenVINO/repo` with `--model`. No conversion is
+needed. The desktop offers a choice when a compatible older model is present
+and a recommended download is available. Offline mode uses cached weights
+without asking for an upgrade. Explicit models keep their format and identity
+even on fallback. No online update check runs.
+
+`HF_TOKEN` is supported. `--offline` forbids downloads and fails on a miss.
+See [GGML identities and cache behavior](tests/reference/ggml-models.md).
+Compiled OpenVINO state remains separate under
+`%LOCALAPPDATA%\local-ai-transcribe\cache\openvino\<device>`.
+The retained `legacy-windows` build still defaults to Tiny on GPU and CPU.
+Device visibility and pipeline initialization alone cannot establish
+encoder or decoder placement. Hardware qualification remains human-owned.
 
 Options include `--language`, `-R` / `--recursive`, `--no-silence-detect`, the
 `--vad-*` controls, and `--verbose`. The Whisper task is always `transcribe`;
@@ -393,9 +400,9 @@ Select production explicitly with `cmake --preset production` and supply the
 pinned FFmpeg prefix and ccache compiler launchers as above. Use separate build
 directories when switching profiles.
 
-The production CPU profile links verified whisper.cpp source at
+The production profile links verified whisper.cpp source at
 `96ec4d9823e9d0211944172da35f9f29134af990` through an in-process C API adapter.
-Shared CLI/desktop setup resolves the exact pinned multilingual
+For whisper.cpp the shared CLI/desktop setup resolves the pinned multilingual
 GGML identity and reports its name/path; online misses may fetch that file into
 the shared Hub cache. `--offline` forbids fetching. Transfers verify size/type/hash
 before atomic publication, support cancellation and retain old IR caches.

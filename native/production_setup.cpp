@@ -6,8 +6,9 @@ namespace transcribe {
 CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop_token stop,
     const ModelEnvironment& environment, GgmlModelResolver resolver,
     const HubDownloadOptions& transfer_options, std::span<const GgmlModelIdentity> manifest,
-    ProductionRuntimeBuilder build_runtime) {
+    ProductionRuntimeBuilder build_runtime, std::string gpu_backend, std::size_t free_gpu_bytes) {
     return [engine_version = std::move(engine_version), stop, environment, transfer_options, manifest,
+            gpu_backend = std::move(gpu_backend), free_gpu_bytes,
             resolve = std::move(resolver), build_runtime = std::move(build_runtime)](
         const CliOptions& options, const RuntimeLogger& logger, const PreparationStarted& preparing) -> CliRuntime {
         const auto check = [&] {
@@ -16,20 +17,23 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
         };
         check();
         const auto requested = parse_device_preference(options.runtime.device_preference);
-        // This artifact links the CPU adapter with GPU offload disabled. This
-        // is usable build capability, not a claim about hardware in the host.
-        if (requested == std::vector<std::string>{"LIST"}) throw DeviceListRequested({"CPU"});
-        if (std::find(requested.begin(), requested.end(), "CPU") == requested.end())
-            throw ModelSetupError("Production GGML setup supports CPU only; use --device CPU.");
+        const std::string target = gpu_backend.empty() ? "CPU" : "GPU";
+        if (requested == std::vector<std::string>{"LIST"}) throw DeviceListRequested({target});
+        if (std::find(requested.begin(), requested.end(), target) == requested.end())
+            throw ModelSetupError("This GGML loader supports "+target+" only.");
+        if (target=="GPU" && !options.runtime.model_arg && free_gpu_bytes && !manifest.empty() &&
+            std::none_of(manifest.begin(),manifest.end(),[&](const auto& tier) {
+                return tier.estimated_memory_mib <= free_gpu_bytes / (1024*1024);
+            }))
+            throw RuntimeCreationError("Insufficient free GPU memory for the available model tiers.");
         if (logger) {
             std::string order;
             for (const auto& device : requested) { if (!order.empty()) order += ", "; order += device; }
             logger("Requested device order: " + order);
-            logger("Available devices: CPU (this production build; GPU/NPU offload unavailable)");
-            logger("Backend: whisper.cpp " + engine_version);
+            logger("Backend: whisper.cpp " + engine_version + " / " + (gpu_backend.empty() ? target : gpu_backend));
         }
         if (logger) logger("whisper.cpp " + engine_version + "; discovering model identity");
-        const ModelRequest request{options.runtime.model_arg, "CPU", options.runtime.base_dir, options.runtime.offline};
+        const ModelRequest request{options.runtime.model_arg, target, options.runtime.base_dir, options.runtime.offline};
         const auto model = [&] {
             try {
                 if (resolve) return resolve(request);
@@ -48,7 +52,10 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
                     if (transfer_options.observe_progress) transfer_options.observe_progress(file,received,total);
                 };
                 GgmlResolutionOptions resolution;
+                resolution.free_gpu_bytes = free_gpu_bytes;
                 resolution.choose_model=options.runtime.choose_model;
+                if (!resolution.choose_model && (request.offline || hub_offline(environment)))
+                    resolution.choose_model=[](const ModelOffer&) { return ModelChoice::use_cached; };
                 resolution.check_cancelled=transfer.check_cancelled;
                 resolution.observe_activity=transfer.observe_activity;
                 resolution.download=[&](const GgmlModelIdentity& identity) {
@@ -61,21 +68,26 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
             }
         }();
         check();
-        if (options.runtime.on_model_selected) options.runtime.on_model_selected("CPU", model.name);
+        if (options.runtime.on_model_selected) options.runtime.on_model_selected(target, model.name);
         const auto description = ggml_model_description(model);
         if (logger) logger(description);
         if (build_runtime) {
             try {
                 auto runtime = build_runtime(options, model, logger, preparing);
-                if (runtime.device != "CPU") throw RuntimeCreationError("CPU adapter returned a different device.");
+                if (runtime.device != target) throw RuntimeCreationError("GGML adapter returned a different device.");
                 if (logger) {
-                    logger("Selected device: CPU");
-                    logger("Acceleration: CPU encoder and decoder; GPU/NPU offload disabled");
+                    logger("Selected device: " + target);
+                    logger(gpu_backend.empty() ? "Acceleration: CPU encoder and decoder; GPU/NPU offload disabled" :
+                        "Acceleration: " + gpu_backend + " requested; actual placement unverified");
                 }
                 return runtime;
             } catch (const Interrupted&) { throw; }
+            catch (const RuntimeCreationError& error) {
+                if (logger) logger("Device initialization failed: " + target + ": " + error.what());
+                throw GgmlInitializationError(error.what(),model.path);
+            }
             catch (const std::exception& error) {
-                if (logger) logger("Device initialization failed: CPU: " + std::string(error.what()));
+                if (logger) logger("Device initialization failed: " + target + ": " + error.what());
                 throw;
             }
         }

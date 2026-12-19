@@ -2,6 +2,7 @@
 #include "hub_download.hpp"
 #include <nlohmann/json.hpp>
 #include <openvino/openvino.hpp>
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -28,11 +29,43 @@ std::optional<std::size_t> model_fft_size(const std::filesystem::path& model) {
     }
 }
 
-std::unique_ptr<ov::genai::WhisperPipeline> construct(const PipelineAttempt& attempt) {
+std::vector<std::string> gpu_targets() {
+    ov::Core core;
+    std::vector<std::pair<float,std::string>> ranked;
+    for (const auto& id : core.get_available_devices()) {
+        if (!id.starts_with("GPU.")) continue;
+        // DEVICE_GOPS is optional. Unknown adapters retain driver order.
+        float score = 0;
+        try {
+            const auto rates = core.get_property(id,ov::device::gops);
+            if (auto it=rates.find(ov::element::i8); it!=rates.end() && it->second>0) score=it->second;
+        } catch (const ov::Exception&) {}
+        ranked.emplace_back(score,id);
+    }
+    std::stable_sort(ranked.begin(),ranked.end(),[](const auto& a, const auto& b) { return a.first>b.first; });
+    std::vector<std::string> targets;
+    for (const auto& adapter : ranked) targets.push_back(adapter.second);
+    if (targets.empty()) targets.push_back("GPU");
+    return targets;
+}
+
+std::unique_ptr<ov::genai::WhisperPipeline> construct(const PipelineAttempt& attempt, const RuntimeLogger& log = {}) {
     std::filesystem::create_directories(attempt.cache_dir);
     const auto cache=attempt.cache_dir.u8string();
     ov::AnyMap properties{{"CACHE_DIR",std::string(cache.begin(),cache.end())}};
-    if(attempt.static_pipeline)properties.emplace("STATIC_PIPELINE",true);
+    if(attempt.static_pipeline && (TRANSCRIBE_LEGACY_OPENVINO || attempt.device!="GPU"))
+        properties.emplace("STATIC_PIPELINE",true);
+    if (!TRANSCRIBE_LEGACY_OPENVINO && attempt.device=="GPU") {
+        const auto targets = gpu_targets();
+        for (const auto& target : targets) {
+            if (log) log("Device attempt: OpenVINO " + target);
+            try { return std::make_unique<ov::genai::WhisperPipeline>(attempt.model_dir,target,properties); }
+            catch (const std::exception& e) {
+                if (target==targets.back()) throw;
+                if (log) log("Device initialization failed: " + target + ": " + e.what());
+            }
+        }
+    }
     return std::make_unique<ov::genai::WhisperPipeline>(attempt.model_dir,attempt.device,properties);
 }
 } // namespace
@@ -49,13 +82,15 @@ NativePipeline create_native_pipeline(const std::filesystem::path& model,const s
     return result;
 }
 NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request,
-    const ModelEnvironment& environment,const RuntimeLogger& logger,const PipelineObserver& observer) {
+    const ModelEnvironment& environment,const RuntimeLogger& logger,const PipelineObserver& observer,
+    const std::function<void()>& check_cancelled) {
     NativeWhisperRuntime result;
     result.setup=prepare_whisper_runtime(request,query_openvino_devices,
         [&](const ModelRequest& model) {
             if (logger) logger("Checking local model files and the Hugging Face cache for " + model.selected_device);
             auto artifact = resolve_model_artifact(model,environment,[&](const std::string& repo,const std::optional<std::string>& token){
                 HubDownloadOptions options;
+                options.check_cancelled = check_cancelled;
                 options.on_transfer = request.on_transfer;
                 if (logger) {
                     logger("Model missing from cache. Downloading "+repo);
@@ -78,7 +113,7 @@ NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request
             }
             result.fft_size = model_fft_size(artifact.path);
             return artifact;
-        },[&](const PipelineAttempt& attempt){result.pipe=construct(attempt);},environment,{},logger,observer);
+        },[&](const PipelineAttempt& attempt){result.pipe=construct(attempt,logger);},environment,{},logger,observer);
     return result;
 }
 } // namespace transcribe

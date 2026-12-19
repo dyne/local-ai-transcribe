@@ -80,7 +80,7 @@ jobs:
             ${{ runner.temp }}/model-free-results/desktop-application/
             ${{ runner.temp }}/model-free-results/desktop-native/
   production:
-    name: Production desktop CPU (${{ matrix.os }}, GUI ON)
+    name: Production desktop (${{ matrix.os }}, GUI ON)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -137,7 +137,7 @@ jobs:
             & C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed make diffutils pkgconf
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Build production CPU and require applicable model-free CTest and staged entrypoints
+      - name: Build production and require applicable model-free CTest and staged entrypoints
         shell: pwsh
         run: |
           if ($IsWindows) {

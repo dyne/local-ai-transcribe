@@ -1,6 +1,6 @@
 # Desktop compatibility and reversible rollout
 
-Production uses one in-process whisper.cpp CPU engine behind the existing SDL3
+Production selects one in-process runtime per batch behind the existing SDL3
 desktop, CLI and native `srt2txt`. All four candidate builds enable the GUI;
 passing arguments selects the CLI in that same application. No Python,
 interpreter, model conversion tool or upstream example executable is required.
@@ -10,7 +10,7 @@ and model-free behavior.
 
 | Candidate | Application and companion | Runtime contract and observed limits |
 | --- | --- | --- |
-| Windows MSVC x64 | `local-ai-transcribe-windows-x64.zip`; `local-ai-transcribe.exe`, `srt2txt.exe` | Owned codec/MSVC libraries included; CPU needs no Intel GPU/NPU driver. Hosted Windows 2025 execution does not establish every Windows 10/11 installation. Unsigned; signing/SmartScreen acceptance pending. |
+| Windows MSVC x64 | `local-ai-transcribe-windows-x64.zip`; `local-ai-transcribe.exe`, `srt2txt.exe` | Owned codec, OpenVINO and MSVC libraries included; CPU needs no Intel GPU/NPU driver. Hosted Windows 2025 execution does not establish every Windows 10/11 installation. Unsigned; signing/SmartScreen acceptance pending. |
 | macOS Arm64 | `local-ai-transcribe-macos-arm64.zip` | Native hosted Arm runner; Arm deployment target 15.0, runtime checks on the actual hosted macOS 26 image. Minimum-OS acceptance remains untested. |
 | macOS Intel x86-64 | `local-ai-transcribe-macos-x86_64.zip` | Native hosted Intel runner; actual toolchain/minimum-OS load commands retained. No Rosetta or universal-binary substitution. |
 | Linux x86-64 musl | `local-ai-transcribe-linux-x86_64-musl.tar.gz`; `local-ai-transcribe`, `srt2txt` | Approved pinned `dyne/musl-action` static-x11 toolchain; every ELF has no interpreter/shared dependency. Software X11 renderer; XWayland supplies Wayland display access. Host X11 socket, CA store and external dialog provider remain prerequisites. |
@@ -41,20 +41,17 @@ The native companion keeps streaming UTF-8 conversion. Model-free tests cover
 deterministic behavior with injected cues; those checks establish no recognized
 speech quality, speed, memory or accelerator parity.
 
-Production accepts pinned multilingual GGML tiny or large-v3-turbo F16, with
-turbo the shipping default. A local file or immutable supported Hub selector is
-explicit. Existing OpenVINO IR paths/repository IDs are incompatible: retain
-them intact, choose the documented GGML tier, and acquire it separately only
-during the human qualification. The desktop asks before downloading Turbo
-when it finds only an older default OpenVINO export. It can reuse a verified
-Tiny model on request, or automatically when offline and Turbo is missing.
-Explicit selections never change tiers. The app does not convert IR files.
-The old tiny CPU and NPU int8 turbo exports are distinct reference models; a
-different size/precision or machine is not a matched speed comparison.
+Production tries NPU, GPU and CPU in requested order. Windows x64 can reuse
+existing OpenVINO Whisper Tiny FP16 or Turbo INT8 snapshots, including on CPU.
+OpenVINO handles Intel NPUs and supported Intel GPUs. Dedicated Vulkan GPUs can
+use whisper.cpp. The macOS builds use Metal and Accelerate. Portable CPU
+fallback remains available on every platform. See the [selection rules](../../README.md)
+and [GGML manifest](ggml-models.md). Explicit selections never change model
+or format. The app does not convert IR. Compare like model tiers, precisions
+and machines when evaluating speed.
 
-The production artifact exposes CPU only. NPU/GPU/Metal requests do not create
-an accelerated capability. Legacy Windows retains its OpenVINO requested-order
-behavior as a separate reference. Hardware drivers, backend availability and
+Legacy Windows retains its OpenVINO defaults as a separate reference.
+Hardware drivers, backend availability and
 graph placement are separate facts; enumeration or selected target is no proof
 of acceleration. Existing accelerator qualification remains pending in
 [the human matrix](production-qualification-v1.md#human-accelerator-qualification-matrix).

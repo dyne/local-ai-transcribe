@@ -144,7 +144,7 @@ RuntimeSetup prepare_whisper_runtime(const RuntimeRequest& request,const DeviceQ
             if (logger) logger("Device initialization failed: " + std::string(error.what()));
             if (!failures.empty()) failures += "\n";
             failures += error.what();
-            if (index + 1 == candidates.size()) throw ModelSetupError(failures);
+            if (index + 1 == candidates.size()) throw PipelineInitializationError(failures);
             if (logger) logger("Device fallback: " + selection.selected + " -> " + candidates[index + 1]);
             continue;
         }
