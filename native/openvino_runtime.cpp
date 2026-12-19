@@ -56,10 +56,11 @@ NativeWhisperRuntime create_native_whisper_runtime(const RuntimeRequest& request
             if (logger) logger("Checking local model files and the Hugging Face cache for " + model.selected_device);
             auto artifact = resolve_model_artifact(model,environment,[&](const std::string& repo,const std::optional<std::string>& token){
                 HubDownloadOptions options;
+                options.on_transfer = request.on_transfer;
                 if (logger) {
                     logger("Model missing from cache. Downloading "+repo);
                     options.observe_activity = [&](std::string_view message) { logger(std::string(message)); };
-                    options.observe_progress = [&](std::string_view file, std::uint64_t bytes, std::uint64_t total) {
+                    if (!options.on_transfer) options.observe_progress = [&](std::string_view file, std::uint64_t bytes, std::uint64_t total) {
                         constexpr double mib = 1024. * 1024.;
                         std::ostringstream line;
                         line << "Downloading " << file << " · " << std::fixed << std::setprecision(1)

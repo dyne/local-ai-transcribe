@@ -13,7 +13,7 @@ LFS SHA-256 metadata on 2026-12-16. No weights were downloaded to calculate hash
 | Tier | File | Bytes | SHA-256 |
 | --- | --- | ---: | --- |
 | Quality/default | ggml-large-v3-turbo.bin | 1624555275 | 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69 |
-| Small/explicit | ggml-tiny.bin | 77691713 | be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21 |
+| Small | ggml-tiny.bin | 77691713 | be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21 |
 
 Budget the exact disk sizes plus a separate download in progress. Manifest RAM
 estimates (3000 MiB turbo, 273 MiB tiny) are planning estimates, not measured
@@ -32,14 +32,21 @@ Old explicit OpenVINO IDs/IR paths report precise compatible GGML choices and
 leave the old cache intact; no conversion occurs.
 
 The device-independent default quality tier checks its bundled exact filename,
-then the shared Hub cache. Explicit files take precedence, and explicit Hub
+then the shared Hub cache. After a pinned snapshot miss, implicit selection
+checks the repository's digest-named blob and previous revision snapshots for
+the same file. Each candidate must pass the same repository containment,
+header, length and SHA-256 checks. No refs or links are rewritten.
+The desktop can also reuse verified Tiny on a Turbo miss. Online, the user
+chooses whether to use Tiny or download Turbo. Offline, Tiny is reused directly.
+If only a previous default OpenVINO export exists, the desktop offers to
+download Turbo or cancel. Explicit files take precedence, and explicit Hub
 identities select only the pinned snapshot/file. A corrupt selected artifact
 fails without trying another tier/revision. Cache symlinks may resolve to blobs
 within the same repository cache; broken links/escapes fail. Explicit local
 symlinks resolve to canonical regular files. Offline misses identify required
 weights and never fetch anything. Online misses acquire only that immutable
 revision/file through the existing Hub transport; no metadata sibling scan or
-automatic model substitution occurs. `HF_TOKEN` is sent only to the exact Hub
+automatic online model substitution occurs. `HF_TOKEN` is sent only to the exact Hub
 origin and stripped on cross-origin signed redirects. Diagnostics/progress
 contain safe origins or pinned filenames, never tokens or signed URLs.
 

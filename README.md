@@ -66,8 +66,14 @@ the elapsed time and keeps warnings and errors visible through completion. Click
 including the model source, download activity, preparation, and error details.
 **Stop transcription** saves emitted cues and an adjacent `.local-ai-state`
 checkpoint. Starting again resumes the selected format when the media and output
-still match the checkpoint. The compact frequency display below the status shows
-the current window. The upstream whisper.cpp model initializer is synchronous;
+still match the checkpoint.
+
+During a model download the frequency display shows a progress bar, the amount
+received and a live speed graph. The horizontal line marks average speed since
+the current attempt began. **Time left** uses that average and pauses if the
+download stalls. Small windows give the download and **Stop** priority.
+The frequency display returns after the transfer. Verification and model
+initialization have separate status messages. The upstream whisper.cpp model initializer is synchronous;
 Stop is checked before and after that call. Inference has abort callbacks.
 
 In `local-preview`, **Start preview** checks media and output locations, decodes and
@@ -273,11 +279,20 @@ of quiet or sparse dialogue. Override these with `--vad-mode` and
 ```
 
 Production lists and supports CPU only, with GPU/NPU/Metal offload disabled.
-The shipping default is pinned multilingual GGML `large-v3-turbo`; `tiny` is an
-explicit smaller choice. Use an exact local GGML file or the supported immutable
-Hub selector. Existing OpenVINO IR exports are incompatible; the application
-reports migration choices without converting, modifying or silently substituting
-models. See [GGML identities/cache behavior](tests/reference/ggml-models.md).
+The default is multilingual Whisper Large v3 Turbo (1.62 GB). GGML is the
+file format used by whisper.cpp. The app also supports Whisper Tiny (77.7 MB).
+It checks for verified copies of the default beside the app and in the shared
+Hugging Face cache, including identical weights from older revisions.
+If only Tiny is available, the desktop offers **Use Tiny** or a Turbo download.
+Choosing Tiny applies for the rest of the session while Turbo is missing.
+Offline, the desktop uses the compatible cached model without prompting.
+The CLI keeps the Turbo default. Explicit `--model` choices always stay exact.
+
+Older Windows releases used OpenVINO exports of Whisper. The current engine
+cannot read those weights. If only an older default export is found, the
+desktop asks before downloading Turbo and leaves the old files intact.
+Choices come from the app's supported models and local files. There is no
+online update check. See [GGML identities/cache behavior](tests/reference/ggml-models.md).
 
 Models resolve locally or from the shared Hugging Face cache before acquisition.
 `HF_TOKEN` is supported; `--offline` forbids acquisition and fails on a miss.

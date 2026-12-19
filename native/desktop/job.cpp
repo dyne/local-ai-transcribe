@@ -69,6 +69,47 @@ void Job::check_pace_locked(std::chrono::steady_clock::time_point now) {
     log_locked("Warning: " + data_.current_file + " — " + data_.warning);
 }
 
+void DownloadProgress::update(const TransferSample& sample) {
+    if (history.empty() || !sample.received || sample.file != file ||
+        sample.total != total || sample.received < received) {
+        *this = {};
+        file = sample.file;
+        total = sample.total;
+        started = changed = sample.time;
+        history.push_back({started, 0});
+    }
+    if (received != sample.received) changed = sample.time;
+    received = sample.received;
+    const double interval = std::chrono::duration<double>(sample.time - history.back().time).count();
+    if (interval < .5) return;
+    history.push_back({sample.time, (received - previous_) / interval});
+    previous_ = received;
+    while (history.size() > 61) history.pop_front();
+}
+
+double DownloadProgress::average(Clock::time_point now) const {
+    const double seconds = std::chrono::duration<double>(now - started).count();
+    return seconds >= 1 ? received / seconds : 0;
+}
+
+bool DownloadProgress::stalled(Clock::time_point now) const {
+    return now - changed >= std::chrono::seconds(5);
+}
+
+std::optional<double> DownloadProgress::remaining(Clock::time_point now) const {
+    const auto speed = average(now);
+    if (!total || !speed || stalled(now)) return {};
+    return std::ceil((total - std::min(total, received)) / speed);
+}
+
+void Job::choose_model(ModelChoice choice) {
+    std::lock_guard lock(mutex_);
+    if (!data_.offer) return;
+    choice_ = choice;
+    data_.offer.reset();
+    answered_.notify_one();
+}
+
 JobSnapshot Job::snapshot() {
     std::lock_guard lock(mutex_);
     check_pace_locked(std::chrono::steady_clock::now());
@@ -145,6 +186,27 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
         };
         options.inputs = {input};
         options.runtime.base_dir = base_dir;
+        options.runtime.on_transfer = [this, stop](std::optional<TransferSample> sample) {
+            if (stop.stop_requested()) throw Interrupted();
+            std::lock_guard lock(mutex_);
+            if (!sample) data_.download.reset();
+            else {
+                if (!data_.download) data_.download.emplace();
+                data_.download->update(*sample);
+            }
+        };
+        options.runtime.choose_model = [this, stop](const ModelOffer& offer) {
+            std::unique_lock lock(mutex_);
+            if (!offer.cached.empty() && kept_model_ == offer.cached) return ModelChoice::use_cached;
+            choice_.reset();
+            data_.offer = offer;
+            if (!answered_.wait(lock, stop, [&] { return choice_.has_value(); }) || stop.stop_requested())
+                throw Interrupted();
+            if (*choice_ == ModelChoice::use_cached) kept_model_ = offer.cached;
+            log_locked(*choice_ == ModelChoice::use_cached ? "Using cached Whisper " + offer.cached :
+                       "Downloading Whisper " + offer.recommended);
+            return *choice_;
+        };
         options.runtime.on_model_selected = [this](auto device, auto model) {
             std::lock_guard lock(mutex_);
             data_.activity = "Model attempt: " + std::string(model) + " (" + std::string(device) + ")";
@@ -301,6 +363,8 @@ void Job::run(std::stop_token stop, const std::filesystem::path& input,
     }
     std::lock_guard lock(mutex_);
     data_.ended = std::chrono::steady_clock::now();
+    data_.download.reset();
+    data_.offer.reset();
     check_pace_locked(data_.ended);
     pace_ = {};
     data_.state = status == 0 ? RunState::finished : status == 130 ? RunState::stopped : RunState::failed;

@@ -257,6 +257,8 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
                     );
                     break;
                 case Command::stop: stopping = true; job.stop(); break;
+                case Command::use_cached: job.choose_model(ModelChoice::use_cached); break;
+                case Command::download: job.choose_model(ModelChoice::download); break;
                 case Command::open_output:
                     try { open_transcript(path_from_utf8(snapshot.output_path)); }
                     catch (const std::exception& e) { dialog_error = e.what(); }

@@ -7,7 +7,7 @@
 #include <cstddef>
 
 namespace transcribe::desktop {
-enum class Command { none, choose, file, folder, start, stop, open_output };
+enum class Command { none, choose, file, folder, start, stop, open_output, use_cached, download };
 
 class Workspace {
 public:
@@ -30,6 +30,8 @@ private:
     std::string waveform_file_;
     std::chrono::steady_clock::time_point waveform_run_{};
     void draw_spectrum(const JobSnapshot& job);
+    void draw_download(const DownloadProgress& progress, float height);
+    Command model_dialog(const ModelOffer& offer);
     std::shared_ptr<const SpectrumSlices> spectrum_source_;
     std::optional<std::size_t> spectrum_frame_;
     std::array<float, 36> left_bands_{}, right_bands_{}, displayed_bands_{};

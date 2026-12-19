@@ -25,6 +25,23 @@ void require(bool condition, const char* message) {
 void waveform_contract() {
     using namespace std::chrono_literals;
     const NpuPace::Clock::time_point start{};
+    require(transfer_size(1624555275)=="1.62 GB" && transfer_size(77691713)=="77.7 MB" &&
+            transfer_size(2500)=="2.50 kB" && transfer_size(0)=="0 B","human-readable model sizes");
+    DownloadProgress transfer;
+    transfer.update({"model",0,1000,start});
+    require(!transfer.remaining(start+1s),"ETA invented before receiving data");
+    transfer.update({"model",300,1000,start+1s});
+    transfer.update({"model",401,1000,start+2s});
+    require(transfer.history.back().speed==101 && transfer.average(start+2s)==200.5 &&
+            transfer.remaining(start+2s)==3,"ETA must round up using overall average");
+    require(transfer.stalled(start+7s) && !transfer.remaining(start+7s),"stale ETA during stall");
+    transfer.update({"model",0,1000,start+8s});
+    require(transfer.history.size()==1 && !transfer.remaining(start+9s),"retry retained stale rate");
+    for(int i=1;i<=200;++i) transfer.update({"model",static_cast<std::uint64_t>(i),1000,start+8s+i*1s});
+    require(transfer.history.size()==61,"bounded speed history");
+    transfer.update({"next",0,0,start+209s});
+    transfer.update({"next",1000,0,start+210s});
+    require(!transfer.remaining(start+210s) && transfer.average(start+210s)==1000,"unknown length estimate");
     NpuPace pace;
     pace.begin(30., start);
     require(!pace.slow(start + 75s) && pace.slow(start + 76s), "in-flight audio is credited at the 0.4x boundary");
@@ -333,6 +350,19 @@ void confirmed_engine_contract(const fs::path& root) {
         auto entered=gate.entered.get_future();
         std::vector<std::string> attempts;
         Job job;
+        if (std::string_view(outcome)=="stopped") {
+            job.start(media,root,false,TranscriptFormat::srt,{1,false},
+                [](const CliOptions& options,const RuntimeLogger&,const PreparationStarted&) -> CliRuntime {
+                    options.runtime.choose_model({"","large-v3-turbo",1624555275});
+                    throw std::runtime_error("cancelled prompt continued");
+                });
+            const auto deadline=std::chrono::steady_clock::now()+5s;
+            while(!job.snapshot().offer && std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(5ms);
+            require(job.snapshot().offer.has_value(),"legacy model prompt absent");
+            job.stop();
+            while(job.snapshot().state==RunState::running && std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(5ms);
+            require(job.snapshot().state==RunState::stopped && !job.snapshot().offer,"stop did not dismiss model prompt");
+        }
         struct ReleaseBeforeJoin { Gate& gate; ~ReleaseBeforeJoin() { gate.open(); } } cleanup{gate};
         const CliRuntimeFactory factory=[&](const CliOptions& options,const RuntimeLogger& log,const PreparationStarted& preparing) {
             const auto setup=prepare_whisper_runtime(options.runtime,[]{return std::vector<std::string>{"NPU","GPU","CPU"};},
