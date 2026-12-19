@@ -237,6 +237,12 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
     auto settings=options(hub.endpoint());
     if(scenario=="ggml_timeout") {settings.transfer_timeout_seconds=1;settings.attempts=1;}
     std::string activity; bool progress=false;std::mutex events;
+    unsigned starts=0,ends=0,samples=0;
+    if(scenario=="ggml_cold" || scenario=="ggml_retry") settings.on_transfer=[&](std::optional<TransferSample> sample) {
+        if(!sample){++ends;return;}
+        require(sample->file=="ggml-tiny.bin" && sample->total==ggml_bytes.size(),"structured transfer identity");
+        if(!sample->received)++starts;else ++samples;
+    };
     settings.observe_activity=[&](std::string_view message) {
         std::lock_guard guard(events);
         activity+=std::string(message)+'\n';
@@ -371,6 +377,8 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
             }
         } else {
             require(progress,"GGML byte progress executed");
+            if(settings.on_transfer) require(starts==(scenario=="ggml_retry" ? 2u : 1u) && samples && ends==1,
+                                             "transfer lifecycle and retry reset");
             require(activity.find("Model fetching")!=std::string::npos && activity.find("Model verification")!=std::string::npos && activity.find("Model ready")!=std::string::npos,"distinct GGML lifecycle activity");
             const auto before=hub_requests.load();settings.endpoint="http://127.0.0.1:1";
             (void)resolve(true);(void)resolve();require(hub_requests==before,"warm/offline reuse has no network");

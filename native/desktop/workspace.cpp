@@ -182,6 +182,146 @@ Workspace::Workspace(const std::filesystem::path& base_dir, bool preview)
     format_theme_.motion.easing = imkit::Easing::EaseInOut;
 }
 
+Command Workspace::model_dialog(const ModelOffer& offer) {
+    const auto* viewport = ImGui::GetMainViewport();
+    constexpr auto title = "Whisper model";
+    if (!ImGui::IsPopupOpen(title) && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+        ImGui::OpenPopup(title);
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, {.5f, .5f});
+    ImGui::SetNextWindowSize({std::min(unit(440), viewport->Size.x - unit(16)), 0});
+    ImGui::SetNextWindowSizeConstraints({0, 0}, {viewport->Size.x, viewport->Size.y - unit(16)});
+    Command result = Command::none;
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        const bool cached = !offer.cached.empty();
+        const auto width = ImGui::GetContentRegionAvail().x;
+        const bool compact = width < unit(260);
+        const auto name = offer.recommended == "large-v3-turbo" ? "Large v3 Turbo" : offer.recommended;
+        const auto local = offer.cached == "tiny" ? "Tiny" : offer.cached;
+        if (compact) ImGui::PushFont(theme_.fonts.regular, 14);
+        if (cached) ImGui::TextWrapped("Whisper %s is already on this device.",local.c_str());
+        else ImGui::TextWrapped("This version needs whisper.cpp weights. Your older OpenVINO files will stay untouched.");
+        ImGui::PushStyleColor(ImGuiCol_Text, mint);
+        ImGui::TextWrapped("Whisper %s · %s", name.c_str(), transfer_size(offer.bytes).c_str());
+        ImGui::PopStyleColor();
+        if (compact) ImGui::PopFont();
+        const auto button = [&](const char* label, Command action, imkit::ActionVariant variant) {
+            if (imkit::ActionButton(label, variant, {ImGui::GetContentRegionAvail().x, 0}, {.theme=&theme_})) result = action;
+            observe_control(label);
+        };
+        if (cached) button(("Use " + local).c_str(), Command::use_cached, imkit::ActionVariant::Primary);
+        button(!compact && offer.recommended=="large-v3-turbo" ? "Download Turbo" : "Download",
+               Command::download, cached ? imkit::ActionVariant::Secondary : imkit::ActionVariant::Primary);
+        button("Cancel", Command::stop, imkit::ActionVariant::Secondary);
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape)) result = Command::stop;
+        if (result != Command::none) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    return result;
+}
+
+void Workspace::draw_download(const DownloadProgress& progress, float height) {
+    const auto now = DownloadProgress::Clock::now();
+    const auto average = progress.average(now);
+    const auto remaining = progress.remaining(now);
+    const bool stalled = progress.stalled(now);
+    const auto speed = stalled ? 0. : progress.history.back().speed;
+    const double fraction = progress.total ? std::min(1., double(progress.received) / progress.total) : 0.;
+    const auto percent = progress.total ? std::to_string(int(fraction * 100)) + "%" : "";
+    auto volume = transfer_size(progress.received);
+    if (progress.total) volume += " / " + transfer_size(progress.total);
+    auto eta = stalled ? std::string("Stalled") : std::string("Estimating…");
+    if (remaining) {
+        const auto seconds = static_cast<unsigned long long>(*remaining);
+        eta = seconds >= 3600 ? std::to_string(seconds / 3600) + "h " + std::to_string(seconds / 60 % 60) + "m" :
+              seconds >= 60 ? std::to_string(seconds / 60) + "m " + std::to_string(seconds % 60) + "s" :
+              std::to_string(seconds) + "s";
+    }
+    const auto origin = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const bool small = width < unit(320), wide = width >= unit(690);
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto label = [&](float x, float y, const std::string& value, ImVec4 color, bool right=false) {
+        if (right) x -= ImGui::CalcTextSize(value.c_str()).x;
+        draw->AddText({origin.x + x, origin.y + y}, ImGui::GetColorU32(color), value.c_str());
+    };
+    ImGui::PushFont(theme_.fonts.display, small ? 13 : 17);
+    label(0, 0, small ? "Download" : "Downloading Whisper", ink);
+    label(width, 0, percent, mint, true);
+    ImGui::PopFont();
+    ImGui::PushFont(theme_.fonts.regular, small ? 11 : 14);
+    if (wide) label(width - unit(70), unit(2), volume, muted, true);
+    else label(0, unit(21), volume, muted);
+    const float bar = unit(wide ? 29 : 44);
+    const auto track = [&](float length, ImU32 color) {
+        draw->AddRectFilled({origin.x,origin.y+bar}, {origin.x+length,origin.y+bar+unit(6)}, color, unit(3));
+    };
+    track(width, grid);
+    if (fraction > 0) track(width * static_cast<float>(fraction), ImGui::GetColorU32(mint));
+    const float top = origin.y + bar + unit(17);
+    const float bottom = origin.y + height - unit(small ? 58 : 49);
+    const float left = origin.x, right = left + width;
+    draw->PushClipRect({left, top}, {right, bottom}, true);
+    draw->AddRectFilled({left,top}, {right,bottom}, IM_COL32(8,19,33,255));
+    // Plot real sample times, including gaps, against a rolling 30-second scale.
+    const auto age = [&](auto time) { return std::chrono::duration<float>(now - time).count(); };
+    const float span = std::clamp(age(progress.started), 5.f, 30.f);
+    double peak = std::max(1., average);
+    for (const auto& point : progress.history) if (age(point.time) <= span) peak = std::max(peak, point.speed);
+    const auto y = [&](double rate) { return bottom - unit(2) - (bottom-top-unit(21)) * static_cast<float>(std::min(rate/peak,1.)); };
+    ImVec2 last{};
+    bool first = true;
+    const auto plot = [&](float x, double rate) {
+        const ImVec2 next{x,y(rate)};
+        if (!first && next.x > last.x) {
+            draw->AddQuadFilled(last,next,{next.x,bottom},{last.x,bottom},IM_COL32(87,235,196,40));
+            draw->AddLine(last,next,ImGui::GetColorU32(mint),unit(2));
+        }
+        first = false;
+        last = next;
+    };
+    for (const auto& point : progress.history) {
+        if (!first && right - width * age(point.time) / span - last.x > width * 2 / span)
+            plot(last.x + width * 2 / span, 0);
+        plot(right - width * age(point.time) / span, point.speed);
+    }
+    if (stalled && age(progress.history.back().time)>2) plot(last.x + width * 2 / span, 0);
+    plot(right, speed);
+    for (int i=1; i<4; ++i) {
+        const float line = std::lerp(top, bottom, i / 4.f);
+        draw->AddLine({left,line}, {right,line}, IM_COL32(97,137,156,50));
+    }
+    for (int i=1; i<6; ++i) {
+        const float x = std::lerp(left, right, i / 6.f);
+        draw->AddLine({x,top}, {x,bottom}, IM_COL32(97,137,156,50));
+    }
+    if (average > 0) draw->AddLine({left,y(average)}, {right,y(average)}, ImGui::GetColorU32(muted), unit(1));
+    ImGui::PushFont(theme_.fonts.regular, 12);
+    label(unit(6),top-origin.y+unit(2),std::to_string(int(span))+"s ago",muted);
+    label(width-unit(6),top-origin.y+unit(2),"Now",muted,true);
+    ImGui::PopFont();
+    draw->PopClipRect();
+    const auto rate = [](double bytes) { return transfer_size(bytes) + "/s"; };
+    const float row = bottom - origin.y + unit(8);
+    if (small) {
+        label(0,row,"Now",muted); label(width,row,rate(speed),mint,true);
+        label(0,row+unit(16),"Avg",muted); label(width,row+unit(16),rate(average),ink,true);
+        label(0,row+unit(32),"Left",muted); label(width,row+unit(32),eta,ink,true);
+    } else {
+        const auto metric = [&](float x, const char* title, const std::string& value, ImVec4 color) {
+            label(x,row,title,muted);
+            ImGui::PushFont(theme_.fonts.display, wide ? 18 : 15);
+            label(x,row+unit(17),value,color);
+            ImGui::PopFont();
+        };
+        metric(0, "Current speed", rate(speed), mint);
+        metric(width/3, "Average speed", rate(average), ink);
+        metric(width*2/3, "Time left", eta, stalled ? amber : ink);
+    }
+    ImGui::PopFont();
+    ImGui::Dummy({width,height});
+    observe_control("Model download");
+}
+
 void Workspace::draw_spectrum(const JobSnapshot& job) {
     if (spectrum_source_ != job.spectrum) {
         spectrum_source_ = job.spectrum;
@@ -410,13 +550,17 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     const bool wide = area.x >= unit(780);
     const bool stacked_header = area.x < unit(700);
     const bool compact_header = scale_ > 1.25f && area.x < unit(440);
-    const float header_height = compact_header ? unit(140) : unit(68) + (stacked_header ? 2 * ImGui::GetTextLineHeightWithSpacing() : 0);
+    const bool focused = job.download && (!wide || area.y < unit(662));
+    const bool hide_header = focused && area.y < unit(480);
+    const float header_height = hide_header ? 0 : compact_header ? unit(140) : unit(68) + (stacked_header ? 2 * ImGui::GetTextLineHeightWithSpacing() : 0);
     const float controls_height = unit(compact_header ? 352 : 316) + (choosing || !dialog_error.empty() ? ImGui::GetTextLineHeightWithSpacing() : 0);
     const float signal_height = unit(compact_header ? 580 : 366);
-    const float summary_height = unit(compact_header ? 219 : 119) + (job.output_path.empty() ? 0 : ImGui::GetFrameHeightWithSpacing())
+    const float summary_height = job.download ? (focused ? std::max(unit(246),area.y-header_height-(hide_header ? 0 : unit(15))) : unit(198)) :
+        unit(compact_header ? 219 : 119) + (job.output_path.empty() ? 0 : ImGui::GetFrameHeightWithSpacing())
         + (job.error.empty() ? 0 : ImGui::GetTextLineHeightWithSpacing());
     const auto gap = static_cast<uint16_t>(std::round(unit(15)));
-    const float min_height = header_height + summary_height + (wide ? signal_height : controls_height + signal_height)
+    const float min_height = focused ? header_height + summary_height + (hide_header ? 0 : gap) :
+        header_height + summary_height + (wide ? signal_height : controls_height + signal_height)
         + (wide ? 2 : 3) * gap;
     const float canvas_width = std::max(1.f, area.x);
     Clay_SetCurrentContext(clay_);
@@ -424,12 +568,14 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     const auto grow = CLAY_SIZING_GROW(0);
     Clay_BeginLayout();
     CLAY({.id = CLAY_ID("Desktop"), .layout = {.sizing = {grow, grow}, .childGap = gap, .layoutDirection = CLAY_TOP_TO_BOTTOM}}) {
-        CLAY({.id = CLAY_ID("Header"), .layout = {.sizing = {grow, CLAY_SIZING_FIXED(header_height)}}}) {}
-        CLAY({.id = CLAY_ID("Workspace"), .layout = {.sizing = {grow, grow}, .childGap = gap,
+        if (!hide_header) { CLAY({.id = CLAY_ID("Header"), .layout = {.sizing = {grow, CLAY_SIZING_FIXED(header_height)}}}) {} }
+        if (!focused) {
+            CLAY({.id = CLAY_ID("Workspace"), .layout = {.sizing = {grow, grow}, .childGap = gap,
                 .layoutDirection = wide ? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM}}) {
-            CLAY({.id = CLAY_ID("Source"), .layout = {.sizing = {
-                wide ? CLAY_SIZING_FIXED(unit(296)) : grow, wide ? grow : CLAY_SIZING_FIXED(controls_height)}}}) {}
-            CLAY({.id = CLAY_ID("Timeline"), .layout = {.sizing = {grow, wide ? grow : CLAY_SIZING_FIXED(signal_height)}}}) {}
+                CLAY({.id = CLAY_ID("Source"), .layout = {.sizing = {
+                    wide ? CLAY_SIZING_FIXED(unit(296)) : grow, wide ? grow : CLAY_SIZING_FIXED(controls_height)}}}) {}
+                CLAY({.id = CLAY_ID("Timeline"), .layout = {.sizing = {grow, wide ? grow : CLAY_SIZING_FIXED(signal_height)}}}) {}
+            }
         }
         CLAY({.id = CLAY_ID("Batch"), .layout = {.sizing = {grow, CLAY_SIZING_FIXED(summary_height)}}}) {}
     }
@@ -455,7 +601,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     const auto spacer = [&](float height) { ImGui::Dummy({0, unit(height)}); };
     const imkit::ComponentOptions button_style{.theme = &theme_};
 
-    pane("Heading", CLAY_ID("Header"), false, [&] {
+    if (!hide_header) pane("Heading", CLAY_ID("Header"), false, [&] {
         const auto p = ImGui::GetCursorScreenPos();
         const float right = p.x + ImGui::GetContentRegionAvail().x;
         auto* draw = ImGui::GetWindowDrawList();
@@ -494,7 +640,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         }
     });
 
-    pane("Source", CLAY_ID("Source"), true, [&] {
+    if (!focused) pane("Source", CLAY_ID("Source"), true, [&] {
         heading("Source");
         const auto path = selection.empty() ? std::string{} : path_text(selection);
         if (!path.empty()) {
@@ -575,7 +721,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         ImGui::EndDisabled();
     });
 
-    pane("Signal", CLAY_ID("Timeline"), true, [&] {
+    if (!focused) pane("Signal", CLAY_ID("Timeline"), true, [&] {
         heading(ImGui::GetContentRegionAvail().x < unit(300) ? "Waveform" : "Source Audio waveform");
         constexpr char settings_label[] = "Audio settings";
         const float button_width = std::ceil(ImGui::CalcTextSize(settings_label).x + 2 * ImGui::GetStyle().FramePadding.x);
@@ -666,6 +812,19 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     });
 
     pane("Batch", CLAY_ID("Batch"), true, [&] {
+        if (job.download) {
+            const auto stop_height = std::max(unit(38), ImGui::GetFrameHeight());
+            draw_download(*job.download, ImGui::GetContentRegionAvail().y -
+                (focused ? stop_height + ImGui::GetStyle().ItemSpacing.y : 0));
+            if (focused) {
+                ImGui::BeginDisabled(stopping);
+                if (imkit::ActionButton(stopping ? "Stopping…" : "Stop", imkit::ActionVariant::Secondary,
+                                        {ImGui::GetContentRegionAvail().x,stop_height}, button_style)) command = Command::stop;
+                observe_control("Stop");
+                ImGui::EndDisabled();
+            }
+            return;
+        }
         const auto done = job.saved + job.previewed + job.skipped + job.failed;
         const ImVec4 status_color = job.state == RunState::failed ? red : job.state == RunState::stopped ? amber : mint;
         ImGui::TextColored(status_color, "%s", status_text(job, stopping));
@@ -708,6 +867,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         }
         if (!job.error.empty()) text_clipped(job.error, red);
     });
+    if (job.offer && !stopping && command==Command::none) command = model_dialog(*job.offer);
     ImGui::End();
     draw_status(job, run, stopping, footer_height);
     return command;

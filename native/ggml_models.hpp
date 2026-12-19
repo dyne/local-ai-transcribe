@@ -1,5 +1,6 @@
 #pragma once
 #include "models.hpp"
+#include "model_transfer.hpp"
 #include <cstdint>
 #include <span>
 
@@ -30,6 +31,7 @@ struct GgmlResolutionOptions {
     std::function<GgmlModelArtifact(const GgmlModelIdentity&)> download;
     std::function<void(std::string_view)> observe_activity;
     std::function<void()> check_cancelled;
+    ModelChooser choose_model{};
 };
 // Cache discovery and verification only. Acquisition is a separate boundary;
 // neither this call nor its injected manifest can initialize an engine.

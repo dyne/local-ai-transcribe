@@ -94,17 +94,62 @@ void run(std::string_view name, const fs::path& root) {
         require(fs::exists(ir/"openvino_encoder_model.xml"),"legacy cache preserved");
         require(error.find(ggml_model_selector(manifest[0]))!=std::string::npos,"precise migration choice");
         request.model_arg=text(ir/"openvino_encoder_model.xml"); fails("legacy OpenVINO IR");
+        request.model_arg.reset();
+        request.offline=false;
+        const auto old=root/"hub/models--OpenVINO--whisper-tiny-fp16-ov/snapshots/old";
+        for(const auto file:required_whisper_files)write(old/file,"synthetic");
+        bool offered=false;
+        GgmlResolutionOptions options;
+        options.choose_model=[&](const ModelOffer& offer)->ModelChoice {
+            offered=offer.cached.empty() && offer.recommended=="large-v3-turbo" && offer.bytes==large.size();
+            throw std::runtime_error("cancelled");
+        };
+        options.download=[](const auto&)->GgmlModelArtifact {throw std::runtime_error("unexpected network");};
+        try { (void)resolve_ggml_model(request,env,manifest,options);throw std::runtime_error("missing prompt"); }
+        catch(const std::runtime_error& e) {require(offered && std::string_view(e.what())=="cancelled","legacy offer before download");}
+        require(is_whisper_export(old),"legacy cache changed");
     } else if (name=="legacy_id") {
         request.model_arg="OpenVINO/whisper-tiny-fp16-ov"; fails("legacy OpenVINO IR");
         request.model_arg="OpenVINO\\whisper-tiny-fp16-ov"; fails("legacy OpenVINO IR");
     } else if (name=="offline_miss") {
-        // Another revision must not rescue an immutable snapshot miss.
+        // Arbitrary folders and unrelated files are not previous Hub revisions.
         write(snapshot.parent_path()/"other"/manifest[0].filename,large);
         fails("Offline GGML cache miss");
         request.offline=false;
         const ModelEnvironment offline_env=[&](auto key) {return key=="HF_HUB_OFFLINE" ? std::string("1") : env(key);};
         try { (void)resolve_ggml_model(request,offline_env,manifest); throw std::runtime_error("offline env ignored"); }
         catch(const ModelSetupError& e) {require(std::string_view(e.what()).find("Offline")!=std::string_view::npos,"environment offline");}
+        const auto previous=snapshot.parent_path()/std::string(40,'a');
+        const auto previous_large=previous/manifest[0].filename;
+        request.offline=true;
+        write(previous_large,large);
+        require(resolve().path==fs::canonical(previous_large),"verified older snapshot missed");
+        request.model_arg=ggml_model_selector(manifest[0]);
+        fails("Offline GGML cache miss");
+        request.model_arg.reset();
+        write(previous_large,"lmggsynthetic-LARGE");
+        fails("Offline GGML cache miss");
+        const auto blob=snapshot.parent_path().parent_path()/"blobs"/tiny_hash;
+        write(blob,tiny);
+        unsigned offers=0,downloads=0;
+        ModelChoice answer=ModelChoice::use_cached;
+        GgmlResolutionOptions options;
+        options.choose_model=[&](const ModelOffer& offer) {
+            require(offer.cached=="tiny" && offer.recommended=="large-v3-turbo" && offer.bytes==large.size(),"wrong model offer");
+            ++offers;return answer;
+        };
+        options.download=[&](const auto& selected) {
+            require(selected.name=="large-v3-turbo","only recommended download allowed");
+            ++downloads;write(cached,large);
+            return GgmlModelArtifact{cached,"large-v3-turbo",ggml_model_selector(selected),large_hash,"fixture"};
+        };
+        const auto desktop=[&] {return resolve_ggml_model(request,env,manifest,options);};
+        require(desktop().path==fs::canonical(blob) && !offers && !downloads,"offline verified fallback");
+        request.offline=false;
+        require(desktop().name=="tiny" && offers==1 && !downloads,"reuse declined download");
+        answer=ModelChoice::download;
+        require(desktop().name=="large-v3-turbo" && offers==2 && downloads==1,"approved model download");
+        require(desktop().name=="large-v3-turbo" && offers==2 && downloads==1,"warm default prompted again");
     } else if (name=="unsafe_selector") {
         for(const auto arg:{"fixture/models@../../other/ggml-tiny.bin","fixture/models@main/ggml-tiny.bin","fixture/models@0123456789012345678901234567890123456789/ggml-tiny.en.bin"}) {
             request.model_arg=arg; fails("unsupported/ambiguous");

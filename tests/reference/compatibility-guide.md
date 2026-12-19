@@ -45,7 +45,10 @@ Production accepts pinned multilingual GGML tiny or large-v3-turbo F16, with
 turbo the shipping default. A local file or immutable supported Hub selector is
 explicit. Existing OpenVINO IR paths/repository IDs are incompatible: retain
 them intact, choose the documented GGML tier, and acquire it separately only
-during the human qualification. No automatic IR conversion or tier fallback.
+during the human qualification. The desktop asks before downloading Turbo
+when it finds only an older default OpenVINO export. It can reuse a verified
+Tiny model on request, or automatically when offline and Turbo is missing.
+Explicit selections never change tiers. The app does not convert IR files.
 The old tiny CPU and NPU int8 turbo exports are distinct reference models; a
 different size/precision or machine is not a matched speed comparison.
 

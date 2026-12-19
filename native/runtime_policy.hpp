@@ -1,5 +1,6 @@
 #pragma once
 #include "models.hpp"
+#include "model_transfer.hpp"
 #include <utility>
 
 namespace transcribe {
@@ -56,6 +57,8 @@ struct RuntimeRequest {
     std::filesystem::path base_dir;
     bool offline = false;
     std::function<void(std::string_view device, std::string_view model)> on_model_selected{};
+    TransferObserver on_transfer{};
+    ModelChooser choose_model{};
 };
 struct RuntimeSetup {
     DeviceSelection device;

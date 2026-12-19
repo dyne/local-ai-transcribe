@@ -34,6 +34,7 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
             try {
                 if (resolve) return resolve(request);
                 auto transfer=transfer_options;
+                if (options.runtime.on_transfer) transfer.on_transfer=options.runtime.on_transfer;
                 transfer.check_cancelled=[&, fixture_check=transfer_options.check_cancelled] {
                     check(); if (fixture_check) fixture_check();
                 };
@@ -42,10 +43,12 @@ CliRuntimeFactory production_setup_factory(std::string engine_version, std::stop
                     if (transfer_options.observe_activity) transfer_options.observe_activity(message);
                 };
                 transfer.observe_progress=[&](std::string_view file, std::uint64_t received, std::uint64_t total) {
-                    if (logger) logger("Model fetching: "+std::string(file)+" "+std::to_string(received)+"/"+std::to_string(total)+" bytes");
+                    if (logger && (!transfer.on_transfer || received==total))
+                        logger("Model fetching: "+std::string(file)+" "+transfer_size(received)+" / "+transfer_size(total));
                     if (transfer_options.observe_progress) transfer_options.observe_progress(file,received,total);
                 };
                 GgmlResolutionOptions resolution;
+                resolution.choose_model=options.runtime.choose_model;
                 resolution.check_cancelled=transfer.check_cancelled;
                 resolution.observe_activity=transfer.observe_activity;
                 resolution.download=[&](const GgmlModelIdentity& identity) {

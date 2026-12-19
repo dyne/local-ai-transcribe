@@ -263,11 +263,16 @@ int transfer_progress(void* context, curl_off_t, curl_off_t downloaded, curl_off
     const auto now = std::chrono::steady_clock::now();
     try { if (progress.options.check_cancelled) progress.options.check_cancelled(); }
     catch (...) { progress.error = std::current_exception(); return 1; }
-    if (progress.options.observe_progress && !progress.file.empty() && downloaded > 0 && now >= progress.next) {
+    if ((progress.options.on_transfer || progress.options.observe_progress) &&
+        !progress.file.empty() && downloaded > 0 && now >= progress.next) {
         long response = 0;
         if (curl_easy_getinfo(progress.handle, CURLINFO_RESPONSE_CODE, &response) != CURLE_OK || response != 200) return 0;
-        progress.next = now + std::chrono::seconds(1);
-        try { progress.options.observe_progress(progress.file, static_cast<std::uint64_t>(downloaded), progress.total); }
+        progress.next = now + (progress.options.on_transfer ? std::chrono::milliseconds(250) : std::chrono::seconds(1));
+        try {
+            const auto bytes = static_cast<std::uint64_t>(downloaded);
+            if (progress.options.on_transfer) progress.options.on_transfer(TransferSample{progress.file, bytes, progress.total, now});
+            if (progress.options.observe_progress) progress.options.observe_progress(progress.file, bytes, progress.total);
+        }
         catch (...) { progress.error = std::current_exception(); return 1; }
     }
     return 0;
@@ -291,6 +296,7 @@ template<class Open> void transfer(const std::string& initial, const std::string
     for (unsigned attempt = 0; attempt < options.attempts; ++attempt) {
         if (options.check_cancelled) options.check_cancelled();
         auto current = address(initial, options);
+        if (options.on_transfer && !file.empty()) options.on_transfer(TransferSample{file, 0, total});
         bool retry = false;
         for (unsigned hop = 0; hop <= 8; ++hop) {
             auto stream = open();
@@ -315,7 +321,7 @@ template<class Open> void transfer(const std::string& initial, const std::string
             option(handle.get(), CURLOPT_WRITEFUNCTION, &receive);
             option(handle.get(), CURLOPT_WRITEDATA, &sink);
             option(handle.get(), CURLOPT_USERAGENT, "local-ai-transcribe/native");
-            if (options.check_cancelled || (!file.empty() && options.observe_progress)) {
+            if (options.check_cancelled || (!file.empty() && (options.observe_progress || options.on_transfer))) {
                 progress.handle = handle.get();
                 option(handle.get(), CURLOPT_NOPROGRESS, 0L);
                 option(handle.get(), CURLOPT_XFERINFOFUNCTION, &transfer_progress);
@@ -332,7 +338,10 @@ template<class Open> void transfer(const std::string& initial, const std::string
                 if (hop == 8) throw ModelSetupError("Too many model download redirects.");
                 current = address(redirect, options, current.url); continue;
             }
-            if (result == CURLE_OK && status == 200) return;
+            if (result == CURLE_OK && status == 200) {
+                if (options.on_transfer && !file.empty()) options.on_transfer(std::nullopt);
+                return;
+            }
             retry = result == CURLE_PARTIAL_FILE || result == CURLE_RECV_ERROR || result == CURLE_SEND_ERROR ||
                 result == CURLE_COULDNT_CONNECT || result == CURLE_OPERATION_TIMEDOUT || result == CURLE_GOT_NOTHING ||
                 status == 408 || status == 429 || status >= 500;

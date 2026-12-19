@@ -24,6 +24,7 @@ struct HubDownloadOptions {
     std::function<void(std::string_view, std::uint64_t, std::uint64_t)> observe_progress;
     // Called at bounded transfer/lock/retry/hash boundaries; may throw to cancel.
     std::function<void()> check_cancelled;
+    TransferObserver on_transfer{};
 };
 
 ModelArtifact download_hub_export(const std::string& repo_id,

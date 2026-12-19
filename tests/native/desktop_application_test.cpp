@@ -36,6 +36,7 @@ void pcm(const fs::path& path,int seconds) {
     require(bool(out),"write synthetic PCM");
 }
 struct FixtureGate {
+    std::atomic<bool> downloaded=false;
     std::atomic<bool> entered=false,released=false;
     std::atomic<bool> advance_one=false,progressed=false,waiting_for_stop=false;
     std::atomic<int> preparations=0,inflight=0;
@@ -134,7 +135,7 @@ struct Journey {
             release=true;return true;
         }
         auto& io=ImGui::GetIO();
-        const bool modal=std::any_of(f.controls.begin(),f.controls.end(),[](const auto& item){return item.label=="Done settings" || item.label=="Close log";});
+        const bool modal=f.job.offer || std::any_of(f.controls.begin(),f.controls.end(),[](const auto& item){return item.label=="Done settings" || item.label=="Close log";});
         const float mouse_x=modal?io.DisplaySize.x/2:io.DisplaySize.x-6;
         SDL_WarpMouseInWindow(f.window,mouse_x,io.DisplaySize.y/2);io.AddMousePosEvent(mouse_x,io.DisplaySize.y/2);
         SDL_Event wheel{};wheel.type=SDL_EVENT_MOUSE_WHEEL;wheel.wheel.windowID=SDL_GetWindowID(f.window);
@@ -168,7 +169,23 @@ struct Journey {
             if(!help_closed){require(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopupId|ImGuiPopupFlags_AnyPopupLevel),"format help did not open");capture(f,"format-help");ImGui::GetIO().AddKeyEvent(ImGuiKey_Escape,true);escape_release=true;help_closed=true;cooldown=5;break;}
             if(click(f,"Output type",-1))advance();break;
         case 6:require(f.format==1,"TXT selection did not commit");if(click(f,"Start",-1))advance();break;
-        case 7:if(f.job.state==RunState::running && f.job.windows>=2){
+        case 7:
+            if(f.job.offer) {
+                const auto button=std::any_of(f.controls.begin(),f.controls.end(),[](const auto& item){return item.label=="Download Turbo";}) ?
+                    "Download Turbo" : "Download";
+                if(!click(f,button,1,false))break;
+                capture(f,"model-choice");
+                if(click(f,button))cooldown=5;
+                break;
+            }
+            if(f.job.download) {
+                require(f.job.device.empty() && f.job.model.empty(),"download exposed confirmed engine");
+                if(!click(f,"Model download",1,false))break;
+                capture(f,"download");
+                gate->downloaded=true;
+                break;
+            }
+            if(f.job.state==RunState::running && f.job.windows>=2){
             require(f.source_description.find("16000 Hz")!=std::string_view::npos,"native source metadata missing");
             if(!gate->entered)break;
             // Deliberately arrive after the current confirmed boundary has
@@ -249,9 +266,28 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
             journey.dispatch=target;journey.opened=file;};
         hooks.runtime_provider=[gate=journey.gate](WindowInference observe,std::stop_token stop){
             WindowInference observed=[gate,observe=std::move(observe)](const PreparedWindow& window){gate->window_start_ms=static_cast<std::int64_t>(std::llround(window.start_seconds*1000));observe(window);};
-            return production_setup_factory("fabricated-output",stop,model_process_environment,
+            auto factory=production_setup_factory("fabricated-output",stop,model_process_environment,
             [](const auto&){return GgmlModelArtifact{{},"fabricated-output","synthetic",{},"fixture"};},{},ggml_model_manifest(),
-            whisper_runtime_builder([gate](const auto&){return std::make_shared<FabricatedBackend>(gate,gate->preparations.fetch_add(1)==0);},std::move(observed),stop));};
+            whisper_runtime_builder([gate](const auto&){return std::make_shared<FabricatedBackend>(gate,gate->preparations.fetch_add(1)==0);},std::move(observed),stop));
+            return [gate,stop,factory](const CliOptions& options,const RuntimeLogger& log,const PreparationStarted& preparing) {
+                if(!gate->downloaded) {
+                    constexpr std::uint64_t total=1624555275;
+                    require(options.runtime.choose_model({"tiny","large-v3-turbo",total})==ModelChoice::download,"download choice missing");
+                    log("Model fetching: large-v3-turbo");
+                    const auto now=std::chrono::steady_clock::now();
+                    std::uint64_t bytes=0;
+                    for(int i=0;i<=60;++i) {
+                        if(i) bytes+=static_cast<std::uint64_t>(15000000 + 3500000*std::sin(.4*i) + 1800000*std::sin(1.7*i));
+                        options.runtime.on_transfer(TransferSample{"ggml-large-v3-turbo.bin",bytes,total,now-(60-i)*500ms});
+                    }
+                    while(!gate->downloaded && !stop.stop_requested() && std::chrono::steady_clock::now()-now<40s)
+                        std::this_thread::sleep_for(5ms);
+                    if(stop.stop_requested()) throw Interrupted();
+                    require(gate->downloaded,"download panel never visible");
+                    options.runtime.on_transfer(std::nullopt);
+                }
+                return factory(options,log,preparing);
+            };};
         hooks.frame=[&](const auto& frame){journey.frame(frame);};
         const int status=run_desktop_test(hooks);
         std::ofstream(journey.directory/"trace.json")<<json{{"trace",journey.trace},{"captures",journey.captures},{"step",journey.step},{"exit",status},

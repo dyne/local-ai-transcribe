@@ -3,6 +3,7 @@
 
 #include <array>
 #include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <filesystem>
 #include <memory>
@@ -43,6 +44,21 @@ private:
     double input_seconds_ = 0, busy_seconds_ = 0;
 };
 
+struct DownloadProgress {
+    using Clock = std::chrono::steady_clock;
+    struct Point { Clock::time_point time; double speed; };
+    std::string file;
+    std::uint64_t received = 0, total = 0;
+    Clock::time_point started, changed;
+    std::deque<Point> history;
+    void update(const TransferSample& sample);
+    double average(Clock::time_point now) const;
+    bool stalled(Clock::time_point now) const;
+    std::optional<double> remaining(Clock::time_point now) const;
+private:
+    std::uint64_t previous_ = 0;
+};
+
 struct JobSnapshot {
     bool silence_detect = true;
     RunState state = RunState::idle;
@@ -57,6 +73,8 @@ struct JobSnapshot {
     std::optional<double> duration, first_position;
     std::string waveform_file, output_path;
     std::shared_ptr<const SpectrumSlices> spectrum;
+    std::optional<DownloadProgress> download;
+    std::optional<ModelOffer> offer;
     double completed_seconds = 0, active_end = 0;
     std::chrono::steady_clock::time_point started, ended;
 };
@@ -69,6 +87,7 @@ public:
     void start(std::filesystem::path input, std::filesystem::path base_dir, bool folder, TranscriptFormat format, AudioSettings settings,
                CliRuntimeFactory injected_runtime = {}, RuntimeProvider injected_provider = {});
     void stop() { worker_.request_stop(); }
+    void choose_model(ModelChoice choice);
     JobSnapshot snapshot();
     RunLog log() const;
 
@@ -78,6 +97,9 @@ private:
              const CliRuntimeFactory& injected_runtime, const RuntimeProvider& injected_provider);
     void log_locked(std::string_view message);
     mutable std::mutex mutex_;
+    std::condition_variable_any answered_;
+    std::optional<ModelChoice> choice_;
+    std::string kept_model_;
     void check_pace_locked(std::chrono::steady_clock::time_point now);
     JobSnapshot data_;
     NpuPace pace_;
