@@ -1,6 +1,8 @@
 include(FetchContent)
 if(TRANSCRIBE_METAL)
-    enable_language(ASM)
+    # Metal's .m sources need Objective-C rules before FetchContent adds
+    # ggml. Desktop.cmake enables its languages later and only for GUI builds.
+    enable_language(OBJC ASM)
 endif()
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
