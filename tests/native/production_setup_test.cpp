@@ -67,6 +67,22 @@ void hardware_contract(const fs::path& root) {
     } catch (const DeviceListRequested& listed) {
         require(listed.devices==Names{"NPU","GPU","CPU"} && calls.empty(),"list normalizes enumerated devices");
     }
+    {
+        auto metal = loaders;
+        metal.openvino_devices = {};
+        int registrations = 0;
+        metal.gpu = [&]() -> HardwareLoaders::Gpu { ++registrations; return {}; };
+        for (const bool visible : {true,false}) {
+            metal.gpu_visible = [visible] { return visible; };
+            try {
+                hardware_setup_factory(metal,{},env)(options,{},{});
+                throw std::runtime_error("device listing started execution");
+            } catch (const DeviceListRequested& listed) {
+                require(registrations==0,"device listing registered a shader backend");
+                require(listed.devices==(visible ? Names{"GPU","CPU"} : Names{"CPU"}),"native GPU visibility");
+            }
+        }
+    }
     request.device_preference = default_device_preference;
     const std::string turbo = "OpenVINO/whisper-large-v3-turbo-int8-ov";
     require(setup()=="NPU" && models==Names{turbo},"prefer NPU with Turbo");

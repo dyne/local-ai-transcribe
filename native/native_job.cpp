@@ -12,6 +12,10 @@
 #include <cmath>
 #include <memory>
 
+#if TRANSCRIBE_METAL
+extern "C" bool transcribe_metal_device_visible(void);
+#endif
+
 namespace transcribe {
 namespace {
 #if TRANSCRIBE_HAS_OPENVINO
@@ -264,6 +268,9 @@ CliRuntimeFactory native_runtime_factory(WindowInference observe_window, std::st
 #if TRANSCRIBE_HAS_OPENVINO
     loaders.openvino_devices = query_openvino_devices;
     loaders.openvino = openvino;
+#endif
+#if TRANSCRIBE_METAL
+    loaders.gpu_visible = transcribe_metal_device_visible;
 #endif
 #if TRANSCRIBE_METAL || TRANSCRIBE_VULKAN
     loaders.gpu = [observe_window, stop]() -> HardwareLoaders::Gpu {
