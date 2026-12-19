@@ -72,6 +72,11 @@ During a model download the frequency display shows a progress bar, the amount
 received and a live speed graph. The horizontal line marks average speed since
 the current attempt began. **Time left** uses that average and pauses if the
 download stalls. Small windows give the download and **Stop** priority.
+If you stop, quit, or lose the connection, start the same job again online.
+The app resumes the same model from the bytes saved in the Hub cache.
+The progress bar includes saved bytes, while speed and time left use only
+the current attempt. A server without range support or an OpenVINO file
+without a published checksum requires a fresh download of that file.
 The frequency display returns after the transfer. Verification and model
 initialization have separate status messages. The upstream whisper.cpp model initializer is synchronous;
 Stop is checked before and after that call. Inference has abort callbacks.

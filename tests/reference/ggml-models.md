@@ -54,12 +54,17 @@ contain safe origins or pinned filenames, never tokens or signed URLs.
 
 Each repository has a bounded, cancellable OS lock. A waiting client rechecks
 the verified cache after acquiring it, so simultaneous clients share one fetch.
-Transfers have finite connect/total timeouts and retry limits. Every attempt
-truncates its private staging file; partial/resumed bytes are never mixed with
-published weights. Cooperative interruption cleans its staging directory. A
-terminated process can leave an isolated private staging directory, which is
-never a cache hit or automatically resumed. Size, GGML magic and SHA-256 are
-verified before a flushed file is atomically promoted into the pinned snapshot.
+Transfers have finite connect/total timeouts and retry limits. On a stop or
+interruption, the repository's `.native-downloads` directory retains partial
+files keyed by revision, filename and expected digest. They cannot satisfy
+offline discovery. The next online request for the same file asks for the
+remaining bytes, including after a process restart. Only a matching HTTP 206
+Content-Range can extend the prefix. HTTP 200 replaces it, and an invalid or
+rejected range triggers a bounded retry from zero. A completed file awaiting
+verification needs no new transfer. Size, GGML magic and SHA-256 are verified
+before a flushed file is atomically promoted into the pinned snapshot.
+A failed integrity check discards the corrupt file. Old versions' anonymous
+staging directories are ignored.
 Cancellation is checked during transfers, lock/retry waits and streaming hashes.
 Failures leave existing weights/refs/sidecars intact and a later run can retry.
 Weights live only under snapshots; this downloader creates no accelerator or

@@ -25,8 +25,9 @@ struct TransferSample {
     std::string_view file;
     std::uint64_t received, total;
     std::chrono::steady_clock::time_point time = std::chrono::steady_clock::now();
+    bool begin = false; // Attempt starts at received, possibly a saved prefix.
 };
-// Zero starts a fresh attempt. No sample ends the transfer before verification.
+// No sample ends the transfer before verification.
 using TransferObserver = std::function<void(std::optional<TransferSample>)>;
 
 struct ModelOffer {

@@ -42,6 +42,11 @@ void waveform_contract() {
     transfer.update({"next",0,0,start+209s});
     transfer.update({"next",1000,0,start+210s});
     require(!transfer.remaining(start+210s) && transfer.average(start+210s)==1000,"unknown length estimate");
+    transfer.update({"resumed",700,1000,start+211s});
+    require(!transfer.remaining(start+212s),"saved bytes must not invent a rate");
+    transfer.update({"resumed",750,1000,start+212s});
+    require(transfer.history.back().speed==50 && transfer.average(start+212s)==50 &&
+            transfer.remaining(start+212s)==5,"resumed ETA uses only newly downloaded bytes");
     NpuPace pace;
     pace.begin(30., start);
     require(!pace.slow(start + 75s) && pace.slow(start + 76s), "in-flight audio is credited at the 0.4x boundary");
