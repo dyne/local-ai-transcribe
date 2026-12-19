@@ -56,7 +56,7 @@ struct DownloadProgress {
     bool stalled(Clock::time_point now) const;
     std::optional<double> remaining(Clock::time_point now) const;
 private:
-    std::uint64_t previous_ = 0;
+    std::uint64_t baseline_ = 0, previous_ = 0;
 };
 
 struct JobSnapshot {

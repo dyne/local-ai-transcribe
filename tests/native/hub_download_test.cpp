@@ -73,8 +73,13 @@ struct Network {
 #endif
     }
 };
-struct Request { std::string path; std::string auth; };
-struct Reply { int status=200; std::string body; std::string location; bool partial=false; };
+struct Request { std::string path, auth, range; };
+struct Reply { int status=200; std::string body; std::string location; bool partial=false; std::string range{}; };
+Reply remainder(const std::string& bytes) {
+    const auto offset=bytes.size()/2;
+    return {206,bytes.substr(offset),{},false,"bytes "+std::to_string(offset)+"-"+
+        std::to_string(bytes.size()-1)+"/"+std::to_string(bytes.size())};
+}
 using Handler = std::function<Reply(const Request&)>;
 class Server {
     Socket listener_=invalid_socket;
@@ -118,11 +123,13 @@ class Server {
                 std::string line; std::getline(input,line);
                 while(std::getline(input,line)) {
                     if(line.starts_with("Authorization: ")) request.auth=line.substr(15,line.size()-16);
+                    if(line.starts_with("Range: ")) request.range=line.substr(7,line.size()-8);
                 }
                 const auto reply=handler_(request);
                 std::string response="HTTP/1.1 "+std::to_string(reply.status)+" fixture\r\nContent-Length: "+
                     std::to_string(reply.body.size())+"\r\nConnection: close\r\n";
                 if(!reply.location.empty()) response+="Location: "+reply.location+"\r\n";
+                if(!reply.range.empty()) response+="Content-Range: "+reply.range+"\r\n";
                 response+="\r\n";
                 send_bytes(client,response);
                 send_bytes(client,reply.partial?reply.body.substr(0,reply.body.size()/2):reply.body);
@@ -205,6 +212,45 @@ const GgmlModelIdentity& ggml_identity() {
     static const GgmlModelIdentity identity{"tiny","test/model",revision,"ggml-tiny.bin","F16",digest,ggml_bytes.size(),"MIT",273};
     return identity;
 }
+void restart_ggml(const fs::path& root,const fs::path& executable) {
+    for (const std::string mode : {"resume","ignored","invalid","unsatisfiable","corrupt"}) {
+        const auto cache=root/mode;
+        std::atomic<unsigned> requests{};
+        Server hub([&](const Request& request) {
+            const auto count=++requests;
+            if(count==1) return Reply{200,ggml_bytes,{},true};
+            if(count==2) {
+                require(request.range=="bytes="+std::to_string(ggml_bytes.size()/2)+"-","restart requested missing bytes");
+                if(mode=="resume" || mode=="corrupt") return remainder(ggml_bytes);
+                if(mode=="ignored") return Reply{200,ggml_bytes,{}};
+                if(mode=="unsatisfiable") return Reply{416,"range rejected",{}};
+                return Reply{206,ggml_bytes.substr(ggml_bytes.size()/2),{},false,"bytes 0-1/2"};
+            }
+            require(request.range.empty(),"bad range response must restart cleanly");
+            return Reply{200,ggml_bytes,{}};
+        });
+        auto once=options(hub.endpoint());once.attempts=1;
+        bool interrupted=false;
+        try { (void)download_hub_ggml(ggml_identity(),cache,synthetic,once); }
+        catch(const ModelSetupError&) {interrupted=true;}
+        const auto file=cache/"models--test--model"/"snapshots"/revision/"ggml-tiny.bin";
+        require(interrupted && requests==1 && !fs::exists(file),"interrupted file unavailable to inference");
+        const auto directory=cache/"models--test--model"/".native-downloads";
+        const auto part=fs::directory_iterator(directory)->path();
+        require(fs::file_size(part)==ggml_bytes.size()/2,"saved partial length");
+        if(mode=="corrupt") {
+            std::fstream(part,std::ios::binary|std::ios::in|std::ios::out).put('x');
+            bool rejected=false;
+            try { (void)download_hub_ggml(ggml_identity(),cache,synthetic,once); }
+            catch(const ModelSetupError&) {rejected=true;}
+            require(rejected && !fs::exists(part) && !fs::exists(file),"corrupt prefix discarded before publication");
+        }
+        const auto result=child(executable,hub.endpoint(),cache,true);
+        hub.check();
+        require(result==0 && fs::is_empty(directory) && requests==((mode=="resume" || mode=="ignored")?2u:3u) &&
+                model_file_digest(file,false)==ggml_identity().sha256,"fresh process published exact bytes");
+    }
+}
 void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& executable) {
     const auto& identity=ggml_identity();
     const auto cache=root/path_utf8("weights-\xc3\xa8-\xe6\x97\xa5\xe6\x9c\xac");
@@ -222,10 +268,20 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
             require(released.wait_for(std::chrono::seconds(5))==std::future_status::ready,"held fixture released");
         }
         if(scenario=="ggml_network_failure" && !recover) return Reply{503,"retry",{},false};
+        if(scenario=="ggml_cancel" && count==2) {
+            require(!request.range.empty(),"stop kept the partially downloaded file");
+            const auto offset=std::stoull(request.range.substr(6));
+            return Reply{206,ggml_bytes.substr(offset),{},false,"bytes "+std::to_string(offset)+"-"+
+                std::to_string(ggml_bytes.size()-1)+"/"+std::to_string(ggml_bytes.size())};
+        }
+        if(scenario=="ggml_retry" && count==2) {
+            require(request.range=="bytes="+std::to_string(ggml_bytes.size()/2)+"-","range retained through redirect");
+            return remainder(ggml_bytes);
+        }
         auto bytes=ggml_bytes;
         if(scenario=="ggml_bad_hash" && !recover) bytes.back()='x';
         if(scenario=="ggml_bad_size" && !recover) bytes.resize(16);
-        return Reply{200,bytes,{},scenario=="ggml_retry" && count==1};
+        return Reply{200,bytes,{},(scenario=="ggml_retry" || scenario=="ggml_cancel") && count==1};
     });
     Server hub([&](const Request& request) {
         ++hub_requests;
@@ -238,10 +294,12 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
     if(scenario=="ggml_timeout") {settings.transfer_timeout_seconds=1;settings.attempts=1;}
     std::string activity; bool progress=false;std::mutex events;
     unsigned starts=0,ends=0,samples=0;
+    bool resumed=false;
     if(scenario=="ggml_cold" || scenario=="ggml_retry") settings.on_transfer=[&](std::optional<TransferSample> sample) {
         if(!sample){++ends;return;}
         require(sample->file=="ggml-tiny.bin" && sample->total==ggml_bytes.size(),"structured transfer identity");
         if(!sample->received)++starts;else ++samples;
+        if(sample->begin && sample->received==ggml_bytes.size()/2) resumed=true;
     };
     settings.observe_activity=[&](std::string_view message) {
         std::lock_guard guard(events);
@@ -373,12 +431,22 @@ void run_ggml(const std::string& scenario,const fs::path& root,const fs::path& e
             if(scenario=="ggml_network_failure") require(cdn_requests==settings.attempts,"bounded GGML network retries");
             if(scenario=="ggml_auth_failure") require(hub_requests==1 && cdn_requests==0,"authentication failure is not retried");
             if(scenario!="ggml_auth_failure" && scenario!="ggml_redirect" && scenario!="ggml_unsafe_cache") {
-                recover=true;cancelled=false;verifying=false;(void)resolve();
+                recover=true;cancelled=false;verifying=false;
+                if(scenario=="ggml_cancel") {
+                    bool missed=false;
+                    try{(void)resolve(true);}catch(const ModelSetupError&){missed=true;}
+                    require(missed && hub_requests==1,"offline mode ignored partial bytes without network");
+                }
+                (void)resolve();
+                if(scenario=="ggml_hash_cancel") require(cdn_requests==1,"interrupted verification reused completed bytes");
             }
         } else {
             require(progress,"GGML byte progress executed");
-            if(settings.on_transfer) require(starts==(scenario=="ggml_retry" ? 2u : 1u) && samples && ends==1,
-                                             "transfer lifecycle and retry reset");
+            if(settings.on_transfer) require(starts==1 && samples && ends==1,"transfer lifecycle");
+            if(scenario=="ggml_retry") {
+                require(resumed && cdn_requests==2,"progress includes saved bytes");
+                restart_ggml(root,executable);
+            }
             require(activity.find("Model fetching")!=std::string::npos && activity.find("Model verification")!=std::string::npos && activity.find("Model ready")!=std::string::npos,"distinct GGML lifecycle activity");
             const auto before=hub_requests.load();settings.endpoint="http://127.0.0.1:1";
             (void)resolve(true);(void)resolve();require(hub_requests==before,"warm/offline reuse has no network");
@@ -446,6 +514,10 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
     Server cdn([&](const Request& request){
         const auto count=trace("cdn",request);require(request.auth.empty(),"cross-origin redirect leaked bearer");
         require(request.path=="/weights?signature=synthetic","signed redirect query retained");
+        if(scenario=="retry_partial" && count==2) {
+            require(request.range=="bytes=65536-","OpenVINO resumed after restart");
+            return remainder(content.at("openvino_encoder_model.bin"));
+        }
         const bool partial=(scenario=="retry_partial"&&count==1)||scenario=="partial_failure";
         return Reply{200,content["openvino_encoder_model.bin"],{},partial};
     });
@@ -515,6 +587,14 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
             auto c=std::async(std::launch::async,[&]{return child(executable,hub.endpoint(),cache);});
             const auto ar=a.get(),cr=c.get();require(ar==0&&cr==0,"both native processes completed");
             result=ModelArtifact{repo_cache/"snapshots"/revision,"hf-cache",repo};
+        } else if(scenario=="retry_partial") {
+            settings.attempts=1;
+            bool interrupted=false;
+            try { (void)download_hub_export(repo,cache,token,settings); }
+            catch(const ModelSetupError&) {interrupted=true;}
+            require(interrupted && !cached_whisper_export(repo,cache),"partial export never available");
+            require(child(executable,hub.endpoint(),cache)==0,"OpenVINO restart in fresh process");
+            result=ModelArtifact{repo_cache/"snapshots"/revision,"hf-cache",repo};
         } else result=download_hub_export(repo,cache,token,settings);
     } catch(const ModelSetupError& error){failed=true;failure=error.what();}
     require(failed==(fail||scenario=="https_required"||scenario=="token_injection"),"expected transfer outcome");
@@ -537,7 +617,8 @@ void run(const std::string& scenario,const fs::path& root,const fs::path& execut
         }
         const auto before=traces.size();const auto warm=download_hub_export(repo,cache,token,settings);
         require(warm.path==result->path&&traces.size()==before,"warm reuse sends no requests");
-        require(counts["hub/api/models/test/model/revision/main?blobs=true"]==1,"one revision request including concurrent clients");
+        require(counts["hub/api/models/test/model/revision/main?blobs=true"]==(scenario=="retry_partial"?2u:1u),
+                "recheck revision on restart");
         require(counts["cdn/weights?signature=synthetic"]==(scenario=="retry_partial"?2u:1u),"exact cross-origin attempt count");
         require(counts["hub/test/model/resolve/"+revision+"/config.json"]==(scenario=="retry_status"?2u:1u),"exact status retry count");
         if(scenario=="ref_replacement")require(is_whisper_export(repo_cache/"snapshots/old"),"prior valid snapshot retained after ref replacement");

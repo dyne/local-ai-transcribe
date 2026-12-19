@@ -70,12 +70,13 @@ void Job::check_pace_locked(std::chrono::steady_clock::time_point now) {
 }
 
 void DownloadProgress::update(const TransferSample& sample) {
-    if (history.empty() || !sample.received || sample.file != file ||
+    if (history.empty() || sample.begin || !sample.received || sample.file != file ||
         sample.total != total || sample.received < received) {
         *this = {};
         file = sample.file;
         total = sample.total;
         started = changed = sample.time;
+        baseline_ = previous_ = sample.received;
         history.push_back({started, 0});
     }
     if (received != sample.received) changed = sample.time;
@@ -89,7 +90,7 @@ void DownloadProgress::update(const TransferSample& sample) {
 
 double DownloadProgress::average(Clock::time_point now) const {
     const double seconds = std::chrono::duration<double>(now - started).count();
-    return seconds >= 1 ? received / seconds : 0;
+    return seconds >= 1 ? (received - baseline_) / seconds : 0;
 }
 
 bool DownloadProgress::stalled(Clock::time_point now) const {

@@ -245,18 +245,74 @@ std::string escaped_path(const std::string& value) {
     }
     return result;
 }
+// Only digest-bound files may survive a process restart. The caller holds
+// the repository lock until verification and atomic publication are complete.
+fs::path partial_file(const fs::path& cache, const std::string& revision,
+                      const std::string& name, std::string_view digest) {
+    const auto directory = cache / ".native-downloads";
+    if (!fs::exists(fs::symlink_status(directory))) {
+        fs::create_directory(directory);
+#ifndef _WIN32
+        fs::permissions(directory, fs::perms::owner_all);
+#endif
+    } else {
+        real_directory(directory);
+    }
+    const auto key = model_bytes_digest(revision + "/" + name + "/" + std::string(digest), false);
+    return directory / (key + ".part");
+}
+std::uint64_t saved_size(const fs::path& path, std::uint64_t total) {
+    const auto status = fs::symlink_status(path);
+    if (!fs::exists(status)) return 0;
+    if (!fs::is_regular_file(status) || fs::hard_link_count(path) != 1)
+        throw ModelSetupError("Unsafe partial model download.");
+    const auto size = fs::file_size(path);
+    if (size <= total) return size;
+    fs::remove(path);
+    return 0;
+}
+
+using OpenStream = std::function<std::unique_ptr<std::ostream>(bool append)>;
 struct Sink {
-    std::ostream& output;
-    std::uint64_t limit;
+    CURL* handle;
+    const OpenStream& open;
+    std::uint64_t limit, offset;
+    std::unique_ptr<std::ostream> output{};
     std::uint64_t bytes{};
+    bool range_seen{}, valid_range{};
+    std::exception_ptr error{};
+
+    void start(long status) {
+        if (output) return;
+        if (status == 200) offset = 0; // Range ignored. Replace, never append.
+        output = open(offset != 0);
+        if (!*output) throw ModelSetupError("Cannot open temporary model download.");
+    }
 };
+size_t receive_header(char* data, size_t size, size_t count, void* context) noexcept {
+    auto& sink = *static_cast<Sink*>(context);
+    const std::string_view line(data, size * count);
+    try {
+        if (line.starts_with("HTTP/")) sink.range_seen = sink.valid_range = false;
+        if (sink.offset && lower(std::string(line.substr(0,14))) == "content-range:") {
+            const auto first = line.find_first_not_of(" \t",14);
+            const auto last = line.find_last_not_of(" \t\r\n");
+            const auto expected = "bytes " + std::to_string(sink.offset) + "-" +
+                std::to_string(sink.limit-1) + "/" + std::to_string(sink.limit);
+            sink.valid_range = !sink.range_seen && first <= last && line.substr(first,last-first+1) == expected;
+            sink.range_seen = true;
+        }
+    } catch (...) { sink.error = std::current_exception(); return 0; }
+    return line.size();
+}
 struct TransferProgress {
     const HubDownloadOptions& options;
     std::string_view file;
     std::uint64_t total;
     std::chrono::steady_clock::time_point next;
     std::exception_ptr error;
-    CURL* handle = nullptr;
+    std::uint64_t initial;
+    Sink* sink = nullptr;
 };
 int transfer_progress(void* context, curl_off_t, curl_off_t downloaded, curl_off_t, curl_off_t) noexcept {
     auto& progress = *static_cast<TransferProgress*>(context);
@@ -265,11 +321,15 @@ int transfer_progress(void* context, curl_off_t, curl_off_t downloaded, curl_off
     catch (...) { progress.error = std::current_exception(); return 1; }
     if ((progress.options.on_transfer || progress.options.observe_progress) &&
         !progress.file.empty() && downloaded > 0 && now >= progress.next) {
-        long response = 0;
-        if (curl_easy_getinfo(progress.handle, CURLINFO_RESPONSE_CODE, &response) != CURLE_OK || response != 200) return 0;
+        if (!progress.sink->output) return 0;
         progress.next = now + (progress.options.on_transfer ? std::chrono::milliseconds(250) : std::chrono::seconds(1));
         try {
-            const auto bytes = static_cast<std::uint64_t>(downloaded);
+            const auto bytes = progress.sink->offset + progress.sink->bytes;
+            if (progress.initial && !progress.sink->offset) {
+                progress.initial = 0;
+                if (progress.options.on_transfer)
+                    progress.options.on_transfer(TransferSample{progress.file, 0, progress.total, now, true});
+            }
             if (progress.options.on_transfer) progress.options.on_transfer(TransferSample{progress.file, bytes, progress.total, now});
             if (progress.options.observe_progress) progress.options.observe_progress(progress.file, bytes, progress.total);
         }
@@ -281,29 +341,56 @@ size_t receive(char* data, size_t size, size_t count, void* context) noexcept {
     auto& sink = *static_cast<Sink*>(context);
     if (size && count > std::numeric_limits<size_t>::max() / size) return 0;
     const auto length = size * count;
-    if (length > sink.limit - sink.bytes || length > static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max())) return 0;
-    try { sink.output.write(data, static_cast<std::streamsize>(length)); }
-    catch (...) { return 0; }
-    if (!sink.output) return 0;
+    long status{};
+    if (curl_easy_getinfo(sink.handle, CURLINFO_RESPONSE_CODE, &status) != CURLE_OK) return 0;
+    // Redirects, HTTP errors and unconfirmed ranges must never touch a prefix.
+    if (status == 206 && !sink.valid_range) return 0;
+    if (status != 200 && status != 206) return length;
+    try {
+        sink.start(status);
+        if (length > sink.limit - sink.offset - sink.bytes ||
+            length > static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max())) return 0;
+        sink.output->write(data, static_cast<std::streamsize>(length));
+    } catch (...) { sink.error = std::current_exception(); return 0; }
+    if (!*sink.output) return 0;
     sink.bytes += length; return length;
 }
 // Every hop owns a fresh handle/header list. Bearer credentials are applied
 // only to the exact Hub origin, including its scheme and effective port.
-template<class Open> void transfer(const std::string& initial, const std::string& hub_origin,
+void transfer(const std::string& initial, const std::string& hub_origin,
     const std::optional<std::string>& token, const HubDownloadOptions& options,
-    std::uint64_t limit, Open open, std::string_view file = {}, std::uint64_t total = 0) {
-    TransferProgress progress{options, file, total, std::chrono::steady_clock::now(), {}};
+    std::uint64_t limit, const OpenStream& open, std::string_view file = {}, const fs::path& partial = {}) {
+    bool restart = false;
     for (unsigned attempt = 0; attempt < options.attempts; ++attempt) {
         if (options.check_cancelled) options.check_cancelled();
         auto current = address(initial, options);
-        if (options.on_transfer && !file.empty()) options.on_transfer(TransferSample{file, 0, total});
+        const auto saved = partial.empty() ? 0 : saved_size(partial,limit);
+        if (saved && saved == limit) {
+            if (attempt && options.on_transfer) options.on_transfer(std::nullopt);
+            return; // Verify a completed but unpublished file.
+        }
+        const auto offset = restart ? 0 : saved;
+        restart = false;
+        const auto range = std::to_string(offset) + "-";
+        if (offset && options.observe_activity)
+            options.observe_activity("Resuming " + std::string(file) + " at " + transfer_size(offset));
+        TransferProgress progress{options, file, limit, std::chrono::steady_clock::now(), {}, offset};
+        if (options.on_transfer && !file.empty()) options.on_transfer(TransferSample{file, offset, limit, progress.next, true});
         bool retry = false;
         for (unsigned hop = 0; hop <= 8; ++hop) {
-            auto stream = open();
-            if (!*stream) throw ModelSetupError("Cannot open temporary model download.");
-            Sink sink{*stream, limit};
             Easy handle(curl_easy_init(), curl_easy_cleanup);
             if (!handle) throw ModelSetupError("Cannot initialize model request.");
+            const OpenStream checked_open = [&](bool append) {
+                if (!partial.empty() && saved_size(partial,limit) != saved)
+                    throw ModelSetupError("Partial model changed during download.");
+                return open(append);
+            };
+            Sink sink{handle.get(), checked_open, limit, offset};
+            if (offset) {
+                option(handle.get(), CURLOPT_RANGE, range.c_str());
+                option(handle.get(), CURLOPT_HEADERFUNCTION, &receive_header);
+                option(handle.get(), CURLOPT_HEADERDATA, &sink);
+            }
             curl_slist* raw_headers{};
             const auto authorization = current.origin == hub_origin && token ? "Authorization: Bearer " + *token : "";
             if (!authorization.empty()) raw_headers = curl_slist_append(nullptr, authorization.c_str());
@@ -322,27 +409,32 @@ template<class Open> void transfer(const std::string& initial, const std::string
             option(handle.get(), CURLOPT_WRITEDATA, &sink);
             option(handle.get(), CURLOPT_USERAGENT, "local-ai-transcribe/native");
             if (options.check_cancelled || (!file.empty() && (options.observe_progress || options.on_transfer))) {
-                progress.handle = handle.get();
+                progress.sink = &sink;
                 option(handle.get(), CURLOPT_NOPROGRESS, 0L);
                 option(handle.get(), CURLOPT_XFERINFOFUNCTION, &transfer_progress);
                 option(handle.get(), CURLOPT_XFERINFODATA, &progress);
             }
             const auto result = curl_easy_perform(handle.get());
+            if (sink.error) std::rethrow_exception(sink.error);
             if (progress.error) std::rethrow_exception(progress.error);
             long status{}; curl_easy_getinfo(handle.get(), CURLINFO_RESPONSE_CODE, &status);
             if (options.observe_response) options.observe_response({current.origin, status, sink.bytes, static_cast<int>(result)});
             char* redirect{}; curl_easy_getinfo(handle.get(), CURLINFO_REDIRECT_URL, &redirect);
-            stream->flush();
-            if (!*stream) throw ModelSetupError("Cannot write model download.");
+            if (sink.output) {
+                sink.output->flush();
+                if (!*sink.output) throw ModelSetupError("Cannot write model download.");
+            }
             if (result == CURLE_OK && status >= 300 && status < 400 && redirect) {
                 if (hop == 8) throw ModelSetupError("Too many model download redirects.");
                 current = address(redirect, options, current.url); continue;
             }
-            if (result == CURLE_OK && status == 200) {
+            if (result == CURLE_OK && (status == 200 || (status == 206 && sink.valid_range))) {
+                sink.start(status); // Also create empty manifest entries.
                 if (options.on_transfer && !file.empty()) options.on_transfer(std::nullopt);
                 return;
             }
-            retry = result == CURLE_PARTIAL_FILE || result == CURLE_RECV_ERROR || result == CURLE_SEND_ERROR ||
+            restart = offset && (status == 416 || (status == 206 && !sink.valid_range));
+            retry = restart || result == CURLE_PARTIAL_FILE || result == CURLE_RECV_ERROR || result == CURLE_SEND_ERROR ||
                 result == CURLE_COULDNT_CONNECT || result == CURLE_OPERATION_TIMEDOUT || result == CURLE_GOT_NOTHING ||
                 status == 408 || status == 429 || status >= 500;
             if (!retry || attempt + 1 == options.attempts)
@@ -360,6 +452,13 @@ template<class Open> void transfer(const std::string& initial, const std::string
         }
     }
     throw ModelSetupError("Model transfer attempts exhausted.");
+}
+void transfer_file(const std::string& url, const std::string& origin,
+                   const std::optional<std::string>& token, const HubDownloadOptions& options,
+                   const fs::path& path, const std::string& name, std::uint64_t size, bool resumable) {
+    transfer(url, origin, token, options, size, [&](bool append) {
+        return std::make_unique<std::ofstream>(path, std::ios::binary | (append ? std::ios::app : std::ios::trunc));
+    }, name, resumable ? path : fs::path{});
 }
 struct File {
     std::string name;
@@ -437,7 +536,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     std::string manifest;
     if (options.observe_activity) options.observe_activity("Fetching the Whisper model manifest");
     transfer(endpoint_url + "/api/models/" + escaped_path(repo) + "/revision/main?blobs=true",
-        endpoint.origin, token, options, 16 * 1024 * 1024, [&manifest] {
+        endpoint.origin, token, options, 16 * 1024 * 1024, [&manifest](bool) {
             manifest.clear();
             struct ResultStream : std::ostringstream {
                 std::string& result;
@@ -458,6 +557,7 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
     Staging staging(cache);
     const auto snapshot = staging.path / "snapshot";
     fs::create_directory(snapshot);
+    std::vector<std::pair<fs::path,fs::path>> verified_files;
     std::size_t downloaded_files = 0;
     for (const auto& file : files) {
         const auto destination = snapshot / file.relative;
@@ -469,17 +569,26 @@ ModelArtifact download_hub_export(const std::string& repo, const fs::path& root,
             throw ModelSetupError("Colliding file paths in Hub manifest.");
         if (options.observe_activity) options.observe_activity("Downloading model file "
             + std::to_string(downloaded_files + 1) + "/" + std::to_string(files.size()) + " · " + file.name);
-        transfer(endpoint_url + "/" + escaped_path(repo) + "/resolve/" + revision + "/" + escaped_path(file.name),
-            endpoint.origin, token, options, std::max<std::uint64_t>(file.size, 65536), [&destination] {
-                return std::make_unique<std::ofstream>(destination, std::ios::binary | std::ios::trunc);
-            }, file.name, file.size);
-        if (fs::file_size(destination) != file.size) throw ModelSetupError("Downloaded model file length mismatch: " + file.name);
-        if (!file.digest.empty() && model_file_digest(destination, file.git_blob) != file.digest)
+        const auto local = file.digest.empty() ? destination : partial_file(cache,revision,file.name,file.digest);
+        if (!file.digest.empty()) {
+            // Reserve the name now to detect filesystem aliases. Keep completed
+            // siblings resumable until the whole export has been verified.
+            if (!std::ofstream(destination, std::ios::binary)) throw ModelSetupError("Cannot stage export file.");
+            verified_files.emplace_back(local,destination);
+        }
+        transfer_file(endpoint_url + "/" + escaped_path(repo) + "/resolve/" + revision + "/" + escaped_path(file.name),
+            endpoint.origin, token, options, local, file.name, file.size, !file.digest.empty());
+        if (fs::file_size(local) != file.size) throw ModelSetupError("Downloaded model file length mismatch: " + file.name);
+        if (!file.digest.empty() && model_file_digest(local, file.git_blob, options.check_cancelled) != file.digest) {
+            fs::remove(local);
             throw ModelSetupError("Downloaded model file digest mismatch: " + file.name);
-        sync_file(destination);
+        }
+        sync_file(local);
         ++downloaded_files;
     }
     if (options.observe_activity) options.observe_activity("Saving the verified model to the shared cache");
+    if (options.check_cancelled) options.check_cancelled();
+    for (const auto& [local,destination] : verified_files) replace_file(local,destination);
     if (!is_whisper_export(snapshot)) throw ModelSetupError("Downloaded snapshot is not a complete OpenVINO export.");
     const auto published = cache / "snapshots" / revision;
     if (!is_whisper_export(published)) {
@@ -551,23 +660,29 @@ GgmlModelArtifact download_hub_ggml(const GgmlModelIdentity& identity, const fs:
     if (options.observe_activity) options.observe_activity("Model discovery: waiting for shared weights cache");
     CacheLock lock(cache/".native-download.lock",options);
     if (const auto ready=cached()) return *ready;
-    Staging staging(cache);
-    const auto temporary=staging.path/path_utf8(filename);
+    const auto temporary=partial_file(cache,revision,filename,identity.sha256);
     auto base=endpoint.url; while (base.ends_with('/')) base.pop_back();
     try {
         if (options.observe_activity) options.observe_activity("Model fetching: "+std::string(identity.name));
-        transfer(base+"/"+escaped_path(repo)+"/resolve/"+revision+"/"+escaped(filename),
-            endpoint.origin,token,options,std::max<std::uint64_t>(identity.bytes,65536),[&] {
-                return std::make_unique<std::ofstream>(temporary,std::ios::binary|std::ios::trunc);
-            },filename,identity.bytes);
+        transfer_file(base+"/"+escaped_path(repo)+"/resolve/"+revision+"/"+escaped(filename),
+            endpoint.origin,token,options,temporary,filename,identity.bytes,true);
+        if (fs::file_size(temporary)!=identity.bytes)
+            throw ModelSetupError("Downloaded GGML model has an unexpected size for "+std::string(identity.name)+".");
         // Verify the exact pinned file, including its type, before publication.
         auto staged_verification=verification;
         staged_verification.observe_activity=[&](std::string_view message) {
             if (options.observe_activity && message.starts_with("Model verification")) options.observe_activity(message);
         };
         const auto temporary_utf8=temporary.u8string();
-        auto verified=resolve_ggml_model({std::string(temporary_utf8.begin(),temporary_utf8.end()),"CPU",{},true},
-            env,std::span(&identity,1),staged_verification);
+        GgmlModelArtifact verified;
+        try {
+            verified=resolve_ggml_model({std::string(temporary_utf8.begin(),temporary_utf8.end()),"CPU",{},true},
+                env,std::span(&identity,1),staged_verification);
+        } catch (const ModelSetupError&) {
+            if (options.check_cancelled) options.check_cancelled();
+            fs::remove(temporary);
+            throw;
+        }
         sync_file(temporary);
         if (options.check_cancelled) options.check_cancelled();
         real_directory(cache/"snapshots"); real_directory(published.parent_path());
