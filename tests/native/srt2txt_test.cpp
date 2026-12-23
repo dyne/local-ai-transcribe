@@ -24,7 +24,12 @@ void test(const std::string& name, const fs::path& work) {
     fs::remove_all(work); fs::create_directories(work);
     const auto source = work / "video.srt", target = work / "video.txt";
     write(source, sample);
-    if (name == "numeric_captions") require(convert(sample) == expected, "wrapped or numeric caption changed");
+    if (name == "numeric_captions") {
+        require(convert(sample) == expected, "wrapped or numeric caption changed");
+        std::istringstream input(sample);
+        const auto summary = transcribe::summarize_srt(input);
+        require(summary.text_lines == 3 && summary.last_end_seconds == 4., "wrong subtitle lines or last timestamp");
+    }
     else if (name == "styles_entities") require(convert("\xef\xbb\xbf" "1\r\n00:00:00,000 --> 00:00:01,000\r\n<i>caffè</i> &amp; <font color=\"red\">tea</font>\r\n") == "caffè & tea\n", "BOM, CRLF, styles or entities");
     else if (name == "timing") {
         require(convert("100:00:00.000 --> 100:00:01.000\nHello") == "Hello\n", "missing index or long hour");
@@ -38,6 +43,12 @@ void test(const std::string& name, const fs::path& work) {
         const auto result = run({text(source)});
         require(result.status == 0 && result.output == expected && result.error.empty(), "stdout contract");
     } else if (name == "output") {
+        require(transcribe::convert_adjacent_srt(source) && read(target) == expected, "adjacent conversion differs");
+        write(target, "keep");
+        require(!transcribe::convert_adjacent_srt(source) && read(target) == "keep", "adjacent conversion overwrote TXT");
+        write(target, "");
+        require(!transcribe::convert_adjacent_srt(source) && fs::file_size(target) == 0, "adjacent conversion replaced empty TXT");
+        fs::remove(target);
         require(run({text(source), "-o", text(target)}).status == 0 && read(target) == expected, "create output");
         write(target, "keep"); const auto result = run({text(source), "-o", text(target)});
         require(result.status == 2 && read(target) == "keep" && result.error.starts_with("Error:"), "nonempty output overwritten");

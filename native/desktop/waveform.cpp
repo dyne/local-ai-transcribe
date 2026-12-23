@@ -67,11 +67,12 @@ void WaveformLoader::run(std::stop_token stop) {
         try {
             AudioReader reader(path);
             wave.source_description = reader.source_description();
-            publish();
             if (const auto total = reader.duration_seconds(); total && *total > 0) {
+                wave.media_duration = total;
                 wave.duration = *total;
                 wave.bin_seconds = *total / wave.peaks.size();
             }
+            publish();
             auto next_update = std::chrono::steady_clock::now();
             AudioFrame frame;
             double next = 0;

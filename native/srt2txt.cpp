@@ -3,6 +3,7 @@
 #include "path_casefold.hpp"
 #include "transcript_output.hpp"
 #include <algorithm>
+#include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
@@ -61,21 +62,50 @@ bool decimal(char32_t value) {
         [](const auto& range, auto code) { return range.second < code; });
     return found != srt_detail::decimal_ranges.end() && found->first <= value;
 }
-bool timing(std::u32string_view text) {
+struct CueTiming { double start, end; };
+std::optional<CueTiming> timing(std::u32string_view text) {
     std::size_t at = 0;
-    const auto literal = [&](std::u32string_view part) { if (text.substr(at, part.size()) != part) return false; at += part.size(); return true; };
-    const auto digits = [&](unsigned count) { for (unsigned i = 0; i < count; ++i) if (at == text.size() || !decimal(text[at++])) return false; return true; };
-    const auto timestamp = [&] {
+    const auto literal = [&](std::u32string_view part) {
+        if (text.substr(at, part.size()) != part) return false;
+        at += part.size();
+        return true;
+    };
+    const auto digits = [&](std::size_t count) -> std::optional<double> {
+        double value = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (at == text.size()) return {};
+            const auto code = text[at++];
+            const auto range = std::lower_bound(srt_detail::decimal_ranges.begin(), srt_detail::decimal_ranges.end(), code,
+                [](const auto& range, auto digit) { return range.second < digit; });
+            if (range == srt_detail::decimal_ranges.end() || range->first > code) return {};
+            value = value * 10 + (code - range->first) % 10;
+        }
+        return value;
+    };
+    const auto timestamp = [&]() -> std::optional<double> {
         const auto start = at;
         while (at < text.size() && decimal(text[at])) ++at;
-        return at > start && literal(U":") && digits(2) && literal(U":") && digits(2) &&
-            at < text.size() && (text[at] == U',' || text[at] == U'.') && (++at, digits(3));
+        const auto length = at - start;
+        at = start;
+        if (!length) return {};
+        const auto hours = digits(length);
+        if (!hours || !literal(U":")) return {};
+        const auto minutes = digits(2);
+        if (!minutes || !literal(U":")) return {};
+        const auto seconds = digits(2);
+        if (!seconds || (!literal(U",") && !literal(U"."))) return {};
+        const auto milliseconds = digits(3);
+        if (!milliseconds) return {};
+        return *hours * 3600 + *minutes * 60 + *seconds + *milliseconds / 1000;
     };
-    if (!timestamp()) return false;
+    const auto start = timestamp();
+    if (!start) return {};
     while (at < text.size() && space(text[at])) ++at;
-    if (!literal(U"-->")) return false;
+    if (!literal(U"-->")) return {};
     while (at < text.size() && space(text[at])) ++at;
-    return timestamp() && (at == text.size() || space(text[at]));
+    const auto end = timestamp();
+    if (!end || (at < text.size() && !space(text[at]))) return {};
+    return CueTiming{*start, *end};
 }
 char32_t lower_tag(char32_t value) {
     if (value >= U'A' && value <= U'Z') return value + 32;
@@ -169,9 +199,9 @@ bool line(std::istream& input, std::string& out) {
     if (input.bad()) throw std::runtime_error("Input read failed.");
     return !out.empty();
 }
-bool convert_file(const fs::path& source, const fs::path& target, bool recursive) {
+bool convert_file(const fs::path& source, const fs::path& target, bool recursive, bool require_new = false) {
     if (fs::weakly_canonical(source) == fs::weakly_canonical(target)) throw std::runtime_error("Input and output paths must be different.");
-    auto output = TranscriptOutput::open(target, false, recursive, [] { throw std::runtime_error("Output file already exists."); return false; });
+    auto output = TranscriptOutput::open(target, false, recursive, [] { throw std::runtime_error("Output file already exists."); return false; }, {}, require_new);
     if (!output) return false;
     std::ifstream input(source, std::ios::binary);
     if (!input) throw std::runtime_error("Cannot open input: " + utf8(source));
@@ -210,17 +240,31 @@ constexpr std::string_view help = "usage: srt2txt [-h] [-o OUTPUT] input\n\nConv
     "  -o, --output OUTPUT   Single-file mode: write TXT instead of stdout; replace empty files only.\n";
 } // namespace
 
-void convert_srt(std::istream& source, std::ostream& output) {
+namespace {
+void read_srt(std::istream& source, std::ostream* output, SrtSummary* summary) {
     std::vector<std::u32string> cue; std::size_t number = 0;
     const auto emit = [&] {
         if (cue.empty()) return;
         ++number;
         const std::size_t index = std::all_of(cue[0].begin(), cue[0].end(), decimal) ? 1 : 0;
-        if (index >= cue.size() || !timing(cue[index])) throw std::runtime_error("Invalid SRT timing in cue " + std::to_string(number) + ".");
-        std::u32string text;
-        for (auto i = index + 1; i < cue.size(); ++i) { if (!text.empty()) text += U' '; text += cue[i]; }
-        const auto result = caption(text); cue.clear();
-        if (!result.empty()) { output << result << '\n'; if (!output) throw std::runtime_error("Output write failed."); }
+        const auto times = index < cue.size() ? timing(cue[index]) : std::nullopt;
+        if (!times) throw std::runtime_error("Invalid SRT timing in cue " + std::to_string(number) + ".");
+        if (summary) {
+            if (!std::isfinite(times->start) || !std::isfinite(times->end) || times->start > times->end)
+                throw std::runtime_error("Invalid SRT timestamp range in cue " + std::to_string(number) + ".");
+            summary->last_end_seconds = times->end;
+            summary->text_lines += cue.size() - index - 1;
+        }
+        if (output) {
+            std::u32string text;
+            for (auto i = index + 1; i < cue.size(); ++i) { if (!text.empty()) text += U' '; text += cue[i]; }
+            const auto result = caption(text);
+            if (!result.empty()) {
+                *output << result << '\n';
+                if (!*output) throw std::runtime_error("Output write failed.");
+            }
+        }
+        cue.clear();
     };
     std::string bytes; bool first = true;
     while (line(source, bytes)) {
@@ -231,6 +275,21 @@ void convert_srt(std::istream& source, std::ostream& output) {
         if (text.empty()) emit(); else cue.push_back(std::move(text));
     }
     check_interrupt(); emit();
+}
+} // namespace
+
+void convert_srt(std::istream& source, std::ostream& output) {
+    read_srt(source, &output, nullptr);
+}
+SrtSummary summarize_srt(std::istream& source) {
+    SrtSummary summary;
+    read_srt(source, nullptr, &summary);
+    return summary;
+}
+bool convert_adjacent_srt(const fs::path& source) {
+    auto target = source;
+    target.replace_extension(".txt");
+    return convert_file(source, target, true, true);
 }
 int run_srt2txt(const std::vector<std::string>& arguments, std::ostream& output, std::ostream& errors) {
     interrupted = 0;

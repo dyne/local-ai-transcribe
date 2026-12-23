@@ -173,11 +173,12 @@ void TranscriptOutput::probe(const std::filesystem::path& path, [[maybe_unused]]
 }
 std::unique_ptr<TranscriptOutput> TranscriptOutput::open(const std::filesystem::path& path,
     bool assume_yes, bool recursive, const std::function<bool()>& confirm,
-    const std::function<void(const std::string&)>& cleanup_error) {
+    const std::function<void(const std::string&)>& cleanup_error, bool require_new) {
     auto working = path;
     int fd = exclusive(path);
     if (fd < 0) {
         const int error = errno;
+        if (error == EEXIST && require_new) return {};
         if (error != EEXIST || !std::filesystem::is_regular_file(path))
             throw std::system_error(error, std::generic_category(), "Cannot create output");
         if (std::filesystem::file_size(path) > 0 && (recursive || (!assume_yes && !confirm()))) return {};
