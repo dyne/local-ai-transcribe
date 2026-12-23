@@ -8,13 +8,12 @@ suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
 The final **Model-free required** status rejects failed, skipped or cancelled
 required jobs.
-The profile boundary adds four required production compilation/staged-help
-lanes (three OSes, two macOS architectures, GUI ON), plus the approved static
-Linux musl distribution build. Independent clean installed jobs qualify all four
-shipping artifacts in the same run/attempt. Both macOS Arm64 jobs use the
-`xcode-27` runner. The clean-install job downloads the archive from the
-production job. The exact source/CTest/native GUI/
-archive/installed matrix must pass before `Model-free required` succeeds.
+Pull requests require GUI-enabled production builds for Ubuntu, Windows,
+Intel macOS, and static Linux musl. The installed checks cover Windows,
+Intel macOS, and Linux musl. Manual and release qualification also run
+the native macOS Arm64 build and clean-install jobs on `xcode-27`.
+Those runs require the exact source, CTest, native GUI, archive, and
+installed matrix for all four targets before `Model-free required` succeeds.
 The model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
 

@@ -87,14 +87,11 @@ jobs:
       fail-fast: false
       matrix:
         # The shipping Linux binary is built and tested separately by musl.
-        os: ${{ fromJSON(inputs.release_version && '["xcode-27","macos-26-intel","windows-2025"]' || '["ubuntu-24.04","xcode-27","macos-26-intel","windows-2025"]') }}
-        include:
-          - os: xcode-27
-            arch: arm64
-          - os: macos-26-intel
-            arch: x86_64
-          - os: windows-2025
-            arch: x64
+        # Native Arm runner allocation is required for qualification, outside PRs.
+        include: >-
+          ${{ fromJSON(inputs.release_version && '[{"os":"xcode-27","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
+          || github.event_name == 'pull_request' && '[{"os":"ubuntu-24.04"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
+          || '[{"os":"ubuntu-24.04"},{"os":"xcode-27","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]') }}
     steps:
       - uses: actions/checkout@v6.0.2
         with:
@@ -205,13 +202,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2025
-            platform: windows-x64
-          - os: xcode-27
-            platform: macos-arm64
-          - os: macos-26-intel
-            platform: macos-x86_64
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-2025","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]'
+          || '[{"os":"windows-2025","platform":"windows-x64"},{"os":"xcode-27","platform":"macos-arm64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]') }}
     uses: ./.github/workflows/qualify-installed.yml
     with:
       run_contract_fixtures: ${{ inputs.release_version == '' }}
@@ -226,6 +219,7 @@ jobs:
   release-matrix:
     name: Exact source and installed release matrix
     needs: [production, installed, musl]
+    if: github.event_name != 'pull_request'
     outputs:
       attempt: ${{ steps.evidence.outputs.attempt }}
     runs-on: ubuntu-24.04
@@ -261,7 +255,7 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Require all shipping checks and the selected development checks
+      - name: Require checks selected for this run
         env:
           DEVELOPMENT_EXPECTED: ${{ inputs.release_version && 'skipped' || 'success' }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
@@ -271,6 +265,7 @@ jobs:
           INSTALLED_RESULT: ${{ needs.installed.result }}
           MUSL_RESULT: ${{ needs.musl.result }}
           MATRIX_RESULT: ${{ needs.release-matrix.result }}
+          MATRIX_EXPECTED: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
         run: |
           for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT"; do
             if [ "$result" != "$DEVELOPMENT_EXPECTED" ]; then
@@ -278,9 +273,13 @@ jobs:
               exit 1
             fi
           done
-          for result in "$PRODUCTION_RESULT" "$INSTALLED_RESULT" "$MUSL_RESULT" "$MATRIX_RESULT"; do
+          for result in "$PRODUCTION_RESULT" "$INSTALLED_RESULT" "$MUSL_RESULT"; do
             if [ "$result" != success ]; then
               echo "Required model-free lane did not succeed: $result"
               exit 1
             fi
           done
+          if [ "$MATRIX_RESULT" != "$MATRIX_EXPECTED" ]; then
+            echo "Expected release matrix to report $MATRIX_EXPECTED, got $MATRIX_RESULT"
+            exit 1
+          fi
