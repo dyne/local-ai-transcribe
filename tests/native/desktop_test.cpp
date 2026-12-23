@@ -454,6 +454,33 @@ void preview_contract(const fs::path& root) {
     catch (const std::runtime_error& error) { diagnostic = error.what(); }
     for (const auto* detail : {"8 consecutive rejected", "codec aac", "stream 0", "byte 224", "32 bytes"})
         require(diagnostic.find(detail) != std::string::npos, "rejected AAC lacks packet context");
+    const auto aac = root / "startup.aac";
+    constexpr std::array<unsigned char, 9> short_packet{0xff, 0xf1, 0x50, 0x80, 0x01, 0x3f, 0xfc, 0, 0};
+    constexpr std::array<unsigned char, 13> silence_packet{
+        0xff, 0xf1, 0x50, 0x80, 0x01, 0xbf, 0xfc, 0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c};
+    for (const auto [preceding_frames, rejected_packets] : {std::pair{0, 1}, std::pair{0, 2}, std::pair{12, 1}}) {
+        {
+            std::ofstream out(aac, std::ios::binary);
+            const auto write = [&](const auto& packet) {
+                out.write(reinterpret_cast<const char*>(packet.data()), packet.size());
+            };
+            for (int i = 0; i < preceding_frames; ++i) write(silence_packet);
+            for (int i = 0; i < rejected_packets; ++i) write(short_packet);
+            for (int i = 0; i < 12; ++i) write(silence_packet);
+            require(bool(out), "could not write AAC test packets");
+        }
+        std::vector<std::string> warnings, notices;
+        AudioReader reader(aac, [&](auto message) { warnings.emplace_back(message); },
+                           [&](auto message) { notices.emplace_back(message); });
+        AudioFrame frame;
+        int frames = 0;
+        while (reader.next(frame)) ++frames;
+        require(frames == preceding_frames + 12, "invalid AAC packet changed the number of decoded frames");
+        if (preceding_frames == 0 && rejected_packets == 1)
+            require(warnings.empty() && notices.size() == 1, "isolated startup packet should only emit a notice");
+        else
+            require(warnings.size() == 1 && notices.empty(), "repeated or midstream invalid AAC lost its warning");
+    }
     std::ofstream(root / "existing.txt") << "keep this";
     std::size_t windows = 0, previewed = 0;
     double processed = 0;

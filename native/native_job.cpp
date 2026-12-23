@@ -66,6 +66,8 @@ FileResponse transcribe_file(const std::filesystem::path& path,
         stage("decode");
         MediaReader reader(path, options.chunk_seconds, [&](std::string_view detail) {
             if (logger) logger("Warning: " + path_text(path.filename()) + ": " + std::string(detail));
+        }, [&](std::string_view detail) {
+            if (logger) logger(path_text(path.filename()) + ": " + std::string(detail));
         });
         MediaChunk chunk;
         while (true) {

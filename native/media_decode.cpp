@@ -186,6 +186,9 @@ struct AudioReader::Impl {
     unsigned invalid_run = 0;
     std::string last_invalid;
     Warning warning;
+    Notice notice;
+    bool short_aac_start_rejected = false;
+    bool rejection_warned = false;
     bool damage_reported = false;
     std::optional<double> expected_end, decoded_end;
 
@@ -215,6 +218,13 @@ struct AudioReader::Impl {
         }
     }
 
+    void warn_rejection() {
+        if (warning && !rejection_warned) {
+            rejection_warned = true;
+            warning("Skipping a rejected audio packet. " + last_invalid);
+        }
+    }
+
     ~Impl() {
         av_frame_free(&frame);
         av_packet_free(&packet);
@@ -223,11 +233,12 @@ struct AudioReader::Impl {
     }
 };
 
-AudioReader::AudioReader(const std::filesystem::path& path, Warning warning) : impl_(std::make_unique<Impl>()) {
+AudioReader::AudioReader(const std::filesystem::path& path, Warning warning, Notice notice) : impl_(std::make_unique<Impl>()) {
     static const bool installed = [] { av_log_set_callback(capture_decoder_log); return true; }();
     (void)installed;
     auto& state = *impl_;
     state.warning = std::move(warning);
+    state.notice = std::move(notice);
     const auto utf8 = path.u8string();
     const std::string filename(utf8.begin(), utf8.end());
     check(avformat_open_input(&state.format, filename.c_str(), nullptr, nullptr), "Open media");
@@ -342,8 +353,8 @@ bool AudioReader::next(AudioFrame& output) {
                 AVFrame* frame;
                 ~FrameRelease() { av_frame_unref(frame); }
             } release{state.frame};
-            if ((state.frame->flags & AV_FRAME_FLAG_CORRUPT) || state.frame->decode_error_flags)
-                state.report_damage();
+            const bool damaged = (state.frame->flags & AV_FRAME_FLAG_CORRUPT) || state.frame->decode_error_flags;
+            if (damaged) state.report_damage();
             auto audio = decode_audio_frame(*state.frame);
             if (audio.empty()) continue;
             if (state.frame->sample_rate <= 0) throw std::runtime_error("Invalid audio sample rate");
@@ -358,6 +369,12 @@ bool AudioReader::next(AudioFrame& output) {
                 const double end = *output.time_seconds - origin_seconds() +
                     static_cast<double>(output.audio.size()) / output.sample_rate;
                 state.decoded_end = std::max(state.decoded_end.value_or(end), end);
+            }
+            if (state.short_aac_start_rejected) {
+                state.short_aac_start_rejected = false;
+                if (!damaged && state.notice)
+                    state.notice("Skipped a short, invalid AAC packet at the start. Audio decoding resumed.");
+                else state.warn_rejection();
             }
             state.decoded = true;
             state.invalid_run = 0;
@@ -396,14 +413,17 @@ bool AudioReader::next(AudioFrame& output) {
             av_packet_unref(state.packet);
             // receive_frame already requested input, so send cannot return EAGAIN.
             if (sent == AVERROR_INVALIDDATA) {
-                const bool first_rejection = state.last_invalid.empty();
                 state.last_invalid = state.packet_error("Submit audio packet", sent);
                 // A damaged packet at the start must not hide valid speech after it.
                 // Bound recovery so a bad file fails during the early probe.
                 if (++state.invalid_run >= 8)
                     throw std::runtime_error("8 consecutive rejected audio packets. " + state.last_invalid);
-                if (state.warning && first_rejection)
-                    state.warning("Skipping a rejected audio packet. " + state.last_invalid);
+                // A raw ADTS packet this short carries at most two payload bytes.
+                // Defer this exact startup case until a clean frame confirms recovery.
+                state.short_aac_start_rejected = !state.decoded && state.invalid_run == 1 &&
+                    state.packet_offset == 0 && state.packet_size == 9 && state.codec->codec_id == AV_CODEC_ID_AAC &&
+                    std::string_view(state.format->iformat->name) == "aac";
+                if (!state.short_aac_start_rejected) state.warn_rejection();
             } else if (sent < 0) throw std::runtime_error(state.packet_error("Submit audio packet", sent));
         }
     }
@@ -483,12 +503,13 @@ struct MediaReader::Impl {
     }
 };
 
-MediaReader::MediaReader(const std::filesystem::path& path, double chunk_seconds, AudioReader::Warning warning)
+MediaReader::MediaReader(const std::filesystem::path& path, double chunk_seconds,
+                         AudioReader::Warning warning, AudioReader::Notice notice)
     : impl_(std::make_unique<Impl>()) {
     validate_chunk_seconds(chunk_seconds);
     auto& state = *impl_;
     state.chunk_seconds = chunk_seconds;
-    state.reader = std::make_unique<AudioReader>(path, std::move(warning));
+    state.reader = std::make_unique<AudioReader>(path, std::move(warning), std::move(notice));
     state.origin = state.reader->origin_seconds();
     state.duration = state.reader->duration_seconds();
     state.source = [reader = state.reader.get()](AudioFrame& frame) { return reader->next(frame); };
