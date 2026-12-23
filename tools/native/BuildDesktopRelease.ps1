@@ -35,8 +35,8 @@ if ($IsMacOS) {
     $sha = [regex]::Match($recipe, '(?m)^\s*sha256 "([0-9a-f]{64})"')
     if (-not $url.Success -or -not $sha.Success) { throw 'Cannot bind installed OpenSSL to its source archive.' }
     $archive = "$Work/openssl-source.tar.gz"
-    Invoke-WebRequest -Uri $url.Groups[1].Value -OutFile $archive -TimeoutSec 180
-    if ((Get-FileHash $archive).Hash.ToLowerInvariant() -ne $sha.Groups[1].Value) { throw 'OpenSSL source archive hash mismatch.' }
+    Invoke-Native cmake @("-DDOWNLOAD_URL=$($url.Groups[1].Value)", "-DDOWNLOAD_ARCHIVE=$archive",
+        "-DDOWNLOAD_SHA256=$($sha.Groups[1].Value)", '-P', "$source/cmake/DownloadPinnedArchive.cmake")
     $members = @(& cmake -E tar tf $archive)
     if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect OpenSSL source archive.' }
     $license = @($members | Where-Object { $_ -match '^[^/]+/LICENSE\.txt$' })
