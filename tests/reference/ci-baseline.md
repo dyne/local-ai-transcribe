@@ -11,9 +11,9 @@ required jobs.
 The profile boundary adds four required production compilation/staged-help
 lanes (three OSes, two macOS architectures, GUI ON), plus the approved static
 Linux musl distribution build. Independent clean installed jobs qualify all four
-shipping artifacts in the same run/attempt. The macOS Arm64 clean-install job
-uses the `xcode-27` runner and downloads the unchanged archive built on
-`macos-26`. The exact source/CTest/native GUI/
+shipping artifacts in the same run/attempt. Both macOS Arm64 jobs use the
+`xcode-27` runner. The clean-install job downloads the archive from the
+production job. The exact source/CTest/native GUI/
 archive/installed matrix must pass before `Model-free required` succeeds.
 The model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
@@ -165,7 +165,7 @@ Additional model-free checks run before each Windows/Linux build:
 
 The same standard production jobs create Windows/macOS archives and retain package hashes, source/compiler/architecture metadata, native rendered journeys and extracted CLI/companion checks. See [desktop package contracts](desktop-packages.md). Native dialog acceptance, external file associations and real-model qualification remain distinct human checks.
 
-The Arm64 package lane uses the documented standard `macos-26` label; Intel packaging and the independent diagnostic use `macos-26-intel`. In run49855189347, Arm package job153624884274 was canceled at2026-12-16T17:23:38Z without a runner or steps, while the separate Arm diagnostic had acquired a runner. Moving only the diagnostic to Intel leaves packaging as the sole Arm job while retaining all200 tests on both native package architectures, including executable lookup. Earlier `macos-latest` jobs153603716676 and153603717216 in run49849266543 were also queue-only cancellations. These observations establish no package source/test failure. GitHub lists both as [standard hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories). No larger/paid runner is selected; native scheduling and execution remain required evidence. In run49867867099, macos-15 job153669832915 canceled at2026-12-16T18:23:10Z, and retry153684644621 again canceled at18:42:48Z; both had runner_id0 and no steps. Only the Arm package route moves to macos-26. It resolves the image-default Xcode, requires major26 and retains the native cancellation preflight. The 15.0 deployment target is build metadata; this route establishes no macOS15 runtime execution.
+The Arm64 package and clean-install lanes use `xcode-27`. Intel packaging and the independent diagnostic use `macos-26-intel`. In historical run49855189347, Arm package job153624884274 was canceled at2026-12-16T17:23:38Z without a runner or steps, while the separate Arm diagnostic had acquired a runner. The diagnostic moved to Intel while full native package tests remained on both architectures. Earlier `macos-latest` jobs153603716676 and153603717216 in run49849266543 were also queue-only cancellations. These observations establish no package source/test failure. GitHub lists both as [standard hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories). No larger/paid runner is selected; native scheduling and execution remain required evidence. In run49867867099, macos-15 job153669832915 canceled at2026-12-16T18:23:10Z, and retry153684644621 again canceled at18:42:48Z; both had runner_id0 and no steps. The former `macos-26` route also failed to acquire a runner in PR #24. The current Arm route resolves the image-default Xcode 27 and retains the native cancellation preflight. The 15.0 deployment target is build metadata; this route establishes no macOS15 runtime execution.
 
 Hosted CPU compilation and synthetic checks establish no real ASR quality,
 performance, GPU/NPU execution, physical acceleration or real-window behavior.

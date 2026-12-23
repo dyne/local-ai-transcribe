@@ -25,7 +25,7 @@ jobs:
             artifact: production-windows-2025-gui-ON-*
             archive: local-ai-transcribe-windows-x64.zip
             sha256: 8db8ebe3ab0efb19275dad1817f0bac6f71dc067c77ab22115a83f346a3cd11b
-          - os: macos-26
+          - os: xcode-27
             platform: macos-arm64
             run: '49880558627'
             artifact: production-macos-26-gui-ON-*
