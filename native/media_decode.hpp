@@ -34,7 +34,8 @@ std::optional<double> media_duration_seconds(const MediaTiming& timing);
 class AudioReader {
 public:
     using Warning = std::function<void(std::string_view)>;
-    explicit AudioReader(const std::filesystem::path& path, Warning warning = {});
+    using Notice = std::function<void(std::string_view)>;
+    explicit AudioReader(const std::filesystem::path& path, Warning warning = {}, Notice notice = {});
     ~AudioReader();
     AudioReader(const AudioReader&) = delete;
     AudioReader& operator=(const AudioReader&) = delete;
@@ -60,7 +61,8 @@ struct MediaChunk {
 class MediaReader {
 public:
     using FrameSource = std::function<bool(AudioFrame&)>;
-    explicit MediaReader(const std::filesystem::path& path, double chunk_seconds = 30, AudioReader::Warning warning = {});
+    explicit MediaReader(const std::filesystem::path& path, double chunk_seconds = 30,
+                         AudioReader::Warning warning = {}, AudioReader::Notice notice = {});
     // Adapter seam for decoded streams, including timestamp/rate transitions.
     MediaReader(FrameSource source, MediaTiming timing, double chunk_seconds = 30);
     ~MediaReader();
