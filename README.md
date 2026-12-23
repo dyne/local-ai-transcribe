@@ -500,9 +500,10 @@ libraries. Models are acquired separately on Windows.
 
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
 
-Pull requests require the complete GUI-enabled preview/legacy and production
-model-free suites, native diagnostics, all four clean installed production
-archives and a source/digest-bound release matrix. The
+Pull requests require the GUI-enabled preview/legacy and production model-free
+suites, native diagnostics, and clean installed checks for Windows, Linux musl,
+and Intel macOS. Manual and release qualification also build and check native
+macOS Arm64 and assemble the source/digest-bound release matrix. The
 [CI baseline](tests/reference/ci-baseline.md) documents exact inventories and
 `Model-free required`. On `main`, a release bump triggers fresh builds of the
 four shipping packages with the intended version, their full production tests,
