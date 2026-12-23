@@ -166,6 +166,28 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
     fs::path selection;
     std::string dialog_error;
     bool folder = false, closing = false, stopping = false;
+    std::optional<ExistingSubtitles> subtitles;
+    const auto refresh_subtitles = [&] {
+        subtitles.reset();
+        if (folder || selection.empty()) return;
+        auto srt = selection;
+        srt.replace_extension(".srt");
+        std::error_code error;
+        if (!fs::is_regular_file(srt, error)) return;
+        auto& existing = subtitles.emplace();
+        existing.bytes = fs::file_size(srt, error);
+        if (error) existing.bytes = 0;
+        auto txt = selection;
+        txt.replace_extension(".txt");
+        existing.txt_missing = fs::symlink_status(txt, error).type() == fs::file_type::not_found;
+        try {
+            std::ifstream input(srt, std::ios::binary);
+            if (input) existing.summary = summarize_srt(input);
+        } catch (const std::exception&) {
+            // Keep the existing file visible even when its contents cannot be parsed.
+        }
+    };
+    auto previous_run_state = RunState::idle;
     const auto select = [&](const fs::path& path) {
         std::error_code error;
         const auto status = fs::status(path, error);
@@ -176,6 +198,7 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         show_run = false;
         selection = path;
         folder = fs::is_directory(status);
+        refresh_subtitles();
     };
     const bool vsync = SDL_SetRenderVSync(renderer, 1);
     float last_scale = 0;
@@ -194,6 +217,8 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
             if (!result->path.empty()) select(path_from_utf8(result->path));
         }
         const auto snapshot = show_run ? job.snapshot() : JobSnapshot{};
+        if (previous_run_state == RunState::running && snapshot.state != RunState::running) refresh_subtitles();
+        previous_run_state = snapshot.state;
         const auto desired = folder ? path_from_utf8(snapshot.waveform_file) : selection;
         if (desired != waveform_path) {
             waveform_path = desired;
@@ -220,7 +245,7 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
         ImGui::NewFrame();
         const auto previous_settings = settings;
         const int previous_format = format;
-        const auto command = workspace.draw(snapshot, job, selection, folder, format, settings, wave.get(), picker.pending(), stopping, dialog_error, scale);
+        const auto command = workspace.draw(snapshot, job, selection, folder, subtitles, format, settings, wave.get(), picker.pending(), stopping, dialog_error, scale);
         if ((format != previous_format || settings != previous_settings) && !preferences.empty()) {
             std::ofstream saved(preferences, std::ios::trunc);
             saved << (format == 0 ? "srt\n" : "txt\n") << settings.chunk_seconds << ' ' << settings.silence_detect << '\n';
@@ -248,8 +273,20 @@ int run(SDL_Window* window, SDL_Renderer* renderer) {
 #endif
                     picker.show(window, command == Command::folder, selection, folder);
                     break;
+                case Command::convert_subtitles: {
+                    auto srt = selection;
+                    srt.replace_extension(".srt");
+                    dialog_error.clear();
+                    try { convert_adjacent_srt(srt); }
+                    catch (const std::exception& e) { dialog_error = e.what(); }
+                    refresh_subtitles();
+                    break;
+                }
                 case Command::start:
+                    refresh_subtitles();
+                    if (subtitles) break;
                     show_run = true;
+                    previous_run_state = RunState::running;
                     job.start(selection, base_dir, folder, format == 0 ? TranscriptFormat::srt : TranscriptFormat::txt, settings
 #ifdef TRANSCRIBE_DESKTOP_TESTING
                         ,test_hooks ? test_hooks->runtime : CliRuntimeFactory{},test_hooks ? test_hooks->runtime_provider : Job::RuntimeProvider{}

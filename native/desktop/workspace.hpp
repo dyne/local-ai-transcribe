@@ -1,5 +1,6 @@
 #pragma once
 #include "job.hpp"
+#include "srt2txt.hpp"
 #include "waveform.hpp"
 
 #include <clay.h>
@@ -7,9 +8,16 @@
 #include <cstddef>
 
 namespace transcribe::desktop {
-enum class Command { none, choose, file, folder, start, stop, open_output, use_cached, download };
+enum class Command { none, choose, file, folder, start, convert_subtitles, stop, open_output, use_cached, download };
+
+struct ExistingSubtitles {
+    std::uintmax_t bytes = 0;
+    std::optional<SrtSummary> summary;
+    bool txt_missing = false;
+};
 
 class Workspace {
+
 public:
 #ifdef TRANSCRIBE_DESKTOP_TESTING
     std::function<void(std::string_view, ImVec2, ImVec2, bool, bool)> control_observer;
@@ -21,7 +29,7 @@ public:
     explicit Workspace(const std::filesystem::path& base_dir, bool preview);
     ~Workspace();
     Command draw(const JobSnapshot& job, const Job& run, const std::filesystem::path& selection, bool folder,
-                 int& format, AudioSettings& settings, const Waveform* wave, bool choosing, bool stopping, std::string_view dialog_error, float scale);
+                 const std::optional<ExistingSubtitles>& subtitles, int& format, AudioSettings& settings, const Waveform* wave, bool choosing, bool stopping, std::string_view dialog_error, float scale);
 
 private:
     void observe_control(std::string_view label);

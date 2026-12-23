@@ -126,8 +126,9 @@ struct Journey {
             require(width==observed_width && height==observed_height,"native viewport changed during the journey");
         } else require(width==expected_width && height==740,"capture geometry differs from exact requested case");
     }
-    bool click(const DesktopFrame& f,std::string_view label,int direction=1,bool activate=true) {
-        for(const auto& item:f.controls)if(item.label==label && !item.visible)direction=item.y<0 ? -1 : 1;
+    bool click(const DesktopFrame& f,std::string_view label,int direction=1,bool activate=true,float wheel_step=1.f) {
+        const float upper_edge = wheel_step < 1.f ? ImGui::GetIO().DisplaySize.y/2 : 0.f;
+        for(const auto& item:f.controls)if(item.label==label && !item.visible)direction=item.y<upper_edge ? -1 : 1;
         for(const auto& item:f.controls)if(item.label==label && item.visible && (!activate || item.enabled) && item.x>=0 && item.x+item.width<=ImGui::GetIO().DisplaySize.x && item.y>=0 && item.y+item.height<=ImGui::GetIO().DisplaySize.y) {
             if(!activate)return true;
             SDL_WarpMouseInWindow(f.window,item.x+item.width/2,item.y+item.height/2);
@@ -141,7 +142,7 @@ struct Journey {
         SDL_Event wheel{};wheel.type=SDL_EVENT_MOUSE_WHEEL;wheel.wheel.windowID=SDL_GetWindowID(f.window);
         // One notch keeps the jump smaller than a control's fully visible
         // interval even at 2x; coarse jumps can oscillate past the target.
-        wheel.wheel.y=static_cast<float>(-direction);wheel.wheel.mouse_x=mouse_x;wheel.wheel.mouse_y=io.DisplaySize.y/2;
+        wheel.wheel.y=-direction*wheel_step;wheel.wheel.mouse_x=mouse_x;wheel.wheel.mouse_y=io.DisplaySize.y/2;
         SDL_PushEvent(&wheel);
         cooldown=4;return false;
     }
@@ -235,7 +236,41 @@ struct Journey {
             if(dialogs==3){if(click(f,"Folder"))cooldown=5;break;}
 #endif
             if(f.selection==folder && click(f,"Start",-1))advance();break;
-        case 18:if(f.job.state==RunState::finished){require(f.job.found==2 && f.job.saved==2,"recursive media filter/counts differ");SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);advance();}break;
+        case 18:
+            if(f.job.state==RunState::finished) {
+                require(f.job.found==2 && f.job.saved==2,"recursive media filter/counts differ");
+                if(click(f,"Choose media",-1))advance();
+            }
+            break;
+        case 19:
+#ifndef _WIN32
+            if(dialogs==4){if(click(f,"Media file"))cooldown=5;break;}
+#endif
+            if(f.selection==directory/"existing.wav") {
+                const auto has_control=[&](std::string_view label) {
+                    return std::any_of(f.controls.begin(),f.controls.end(),[&](const auto& item){return item.label==label;});
+                };
+                require(f.job.state==RunState::idle && !has_control("Start"),
+                        "existing SRT still offers transcription");
+                if(has_control("Convert subtitles"))
+                    require(has_control("Already transcribed"),"existing SRT status missing");
+                if(click(f,"Convert subtitles",-1,true,.25f))advance();
+            }
+            break;
+        case 20:
+            require(f.job.state==RunState::idle,"subtitle conversion started a transcription job");
+            require(std::none_of(f.controls.begin(),f.controls.end(),[](const auto& item) {
+                return item.label=="Start" || item.label=="Convert subtitles";
+            }),"existing SRT and TXT still offer an action");
+            {
+                std::ifstream output(directory/"existing.txt",std::ios::binary);
+                const std::string converted{std::istreambuf_iterator<char>(output),{}};
+                require(converted=="Already here.\n","in-process desktop conversion output differs");
+            }
+            capture(f,"already-transcribed");
+            {SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);}
+            advance();
+            break;
         }
     }
 };
@@ -249,6 +284,10 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
         journey.media=journey.directory/fs::path(u8"音声 longue source name for horizontal scrolling.wav");pcm(journey.media,32);
         journey.invalid=journey.directory/"corrupt.wav";std::ofstream(journey.invalid)<<"invalid synthetic audio";
         journey.folder=journey.directory/"batch";pcm(journey.folder/"first.WAV",2);pcm(journey.folder/"nested/second.wav",2);std::ofstream(journey.folder/"ignored.jpg")<<"ignored";
+        pcm(journey.directory/"existing.wav",2);
+        fs::remove(journey.directory/"existing.txt");
+        std::ofstream(journey.directory/"existing.srt",std::ios::binary)
+            << "1\n00:00:00,000 --> 00:00:01,900\n<i>Already here.</i>\n\n";
         DesktopTestHooks hooks;hooks.width=width;hooks.height=740;hooks.font_scale=scale;hooks.fit_native_viewport=native_session;hooks.preferences=journey.directory/"settings";
         std::ofstream(hooks.preferences)<<"srt\n1 1\n";
         hooks.choose=[&](bool folder){++journey.dialogs;if(journey.dialogs==2)return fs::path{};if(journey.dialogs==3)return journey.invalid;
@@ -256,7 +295,7 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
 #ifndef _WIN32
                 require(folder,"folder dialog was not requested");
 #endif
-                return journey.folder;}return journey.media;};
+                return journey.folder;}if(journey.dialogs==5)return journey.directory/"existing.wav";return journey.media;};
         hooks.open=[&](const auto& file,std::string_view target){require(fs::is_regular_file(file),"open injection received absent output");
 #ifdef _WIN32
             require(target==path_text(file),"ShellExecute target differs from validated path");
@@ -292,7 +331,7 @@ int run(const fs::path& root,int only_width=0,float only_scale=0,bool native_ses
         const int status=run_desktop_test(hooks);
         std::ofstream(journey.directory/"trace.json")<<json{{"trace",journey.trace},{"captures",journey.captures},{"step",journey.step},{"exit",status},
             {"lateFrameMilliseconds",journey.late_frame_injected?900:0},{"motionBaseline",journey.active_cursor},{"motionConfirmedBaseline",journey.active_confirmed},{"motionObserved",journey.motion_cursor}}.dump(2);
-        require(status==0 && journey.step==19,"desktop application journey failed; inspect "+path_text(journey.directory));
+        require(status==0 && journey.step==21,"desktop application journey failed; inspect "+path_text(journey.directory));
         require(journey.late_frame_injected && journey.active_confirmed==2 && journey.motion_cursor>journey.active_cursor && journey.gate->progressed,"controlled late-frame motion regression did not execute");
         int restarted=0;hooks.frame=[&](const auto& frame){require(frame.format==1 && !frame.settings.silence_detect && frame.settings.chunk_seconds==1,"settings did not survive restart");++restarted;SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);};
         require(run_desktop_test(hooks)==0 && restarted>0,"settings restart failed");

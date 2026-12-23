@@ -529,12 +529,13 @@ void Workspace::draw_status(const JobSnapshot& job, const Job& run, bool stoppin
 }
 
 Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::filesystem::path& selection, bool folder,
-                        int& format, AudioSettings& settings, const Waveform* wave, bool choosing, bool stopping, std::string_view dialog_error, float scale) {
+                        const std::optional<ExistingSubtitles>& subtitles, int& format, AudioSettings& settings, const Waveform* wave, bool choosing, bool stopping, std::string_view dialog_error, float scale) {
     if (scale_ != scale) {
         scale_ = scale;
         imkit::ApplyTheme(theme_, scale_);
     }
     const bool running = job.state == RunState::running;
+    const bool show_subtitles = subtitles.has_value() && !running;
     Command command = Command::none;
     const auto* viewport = ImGui::GetMainViewport();
     const float footer_height = unit(scale_>1.25f && viewport->Size.x<unit(500) ? 72 : 38);
@@ -554,14 +555,16 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     const bool focused = job.download && (!wide || area.y < unit(662));
     const bool hide_header = focused && area.y < unit(480);
     const float header_height = hide_header ? 0 : compact_header ? unit(140) : unit(68) + (stacked_header ? 2 * ImGui::GetTextLineHeightWithSpacing() : 0);
-    const float controls_height = unit(compact_header ? 352 : 316) + (choosing || !dialog_error.empty() ? ImGui::GetTextLineHeightWithSpacing() : 0);
+    const float controls_height = unit(compact_header ? 352 : 316) +
+        (show_subtitles ? unit(compact_header ? 110 : 52) : 0) +
+        (choosing || !dialog_error.empty() ? ImGui::GetTextLineHeightWithSpacing() : 0);
     const float signal_height = unit(compact_header ? 580 : 366);
     const float summary_height = job.download ? (focused ? std::max(unit(246),area.y-header_height-(hide_header ? 0 : unit(15))) : unit(198)) :
         unit(compact_header ? 219 : 119) + (job.output_path.empty() ? 0 : ImGui::GetFrameHeightWithSpacing())
         + (job.error.empty() ? 0 : ImGui::GetTextLineHeightWithSpacing());
     const auto gap = static_cast<uint16_t>(std::round(unit(15)));
     const float min_height = focused ? header_height + summary_height + (hide_header ? 0 : gap) :
-        header_height + summary_height + (wide ? signal_height : controls_height + signal_height)
+        header_height + summary_height + (wide ? std::max(signal_height, controls_height) : controls_height + signal_height)
         + (wide ? 2 : 3) * gap;
     const float canvas_width = std::max(1.f, area.x);
     Clay_SetCurrentContext(clay_);
@@ -681,6 +684,49 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
         else if (!dialog_error.empty()) text_clipped(std::string(dialog_error), red);
         spacer(5);
         ImGui::Separator();
+        if (show_subtitles) {
+            heading("Already transcribed", 17);
+            observe_control("Already transcribed");
+            auto details = "SRT · " + transfer_size(subtitles->bytes) + " · ";
+            if (subtitles->summary) {
+                const auto lines = subtitles->summary->text_lines;
+                details += std::to_string(lines) + (lines == 1 ? " subtitle line" : " subtitle lines");
+            } else {
+                details += "line count unavailable";
+            }
+            ImGui::TextWrapped("%s", details.c_str());
+            if (!subtitles->summary) {
+                ImGui::TextWrapped("SRT could not be read or contains invalid cues.");
+            } else if (const auto last = subtitles->summary->last_end_seconds; !last) {
+                ImGui::TextWrapped("SRT contains no timed cues.");
+            } else {
+                const double duration = wave ? wave->media_duration.value_or(wave->complete ? wave->duration : 0.) : 0.;
+                if (duration <= 0.) {
+                    ImGui::TextWrapped("Last cue ends at %.1f s. Media duration unavailable.", *last);
+                } else {
+                    const double gap = duration - *last;
+                    ImGui::TextWrapped("Last cue %.1f s / media %.1f s.", *last, duration);
+                    if (gap > 1.) ImGui::TextWrapped("%.1f s after last cue. Check for trailing silence or missing subtitles.", gap);
+                    else if (gap < -1.) ImGui::TextWrapped("Last cue extends beyond the media.");
+                    else ImGui::TextWrapped("Subtitles reach the media end.");
+                }
+            }
+            if (subtitles->txt_missing) {
+                spacer(3);
+                ImGui::BeginDisabled(choosing);
+                constexpr char label[] = "Convert subtitles";
+                const float width = ImGui::GetContentRegionAvail().x;
+                const bool compact = width < ImGui::CalcTextSize(label).x + 2 * ImGui::GetStyle().FramePadding.x;
+                if (compact) ImGui::PushFont(theme_.fonts.regular, 13);
+                if (imkit::ActionButton(label, imkit::ActionVariant::Primary,
+                        {width, std::max(unit(43), ImGui::GetFrameHeight())}, button_style))
+                    command = Command::convert_subtitles;
+                observe_control(label);
+                if (compact) ImGui::PopFont();
+                ImGui::EndDisabled();
+            }
+            return;
+        }
         heading("Output format", 17);
         const float format_label_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * .5f;
         ImGui::SameLine(0, unit(4));

@@ -15,7 +15,7 @@ public:
     static void probe(const std::filesystem::path& path, bool appending = false);
     static std::unique_ptr<TranscriptOutput> open(const std::filesystem::path& path,
         bool assume_yes, bool recursive, const std::function<bool()>& confirm,
-        const std::function<void(const std::string&)>& cleanup_error = {});
+        const std::function<void(const std::string&)>& cleanup_error = {}, bool require_new = false);
     // Copy the verified prefix to a same-directory staging file under a source
     // lock. Failed appends/header patches leave the original bytes untouched.
     static std::unique_ptr<TranscriptOutput> append(const std::filesystem::path& path,
