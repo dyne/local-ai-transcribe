@@ -16,6 +16,9 @@ function Invoke-Native([string]$Program, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Native command failed ($LASTEXITCODE): $Program $Arguments" }
 }
 $cache = Get-Command ccache -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$aria2 = Get-Command aria2c -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$downloadOptions = @()
+if ($aria2) { $downloadOptions += "-DTRANSCRIBE_ARIA2C:FILEPATH=$($aria2.Source)" }
 if ($IsWindows) {
     if ($env:GITHUB_ACTIONS -eq 'true') {
         # CI-only build tools. Keep the driver, registry and machine PATH untouched.
@@ -24,8 +27,8 @@ if ($IsWindows) {
         $url = "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
         $archive = Join-Path $Work "vulkan-$version.exe"
         $env:VULKAN_SDK = Join-Path $Work "VulkanSDK-$version"
-        Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2
-        if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne $digest) { throw 'Vulkan SDK digest mismatch.' }
+        Invoke-Native cmake ($downloadOptions + @("-DDOWNLOAD_URL=$url", "-DDOWNLOAD_ARCHIVE=$archive",
+            "-DDOWNLOAD_SHA256=$digest", '-P', "$source/cmake/DownloadPinnedArchive.cmake"))
         $install = Start-Process -FilePath $archive -Wait -PassThru -ArgumentList @(
             '--root', ('"' + $env:VULKAN_SDK + '"'), '--accept-licenses', '--default-answer',
             '--confirm-command', 'install', 'copy_only=1')
@@ -51,15 +54,15 @@ if ($IsMacOS -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.T
     $armSdkOptions += @("-DCMAKE_OSX_SYSROOT=$env:SDKROOT", "-DCMAKE_OSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET")
 }
 if ($cache -and -not $IsWindows) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
-Invoke-Native cmake ($ffmpegArguments + @('-P', "$source/cmake/BuildFFmpeg.cmake"))
+Invoke-Native cmake ($downloadOptions + $ffmpegArguments + @('-P', "$source/cmake/BuildFFmpeg.cmake"))
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja',
     '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
     '-DBUILD_TESTING=ON', '-DTRANSCRIBE_PROFILE=production',
     '-DTRANSCRIBE_BUILD_GUI=ON', "-DTRANSCRIBE_FFMPEG_ROOT=$Work/ffmpeg/install",
     "-DTRANSCRIBE_SOURCE_REVISION=$Revision")
 if ($IsWindows) {
-    Invoke-Native cmake @('-DNATIVE_SDK_PLATFORM=windows_x64', "-DNATIVE_SDK_DESTINATION=$Work/sdk",
-        '-P', "$source/cmake/AcquireNativeSDK.cmake")
+    Invoke-Native cmake ($downloadOptions + @('-DNATIVE_SDK_PLATFORM=windows_x64', "-DNATIVE_SDK_DESTINATION=$Work/sdk",
+        '-P', "$source/cmake/AcquireNativeSDK.cmake"))
     $sdk = @(Get-ChildItem "$Work/sdk" -Directory -Filter 'openvino_genai_*')
     if ($sdk.Count -ne 1) { throw 'Expected one pinned OpenVINO GenAI SDK.' }
     $root = $sdk[0].FullName

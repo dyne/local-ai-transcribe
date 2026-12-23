@@ -46,6 +46,9 @@ New-Item -ItemType Directory -Force $Work | Out-Null
 $cmake = Get-Command cmake -CommandType Application | Select-Object -First 1 -ExpandProperty Source
 $ctest = Get-Command ctest -CommandType Application | Select-Object -First 1 -ExpandProperty Source
 $cache = Get-Command ccache -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$aria2 = Get-Command aria2c -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$downloadOptions = @()
+if ($aria2) { $downloadOptions += "-DTRANSCRIBE_ARIA2C:FILEPATH=$($aria2.Source)" }
 $toolPath = Join-Path $Work 'native-tools'
 New-Item -ItemType Directory -Force $toolPath | Out-Null
 $directories = @()
@@ -88,12 +91,12 @@ function Invoke-Native([string]$Program, [string[]]$Arguments) {
 }
 $sdkArguments = @("-DNATIVE_SDK_PLATFORM=$platform", "-DNATIVE_SDK_DESTINATION=$Work/sdk")
 if ($SdkArchive) { $sdkArguments += "-DNATIVE_SDK_ARCHIVE=$([IO.Path]::GetFullPath($SdkArchive))" }
-Invoke-Native $cmake ($sdkArguments + @('-P', 'cmake/AcquireNativeSDK.cmake'))
+Invoke-Native $cmake ($downloadOptions + $sdkArguments + @('-P', 'cmake/AcquireNativeSDK.cmake'))
 $sdk = Get-ChildItem "$Work/sdk" -Directory | Where-Object Name -Like 'openvino_genai_*' | Select-Object -ExpandProperty FullName
 if (@($sdk).Count -ne 1) { throw 'Expected exactly one pinned GenAI SDK' }
 $ffmpegArguments = @("-DDESTINATION=$Work/ffmpeg")
 if ($cache) { $ffmpegArguments += "-DCCACHE=$($cache.Source)" }
-Invoke-Native $cmake ($ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
+Invoke-Native $cmake ($downloadOptions + $ffmpegArguments + @('-P', 'cmake/BuildFFmpeg.cmake'))
 $options = @('-S', $source, '-B', "$Work/build", '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release', "-DBUILD_TESTING=$(($BuildOnly -or $PackageOnly) ? 'OFF' : 'ON')",
     '-DTRANSCRIBE_PROFILE=legacy-windows', "-DTRANSCRIBE_BUILD_GUI=$Gui",
     "-DCMAKE_PREFIX_PATH=$sdk/runtime/cmake;$Work/ffmpeg/install", "-DTRANSCRIBE_NATIVE_SDK_ROOT=$sdk",
