@@ -8,8 +8,11 @@ REVISION ?= $(shell git rev-parse HEAD)
 VALIDATION_WORK ?=
 VALIDATION_OPTIONS ?=
 VALIDATION ?= NPU
+HARDWARE_EXE ?= $(BUILD_DIR)/local-ai-transcribe$(if $(filter Windows_NT,$(OS)),.exe)
+HARDWARE_EVIDENCE ?= $(BUILD_DIR)/hardware-evidence
+HARDWARE_OPTIONS ?=
 
-.PHONY: all configure build test package validate install run clean
+.PHONY: all configure build test package validate test-hardware install run clean
 all: build
 
 configure:
@@ -36,6 +39,9 @@ package validate install:
 	@printf '%s\n' 'Release packaging and inference validation require Windows. Use make build and make test for Linux preview.'
 	@exit 2
 endif
+
+test-hardware:
+	"$(PWSH)" -NoProfile -File tools/native/SmokeNpu.ps1 -Executable "$(HARDWARE_EXE)" -Evidence "$(HARDWARE_EVIDENCE)" $(HARDWARE_OPTIONS)
 
 run:
 	"$(BUILD_DIR)/local-ai-transcribe" $(ARGS)
