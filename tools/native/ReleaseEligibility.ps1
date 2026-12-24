@@ -4,7 +4,7 @@ function Get-ReleaseTargets {
     @(
         @{platform='linux-x86_64-musl'; os='Linux'; architecture='x86_64'; prefix='linux-x86_64-musl-gui-ON'; suite='musl-release/evidence/ctest'; archive='local-ai-transcribe-linux-x86_64-musl.tar.gz'},
         @{platform='windows-x64'; os='Windows'; architecture='x64'; prefix='production-windows-2025-gui-ON'; suite='production/evidence/ctest'; archive='local-ai-transcribe-windows-x64.zip'},
-        @{platform='macos-arm64'; os='macOS'; architecture='arm64'; prefix='production-xcode-27-gui-ON'; suite='production/evidence/ctest'; archive='local-ai-transcribe-macos-arm64.zip'},
+        @{platform='macos-arm64'; os='macOS'; architecture='arm64'; prefix='production-macos-26-gui-ON'; suite='production/evidence/ctest'; archive='local-ai-transcribe-macos-arm64.zip'},
         @{platform='macos-x86_64'; os='macOS'; architecture='x86_64'; prefix='production-macos-26-intel-gui-ON'; suite='production/evidence/ctest'; archive='local-ai-transcribe-macos-x86_64.zip'}
     )
 }
