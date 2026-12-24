@@ -2,7 +2,7 @@
 
 Pull requests build the GUI on Windows x64 (MSVC) and Intel macOS
 (`macos-26-intel`). Manual and release runs also build on Arm64 macOS
-(`xcode-27`). Each build runs the full model-free suite, with 198 tests on
+(`macos-26`). Each build runs the full model-free suite, with 198 tests on
 Windows and 200 on each Mac. No workflow downloads or loads model weights.
 
 macOS production forces curl's `CURL_ZLIB`, `CURL_BROTLI` and `CURL_ZSTD`
@@ -14,10 +14,10 @@ enforce that policy. HTTPS/OpenSSL and strict runtime ownership checks remain
 enabled; unowned Homebrew libraries are not copied as a workaround.
 
 Only the Arm package lane resolves the image-default Xcode through
-`xcode-select -p`, validates major version 27 and exports `DEVELOPER_DIR` plus its
+`xcode-select -p`, validates major version 26 and exports `DEVELOPER_DIR` plus its
 resolved C/C++ compilers. It uses no hardcoded Xcode installation path or
-fallback. The Arm production and clean-install lanes both run on `xcode-27`.
-New Arm production artifacts use the `production-xcode-27` prefix.
+fallback. A separate `xcode-27` runner installs the Arm archive built on `macos-26`.
+The download and release checks use the producer’s `production-macos-26-gui-ON` prefix.
 Before dependency builds, the Arm lane logs Xcode, SDK, compiler and actual
 host runtime, then compiles, links and runs `stop_source`, `stop_token` and
 `jthread` cancellation with a ten-second process bound. The macOS
