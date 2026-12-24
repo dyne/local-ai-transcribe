@@ -132,6 +132,21 @@ Real-model tools require `-HumanQualification` and reject CI and assistant
 sessions before acquisition or execution. Assistants must never invoke their
 real-model paths or bypass these guards.
 
+## Quick local feedback
+
+Use the same build directory and CMake options as your regular development
+build. The two shortcuts keep the GUI enabled.
+
+| Command | What runs |
+| --- | --- |
+| `make test-quick` | All registered CTest checks except the four-case desktop journey. |
+| `make test-desktop-quick` | One desktop journey at 1120 pixels and 1× scale, with the SDL dummy display. Captures go in `desktop-quick-results` under the build directory. |
+| `make test` | The full local CTest inventory, including all four desktop sizes and scales. |
+
+Start with the quick suite for code changes. Run the single desktop journey
+for GUI feedback and the full suite when changing layout or display scaling.
+CI also runs native-window checks on the target platforms.
+
 ## Hardware smoke test
 
 See the [hardware testing guide](HARDWARE-TESTING.md) for a configuration

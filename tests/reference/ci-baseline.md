@@ -8,12 +8,18 @@ suites plus macOS dependency diagnostics. The same application
 artifact supplies desktop and CLI entrypoints, with its companion srt2txt.
 The final **Model-free required** status rejects failed, skipped or cancelled
 required jobs.
-Pull requests require GUI-enabled production builds for Ubuntu, Windows,
+Pull requests that change code or packaging inputs require GUI-enabled production builds for Ubuntu, Windows,
 Intel macOS, and static Linux musl. The installed checks cover Windows,
 Intel macOS, and Linux musl. Manual and release qualification also run
 the native Arm64 build on `macos-26` and clean installation on `xcode-27`.
 Those runs require the exact source, CTest, native GUI, archive, and
 installed matrix for all four targets before `Model-free required` succeeds.
+PRs limited to `GUIDE.md`, `HARDWARE-TESTING.md`, or Markdown under
+`tests/reference/` run a diff check for whitespace errors. The required
+status still runs. Changes to `README.md`, `BUILDING.md`, notices,
+licenses, workflows, or release inputs use the full PR checks. Manual and
+versioned release runs always use their normal matrix.
+
 The model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
 
