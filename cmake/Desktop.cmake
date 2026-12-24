@@ -130,6 +130,13 @@ if(BUILD_TESTING)
     if(MSVC)
         target_compile_options(desktop-application-test PRIVATE /utf-8)
     endif()
+    add_custom_target(desktop-journey-quick
+        COMMAND "${CMAKE_COMMAND}" -E env SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
+            "XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/desktop-path-probe"
+            "$<TARGET_FILE:desktop-application-test>"
+            "${CMAKE_CURRENT_BINARY_DIR}/desktop-quick-results" 1120 1
+        DEPENDS desktop-application-test
+        VERBATIM)
     add_test(NAME desktop_application_journeys COMMAND desktop-application-test "${CMAKE_CURRENT_BINARY_DIR}/desktop-application-results")
     set_tests_properties(desktop_application_journeys PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/desktop-path-probe" TIMEOUT 240)
     add_executable(transcribe-desktop-test tests/native/desktop_test.cpp native/desktop/job.cpp native/desktop/waveform.cpp)

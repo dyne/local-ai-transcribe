@@ -21,13 +21,30 @@ env:
   TRANSCRIBE_RELEASE_VERSION: ${{ inputs.release_version }}
 
 jobs:
+  scope:
+    name: Select PR checks
+    runs-on: ubuntu-24.04
+    outputs:
+      docs_only: ${{ steps.paths.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v6.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: paths
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: bash tools/native/CheckDocumentationChanges.sh >> "$GITHUB_OUTPUT"
   windows:
-    if: inputs.release_version == ''
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true' && inputs.release_version == ''
     uses: ./.github/workflows/native-preprocessing.yml
     with:
       package: false
   linux:
-    if: inputs.release_version == ''
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true' && inputs.release_version == ''
     name: Linux desktop model-free (GUI ON)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -80,6 +97,8 @@ jobs:
             ${{ runner.temp }}/model-free-results/desktop-application/
             ${{ runner.temp }}/model-free-results/desktop-native/
   production:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     name: Production desktop (${{ matrix.os }}, GUI ON)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -172,7 +191,8 @@ jobs:
             ${{ runner.temp }}/production/openssl-formula.rb
             ${{ runner.temp }}/arm-toolchain/
   macos-diagnostics:
-    if: inputs.release_version == ''
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true' && inputs.release_version == ''
     name: macOS baseline dependency diagnostics
     runs-on: macos-26-intel
     timeout-minutes: 15
@@ -213,6 +233,8 @@ jobs:
       artifact: production-${{ matrix.build_os || matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
       archive: local-ai-transcribe-${{ matrix.platform }}.zip
   musl:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     uses: ./.github/workflows/desktop-linux-release.yml
     with:
       release_version: ${{ inputs.release_version || '' }}
@@ -251,13 +273,15 @@ jobs:
         run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
   required:
     name: Model-free required
-    needs: [windows, linux, macos-diagnostics, production, installed, musl, release-matrix]
+    needs: [scope, windows, linux, macos-diagnostics, production, installed, musl, release-matrix]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Require checks selected for this run
         env:
-          DEVELOPMENT_EXPECTED: ${{ inputs.release_version && 'skipped' || 'success' }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          DEVELOPMENT_EXPECTED: ${{ (needs.scope.outputs.docs_only == 'true' || inputs.release_version != '') && 'skipped' || 'success' }}
+          PRODUCTION_EXPECTED: ${{ needs.scope.outputs.docs_only == 'true' && 'skipped' || 'success' }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           LINUX_RESULT: ${{ needs.linux.result }}
           MACOS_RESULT: ${{ needs.macos-diagnostics.result }}
@@ -267,6 +291,10 @@ jobs:
           MATRIX_RESULT: ${{ needs.release-matrix.result }}
           MATRIX_EXPECTED: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
         run: |
+          if [ "$SCOPE_RESULT" != success ]; then
+            echo "Could not determine required checks: $SCOPE_RESULT"
+            exit 1
+          fi
           for result in "$WINDOWS_RESULT" "$LINUX_RESULT" "$MACOS_RESULT"; do
             if [ "$result" != "$DEVELOPMENT_EXPECTED" ]; then
               echo "Expected development checks to report $DEVELOPMENT_EXPECTED, got $result"
@@ -274,8 +302,8 @@ jobs:
             fi
           done
           for result in "$PRODUCTION_RESULT" "$INSTALLED_RESULT" "$MUSL_RESULT"; do
-            if [ "$result" != success ]; then
-              echo "Required model-free lane did not succeed: $result"
+            if [ "$result" != "$PRODUCTION_EXPECTED" ]; then
+              echo "Expected production checks to report $PRODUCTION_EXPECTED, got $result"
               exit 1
             fi
           done

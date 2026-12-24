@@ -12,7 +12,7 @@ HARDWARE_EXE ?= $(BUILD_DIR)/local-ai-transcribe$(if $(filter Windows_NT,$(OS)),
 HARDWARE_EVIDENCE ?= $(BUILD_DIR)/hardware-evidence
 HARDWARE_OPTIONS ?=
 
-.PHONY: all configure build test package validate test-hardware install run clean
+.PHONY: all configure build test test-quick test-desktop-quick package validate test-hardware install run clean
 all: build
 
 configure:
@@ -23,6 +23,13 @@ build: configure
 
 test: build
 	ctest --test-dir "$(BUILD_DIR)" -C Release --no-tests=error --output-on-failure
+
+# Iterate locally without running the four-case desktop capture matrix.
+test-quick: build
+	ctest --test-dir "$(BUILD_DIR)" -C Release --no-tests=error --output-on-failure --exclude-regex '^desktop_application_journeys$$'
+
+test-desktop-quick: configure
+	$(CMAKE) --build "$(BUILD_DIR)" --config Release --parallel 2 --target desktop-journey-quick
 
 ifeq ($(OS),Windows_NT)
 package: build
