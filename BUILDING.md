@@ -134,33 +134,8 @@ real-model paths or bypass these guards.
 
 ## Hardware smoke test
 
-Run this target against a built or extracted executable. It reports the OS,
-architecture, build profile, compiled backends and enumerated devices, then
-prints the path to the saved diagnostics and JSON report. PowerShell 7 is
-required.
-
-```sh
-make test-hardware HARDWARE_EXE=/path/to/local-ai-transcribe
-```
-
-On Windows, point at the extracted `local-ai-transcribe.exe`. On macOS,
-use `Local AI Transcribe.app/Contents/MacOS/local-ai-transcribe`, quoting
-the full path. The equivalent direct command is
-`pwsh -NoProfile -File tools/native/SmokeNpu.ps1 -Executable <path> -Evidence <directory>`.
-
-For a real transcription check after review, pass
-`HARDWARE_OPTIONS='-InputFile speech.wav -Device GPU -Model /path/to/ggml-tiny.bin -HumanQualification'`
-to make, or pass those options directly to the script. It runs offline
-with the selected device only. Use `CPU` for the CPU baseline, `GPU` with
-GGML for Metal or Vulkan, and `NPU` with a cached or local OpenVINO export on
-Windows. To check Intel OpenVINO GPU, give `GPU` a complete OpenVINO export.
-The Linux static release supports CPU. The Linux Vulkan check requires a
-native production build with Vulkan enabled.
-
-Add `-ValidateCacheReuse` to run a second pass in the same isolated runtime
-cache and compare output bytes. The report records the requested and selected
-devices, model path, exit status and elapsed time. Device enumeration and
-selection do not measure where the model's operations ran.
+See the [hardware testing guide](HARDWARE-TESTING.md) for a configuration
+check, offline transcription tests, and what to share from each machine.
 
 ## Manual NPU checks
 
