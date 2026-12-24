@@ -1,10 +1,9 @@
 # Windows and macOS production package contracts
 
-The standard `model-free.yml` production matrix uses native Windows MSVC x64,
-macOS Arm64 (`xcode-27`) and macOS Intel (`macos-26-intel`) runners. All build GUI ON production, then execute
-the full exact model-free inventory: Windows198 and macOS200, with no macOS
-exclusions. Linux production/musl defaults are separate and unchanged. No
-workflow acquires, initializes or transcribes real model weights.
+Pull requests build the GUI on Windows x64 (MSVC) and Intel macOS
+(`macos-26-intel`). Manual and release runs also build on Arm64 macOS
+(`xcode-27`). Each build runs the full model-free suite, with 198 tests on
+Windows and 200 on each Mac. No workflow downloads or loads model weights.
 
 macOS production forces curl's `CURL_ZLIB`, `CURL_BROTLI` and `CURL_ZSTD`
 cache strings to `OFF`, including preexisting `AUTO` entries. These optional

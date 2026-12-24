@@ -550,7 +550,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
     const auto origin = ImGui::GetCursorScreenPos();
     const auto area = ImGui::GetContentRegionAvail();
     const bool wide = area.x >= unit(780);
-    const bool stacked_header = area.x < unit(700);
+    const bool stacked_header = !wide;
     const bool compact_header = scale_ > 1.25f && area.x < unit(440);
     const bool focused = job.download && (!wide || area.y < unit(662));
     const bool hide_header = focused && area.y < unit(480);
@@ -618,6 +618,7 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
                                 ImGui::GetColorU32(mint), unit(bar.radius));
         }
         ImGui::SetCursorScreenPos({p.x + unit(69), p.y - unit(1)});
+        constexpr auto foundation_url = "https://plan-b.foundation";
         if(compact_header) {
             ImGui::PushFont(theme_.fonts.display,24);
             ImGui::PushTextWrapPos(right);
@@ -629,18 +630,24 @@ Command Workspace::draw(const JobSnapshot& job, const Job& run, const std::files
             ImGui::PopFont();
             ImGui::SetCursorScreenPos({p.x,p.y + unit(116)});
             ImGui::PushFont(theme_.fonts.regular,10);
-            ImGui::TextWrapped("Dyne.org · " TRANSCRIBE_APP_VERSION);
+            ImGui::TextLinkOpenURL("Plan-B.foundation", foundation_url);
+            ImGui::SameLine();
+            ImGui::TextUnformatted(TRANSCRIBE_APP_VERSION);
             ImGui::PopFont();
         }else {
             heading("Local AI Transcribe", 34);
             ImGui::SetCursorScreenPos({p.x + unit(71), p.y + unit(39)});
             info(preview_ ? "Model-free media preview" : "Audio and video transcription");
 
-        float y = p.y + unit(stacked_header ? 64 : 8);
-        for (const char* line : {"Copyright (C) 2026 Dyne.org Foundation.", "Free and Open Source software " TRANSCRIBE_APP_VERSION}) {
-            draw->AddText({right - ImGui::CalcTextSize(line).x, y}, ImGui::GetColorU32(muted), line);
-            y += ImGui::GetTextLineHeightWithSpacing();
-        }
+            constexpr auto copyright = "Copyright (C) 2026-2027 Denis Roio, Plan-B foundation";
+            constexpr auto version = "Free and Open Source software " TRANSCRIBE_APP_VERSION;
+            ImGui::PushFont(theme_.fonts.regular, 13);
+            const float y = p.y + unit(stacked_header ? 64 : 8);
+            ImGui::SetCursorScreenPos({right - ImGui::CalcTextSize(copyright).x, y});
+            ImGui::TextLinkOpenURL(copyright, foundation_url);
+            ImGui::SetCursorScreenPos({right - ImGui::CalcTextSize(version).x, y + ImGui::GetTextLineHeightWithSpacing()});
+            info(version);
+            ImGui::PopFont();
         }
     });
 

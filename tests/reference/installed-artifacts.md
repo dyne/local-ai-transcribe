@@ -1,9 +1,11 @@
-# Clean installed desktop qualification
+# Historical desktop installation checks
 
-`installed-artifacts.yml` closes the independent-job gap in L6: its native
-Windows x64, macOS Arm64/Intel and Linux x86-64 jobs download the exact L6
-archives, without building or installing an inference backend. Each installs
-under the runner temporary directory, outside the checkout/build directories.
+For current builds, see [release gates](release-gates.md). The manual
+`installed-artifacts.yml` workflow checks only the archived L6 packages.
+Each Windows x64, macOS Arm64, macOS Intel and Linux x86-64 job downloads
+its archive and installs it in the runner’s temporary directory, outside
+the checkout and build directories. No job builds or installs an inference
+backend separately.
 Only Linux's owned Xvfb display is provisioned. Hosted images may contain
 Python and SDKs; application children receive an empty environment plus explicit
 OS/display prerequisites, isolated homes and offline flags. Their PATH has no
@@ -73,8 +75,8 @@ and controls retain L6's injected GUI test coverage. Model cache precedence is
 No cache acquisition, real-model reuse or inference is tested here.
 
 `InstalledContent.ps1 -Work <fresh directory>` exercises synthetic valid,
-tampered, extra/missing, duplicate/unsafe, wrong-source, interpreter and missing
-license records without executing any platform binary.
+tampered, extra/missing, duplicate/unsafe, wrong-source, wrong-notice,
+interpreter and missing-license records without executing any platform binary.
 `InstalledPreferences.ps1 -Work <fresh directory>` additionally checks new and
 preexisting paths, cleanup/restoration after failed launch, and rejection when
 only an unrelated directory appears, using synthetic directories and settings.

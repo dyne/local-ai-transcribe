@@ -1,18 +1,20 @@
 # Exact-candidate release gates
 
-`Model-free required` always requires the Windows and both macOS production
-builds, their clean installed jobs, the Linux musl build and clean installed
-job, and the exact release matrix. PRs and manual model-free runs also require
-Windows legacy, Linux preview, standard Ubuntu production, macOS diagnostics
-and the synthetic installation and release fixtures. No skipped, cancelled
-or failed required job passes. Repository
-protection must separately require this status; no repository settings are
-changed here. No `pull_request_target` runs branch code.
+Pull requests check Windows, Intel macOS and static Linux packages in
+clean installations. They also run the legacy Windows, Linux preview and
+Ubuntu production tests, macOS diagnostics and synthetic release fixtures.
+Manual runs add macOS Arm64 and assemble the four-platform release matrix.
+Versioned builds run the four shipping targets and assemble the same matrix.
+
+The **Model-free required** check fails if a required job fails, skips or
+gets cancelled. Branch protection must require that check separately.
+No workflow runs branch code through `pull_request_target`.
 
 `qualify-installed.yml` downloads a specifically named artifact from the same
 workflow run/attempt, queries its GitHub artifact ID/digest, and binds source,
 platform and archive SHA before executing the shared clean-installed checker.
-It uses the same checkout source as the producer. Historical
+It uses the same checkout as the producer and checks that the installed
+`NOTICE.txt` matches the source file byte for byte. Historical
 `installed-artifacts.yml` is dispatch-only and qualifies the frozen L6 packages;
 its green status cannot qualify another source or release.
 
@@ -25,7 +27,7 @@ capture directories. Every target must match the source, run and attempt;
 the recorded raw inventory SHA is retained. Only the trusted source's LF bytes
 or their exact Windows CRLF encoding are accepted; a different inventory fails,
 and the full JUnit identity/count/failure/skip checks remain required.
-installed input IDs/digests and archive SHA bind producer to consumer. The matrix
+Installed input IDs/digests and archive SHA bind producer to consumer. The matrix
 does not convert a PR merge artifact into an artifact of a later main/review SHA.
 Rebuild/requalify that exact SHA when necessary. Do not edit/stamp/repack archives
 after qualification: any byte change invalidates all later approvals.

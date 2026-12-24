@@ -39,7 +39,9 @@ Push-Location "$Work/extracted"
 try { & cmake -E tar xf $Archive; if ($LASTEXITCODE -ne 0) { throw 'Archive extraction failed.' } }
 finally { Pop-Location }
 $root = "$Work/extracted"
-$content = Test-InstalledContent $root $Revision $Platform
+# Historical archives were built from a different checkout.
+$notice = if ($InputIdentityFile) { "$source/NOTICE.txt" } else { '' }
+$content = Test-InstalledContent $root $Revision $Platform -ExpectedNotice $notice
 $relative = if ($IsMacOS) { 'Local AI Transcribe.app/Contents/MacOS' } else { '' }
 $suffix = if ($IsWindows) { '.exe' } else { '' }
 $cli = "$root/$relative/local-ai-transcribe$suffix"

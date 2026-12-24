@@ -1,12 +1,13 @@
 # Desktop compatibility and reversible rollout
 
-Production selects one in-process runtime per batch behind the existing SDL3
-desktop, CLI and native `srt2txt`. All four candidate builds enable the GUI;
-passing arguments selects the CLI in that same application. No Python,
-interpreter, model conversion tool or upstream example executable is required.
-Real-model equivalence to the previous Windows release is pending human
-qualification after terminal review. Automatic release checks cover packaging
-and model-free behavior.
+Choose the archive for your operating system and processor. Open the app
+for the desktop or pass arguments to the same executable for the CLI.
+Each archive includes the subtitle converter. You can run both programs
+without Python or model conversion tools.
+
+Automated tests check installation and behavior with synthetic inputs.
+A human still needs to compare real transcripts with the previous Windows
+release.
 
 | Candidate | Application and companion | Runtime contract and observed limits |
 | --- | --- | --- |
@@ -45,7 +46,7 @@ Production tries NPU, GPU and CPU in requested order. Windows x64 can reuse
 existing OpenVINO Whisper Tiny FP16 or Turbo INT8 snapshots, including on CPU.
 OpenVINO handles Intel NPUs and supported Intel GPUs. Dedicated Vulkan GPUs can
 use whisper.cpp. The macOS builds use Metal and Accelerate. Portable CPU
-fallback remains available on every platform. See the [selection rules](../../README.md)
+fallback remains available on every platform. See the [selection rules](../../GUIDE.md#models-and-devices)
 and [GGML manifest](ggml-models.md). Explicit selections never change model
 or format. The app does not convert IR. Compare like model tiers, precisions
 and machines when evaluating speed.

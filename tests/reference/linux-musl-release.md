@@ -1,6 +1,6 @@
 # Linux x86-64 static desktop release
 
-The release workflow pins dyne/musl-action to
+The Linux release uses [dyne/musl-action](https://github.com/dyne/musl-action) at commit
 `abc4ba007dfe8305b78ca772445db4418090e64f`, profile `static-x11`, and SDK
 `v4.0.0`. The standard x86-64 archive SHA256 is
 `53d059be3b7ade7411c402fc57319400971490b4d4bc9b433a6f52e059c111ac`.
