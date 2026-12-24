@@ -218,22 +218,15 @@ tests/native/BuildProfile.cmake:
 3. Launch staged srt2txt --help.
 4. Inspect the staged file inventory for weights, Python and inference tools.
 
-Linux and Windows production lanes additionally launch the staged executable
-with synthetic missing, legacy IR and invalid-GGML files (seven total checks).
-Each must report the actionable identity error before the pending engine
-refusal and leave transcripts absent. The graph requires the production
-factory's shared resolver link. Five synthetic factory CTest cases also
-exercise successful resolution, CLI diagnostics and desktop observers before
-the pending refusal. No valid real weights are supplied. On macOS, the known
-executable-location blocker prevents non-help entrypoint setup until L6;
-its four-check staging portion records this unsupported setup launch explicitly.
-The separate CTest portion still requires all 198 applicable injected/model-free
-tests out of 200 registered, including all shared-job decoder/output/cancellation
-cases. Only `cli_executable_location` and `installed_process_observation` are
-explicitly excluded with source-bound reasons/owners, never counted as passes.
-Linux production executes 201 CTests; Windows executes 198. The preview-only
-cached-model guard remains required in Linux preview, not production.
-See `ci-baseline.md` for exact inventories and evidence boundaries.
+Each production job also tests three invalid inputs with the staged
+executable. A missing file, a legacy IR directory and an invalid GGML file
+must each produce a specific diagnostic without writing a transcript.
+That brings the total to seven profile checks. These checks use synthetic
+files and never load model weights.
+
+The production suites run 201 tests on Linux, 198 on Windows and 200 on
+each macOS architecture. The cached-model guard runs only in Linux preview.
+See the [CI baseline](ci-baseline.md) for the full inventory.
 
 The Linux preview lane runs the same four checks with a forbidden production
 graph and preview help identity. Capture graph, inventory, stdout/stderr,

@@ -1,8 +1,8 @@
 # Verified GGML identities
 
-`native/ggml_models.*` provides discovery and verification for the shared
-engine adapter. The whisper.cpp adapter uses GGML on CPU, Metal or Vulkan. Preview
-remains inert and legacy Windows keeps its OpenVINO resolver and device defaults.
+The desktop and CLI use `native/ggml_models.*` to find and verify Whisper
+weights for CPU, Metal and Vulkan. Preview never loads weights. Legacy
+Windows uses its own OpenVINO resolver and device defaults.
 
 Both supported models are multilingual F16, MIT licensed, from
 [`ggerganov/whisper.cpp`](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1)

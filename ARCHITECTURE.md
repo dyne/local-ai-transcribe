@@ -1,9 +1,9 @@
 # Architecture
 
-local-ai-transcribe is a native desktop and command-line app for local media.
-Production selects OpenVINO or whisper.cpp and writes SubRip subtitles or plain
-text beside the input. The development preview runs the media workflow without activating
-Whisper or publishing transcripts.
+The desktop and CLI share a media pipeline. In production, OpenVINO or
+whisper.cpp transcribes the first audio stream and the app saves subtitles
+or text beside the input. The preview stops before inference and leaves
+transcripts untouched.
 
 - `native/main.cpp`, `native/native_job.cpp`: executable composition and shared
   media pipeline with profile-selected inference.
@@ -93,32 +93,25 @@ stages the matched runtime DLLs beside the executables. The optional
 device-driver stack (including Level Zero) is supplied by the operating system.
 SSG/FFTW and curl are compiled from pinned source; FFmpeg is an audio-only native
 source build. Archive manifests identify every bundled file and source revision.
-Required PR checks run GUI-enabled preview/legacy inventories, production
-on the three OS families/four architectures, native diagnostics and independent
-clean installed jobs. Linux distribution uses the pinned Dyne static-x11 action;
-local Linux remains preview. `Model-free required` also depends on the exact
-release matrix, which joins archive/source identities, CTest/JUnit and inventory
-hashes, native GUI captures, GitHub artifact IDs/digests and installed receipts
-from the same source/run/attempt. All checks use synthetic or injected inputs.
-The legacy `BuildAndPackage.ps1` compile/package-only modes remain explicit
-tools and cannot satisfy release qualification. Test-only observers never enter
-the shipped packages. Real-model smoke tools remain human-only after terminal
-review; no supervised or CI command acquires or initializes weights.
 
-The previous public release is Windows-only. A read-only version job uses pinned
-ietf-tools/semver-action against the exact event SHA and highest reachable stable
-tag. The native cutover requires v2.2.0 -> v3.0.0 with BREAKING CHANGE; subsequent
-no-bump ranges skip candidate release creation. The main release workflow builds
-the complete versioned candidate but holds publication, with no write-enabled
-job. The retained publisher defaults to dry-run and requires an immutable matrix,
-terminal review, later human qualification and later separate authorization.
-Only a separately authorized publication could create an exact lightweight tag,
-resume a matching draft, verify all eight archive/checksum assets, and publish.
-Conflicting identities fail; public releases stay read-only. Source/artifact
-change invalidates approval digests. Windows rollback selects a retained previous
-installation without rewriting tags, models or transcripts. See
-`tests/reference/release-gates.md` and `tests/reference/compatibility-guide.md` for the evidence
-contract, OS/signing limits and pending real quality/hardware checks.
+## Testing and releases
+
+Pull requests run the preview, legacy Windows and production tests with
+synthetic inputs. Separate jobs install and check the Windows, Intel macOS
+and static Linux packages. Manual checks and release builds add macOS Arm64.
+The [CI baseline](tests/reference/ci-baseline.md) lists the tests for each
+platform. Local Linux builds use the preview profile.
+
+On main, a version bump triggers a fresh build of all four packages. CI
+matches the test results, GUI captures and installation records to the
+source revision and archive digests from the same run and attempt. Only
+the final job can publish. It verifies all four archives and their checksums
+before making the draft public. See the [release gates](tests/reference/release-gates.md)
+for retries and the [compatibility guide](tests/reference/compatibility-guide.md)
+for rollback.
+
+CI never downloads model weights. A human must check transcription quality
+and hardware performance separately on the reviewed artifacts.
 
 The Python application, PyInstaller spec and reference capture tools are
 archived on the `old/python-prototype` branch. Historical reference reproduction

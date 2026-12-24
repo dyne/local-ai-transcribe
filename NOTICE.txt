@@ -1,7 +1,8 @@
-local-ai-transcribe — Copyright (C) 2026 Dyne.org Foundation.
+Local AI Transcribe by Plan-B.foundation (https://plan-b.foundation)
+Copyright (C) 2026-2027 Denis Roio, Plan-B foundation
+
 Application license: GNU Affero General Public License version 3.
 License text: https://www.gnu.org/licenses/agpl-3.0.txt
-Corresponding application source and reproducible native build instructions are
-identified by the exact revision in SOURCES.txt. Bundled dependencies retain
-their own licenses and notices alongside this file. Model files are downloaded
-separately and retain their upstream licenses; no model is embedded here.
+Use the revision in SOURCES.txt to find the corresponding source code and
+build instructions. Bundled dependencies have their own licenses and notices
+alongside this file. Models download separately under their upstream licenses.

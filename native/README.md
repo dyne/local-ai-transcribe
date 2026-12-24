@@ -1,18 +1,17 @@
 # Native implementation
 
-The public executables are `local-ai-transcribe` and the standard-library-only
-`srt2txt` companion. See [the build and validation instructions](../README.md#build-and-local-validation)
-and [architecture](../ARCHITECTURE.md) for usage and module boundaries.
+Run `local-ai-transcribe` without arguments for the desktop or pass files
+and options on the command line. The separate `srt2txt` converter needs only
+the C++ standard library. See the [user guide](../GUIDE.md),
+[build instructions](../BUILDING.md) and [architecture](../ARCHITECTURE.md).
 
-The Windows app is C++20. It uses the matched OpenVINO GenAI/runtime/
-tokenizer SDK pinned by `cmake/NativeSDK.cmake`, an audio-only FFmpeg source
-build, SSG/FFTW preprocessing, and native libcurl/JSON downloads. CMake verifies
-the pinned source/archive hashes. Configuration, compilation and delivery
-require no Python. Linux builds exercise the same FFmpeg, SSG, desktop, and
-CLI workflow as a model-free preview. OpenVINO and the production downloader
-are Windows-only targets. Linux Hub fixtures communicate over loopback HTTP.
+CMake verifies the pinned sources for FFmpeg, SSG, FFTW, curl and JSON.
+The default preview exercises the media pipeline without a model. Production
+includes whisper.cpp on CPU and can use Metal, Vulkan or OpenVINO on
+supported hardware. See [model selection](../GUIDE.md#models-and-devices)
+and the [GGML manifest](../tests/reference/ggml-models.md).
 
-## Models and runtime
+## Legacy Windows models and runtime
 
 `transcribe-models` validates complete OpenVINO Whisper exports. An explicit
 local path takes precedence; an explicit `org/repo` retains its identity.
@@ -59,13 +58,10 @@ conversion independently of OpenVINO.
 policy, preprocessing, transcript, converter and media contracts. The
 `TRANSCRIBE_PREPROCESS_ONLY=ON` variant remains available for source development
 without OpenVINO or FFmpeg. There is no committed media or expected-transcript
-corpus. Test real transcription locally with user-supplied audio.
+corpus.
 
-GitHub Actions compiles the Windows x64 app and companion through
-`BuildAndPackage.ps1 -BuildOnly` for PRs. Main pushes reuse it with `-PackageOnly`
-to retain a Windows ZIP and checksum stamped with the checkout SHA. Hosted CI
-does not download models or run inference. Use the Linux source build for preview.
-Local `SmokeNpu.ps1` requires `-InputFile` and optionally checks exact expected
-TXT bytes. The release workflow previews Conventional Commit versions on PRs;
-main publishes the Windows ZIP only after checksum/source verification, using
-an exact tag and verified draft assets. Model validation remains local.
+Use the [model-free checks](../tests/reference/ci-baseline.md) for development.
+They cover all four release targets. CI verifies the packages and checksums
+before [publishing a release](../tests/reference/release-gates.md).
+Only a human may run the [real-model checks](../tests/reference/production-qualification-v1.md)
+after review, outside CI and supervised sessions.

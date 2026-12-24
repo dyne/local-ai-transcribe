@@ -1,5 +1,5 @@
 # Model-free content validation shared by clean installation and synthetic tests.
-function Test-InstalledContent([string]$Root, [string]$Revision, [string]$Platform) {
+function Test-InstalledContent([string]$Root, [string]$Revision, [string]$Platform, [string]$ExpectedNotice = '') {
     $Root = [IO.Path]::GetFullPath($Root)
     foreach ($entry in Get-ChildItem -LiteralPath $Root -Recurse -Force) {
         if ($entry.LinkType) {
@@ -31,6 +31,9 @@ function Test-InstalledContent([string]$Root, [string]$Revision, [string]$Platfo
     if ($listed.Count -ne $files.Count - 1) { throw 'Installed file inventory is incomplete.' }
     foreach ($required in @('COPYING','NOTICE.txt','LICENSE.fftw','LICENSE.ssg','LICENSE.curl','LICENSE.json','desktop-sources.txt','whisper-sources.txt','hub-download-versions.txt','preprocessing-versions.txt','ffmpeg/build-options.txt')) {
         if (-not (Test-Path -LiteralPath "$doc/$required" -PathType Leaf)) { throw "Missing installed notice/source identity: $required" }
+    }
+    if ($ExpectedNotice -and (Get-FileHash -LiteralPath "$doc/NOTICE.txt").Hash -cne (Get-FileHash -LiteralPath $ExpectedNotice).Hash) {
+        throw 'Installed application notice differs from the source notice.'
     }
     return @{files=$files.Count; checksums=$listed.Count; metadata=$metadata}
 }

@@ -56,12 +56,10 @@ host viewport is reported as such, never as the exact deterministic matrix.
 The host must use X11, Windows or Cocoa; there is no dummy fallback. This does
 not alter a user's display resolution or grant a native display capability.
 
-All three desktops, including standard macOS Intel and Arm runners, retain
-actual architecture/OS evidence in CI. A runner label alone is not proof of
-the architecture that executed the test. Existing macOS executable-location
-and process-observer limitations remain owned by L6 and are not bypassed by
-launching this test host. The shipped CLI/converter checks and two explicit
-macOS exclusions retain their separate evidence and limits.
+Record the operating system and processor that actually ran each test.
+A runner label alone cannot confirm the architecture. Test the shipped CLI
+and converter separately. On macOS, the full suite includes executable
+location and process observation on both Intel and Arm64.
 
 Native chooser answers and the associated external application are injected
 in both automated routes. The application still performs real selected-path

@@ -1,8 +1,8 @@
-# v3.3.3 compatibility oracle, version 1
+# Local AI Transcribe v3.3.3 behavior and quality criteria, version 1
 
 Source: `dyne/local-ai-transcribe` at
-`75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`. This records existing behavior
-before changing engines. Source pointers below refer to that revision.
+`75aec4ff47d1b99c8aff63d0b0a407c395ab05fa`. This guide records how the app behaved
+before the engine change. All source references point to that revision.
 `corpus-v1.json` freezes quality criteria before candidate transcription.
 No media, weights, or frozen generated transcripts belong in Git.
 

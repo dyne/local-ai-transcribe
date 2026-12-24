@@ -17,11 +17,11 @@ installed matrix for all four targets before `Model-free required` succeeds.
 The model-free scope and pending runtime/security qualifications
 are recorded in [build-profiles.md](build-profiles.md).
 
-Repository branch
-protection must require that status to enforce it on merges; this implementation
-does not modify repository settings. The old Windows compile-only PR trigger is
-replaced by the model-free caller. Compile/package-only tools cannot satisfy
-release gates. Versioned runs omit Windows legacy, Linux preview, standard
+Require **Model-free required** in branch protection to enforce these
+checks on merges. The workflow leaves repository settings unchanged.
+A compile-only or package-only run cannot qualify a release.
+
+Versioned runs omit Windows legacy, Linux preview, standard
 Ubuntu production and macOS diagnostics. They also omit the synthetic
 installation and release fixtures. All four shipping targets still require
 their full production suites, native captures, clean installation checks
@@ -164,7 +164,7 @@ Additional model-free checks run before each Windows/Linux build:
 
 The same standard production jobs create Windows/macOS archives and retain package hashes, source/compiler/architecture metadata, native rendered journeys and extracted CLI/companion checks. See [desktop package contracts](desktop-packages.md). Native dialog acceptance, external file associations and real-model qualification remain distinct human checks.
 
-The Arm64 package and clean-install lanes use `xcode-27`. Intel packaging and the independent diagnostic use `macos-26-intel`. In historical run49855189347, Arm package job153624884274 was canceled at2026-12-16T17:23:38Z without a runner or steps, while the separate Arm diagnostic had acquired a runner. The diagnostic moved to Intel while full native package tests remained on both architectures. Earlier `macos-latest` jobs153603716676 and153603717216 in run49849266543 were also queue-only cancellations. These observations establish no package source/test failure. GitHub lists both as [standard hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories). No larger/paid runner is selected; native scheduling and execution remain required evidence. In run49867867099, macos-15 job153669832915 canceled at2026-12-16T18:23:10Z, and retry153684644621 again canceled at18:42:48Z; both had runner_id0 and no steps. The former `macos-26` route also failed to acquire a runner in PR #24. The current Arm route resolves the image-default Xcode 27 and retains the native cancellation preflight. The 15.0 deployment target is build metadata; this route establishes no macOS15 runtime execution.
+The Arm64 package and clean-install lanes use `xcode-27`. Intel packaging and the independent diagnostic use `macos-26-intel`. In historical run 49855189347, Arm package job 153624884274 was canceled at 2026-12-16T17:23:38Z without a runner or steps, while the separate Arm diagnostic had acquired a runner. The diagnostic moved to Intel while full native package tests remained on both architectures. Earlier `macos-latest` jobs 153603716676 and 153603717216 in run 49849266543 were also queue-only cancellations. These observations establish no package source/test failure. GitHub lists both as [standard hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories). No larger/paid runner is selected; native scheduling and execution remain required evidence. In run 49867867099, macos-15 job 153669832915 canceled at 2026-12-16T18:23:10Z, and retry 153684644621 again canceled at 18:42:48Z; both had runner_id 0 and no steps. The former `macos-26` route also failed to acquire a runner in PR #24. The current Arm route resolves the image-default Xcode 27 and retains the native cancellation preflight. The 15.0 deployment target is build metadata; this route establishes no macOS 15 runtime execution.
 
 Hosted CPU compilation and synthetic checks establish no real ASR quality,
 performance, GPU/NPU execution, physical acceleration or real-window behavior.

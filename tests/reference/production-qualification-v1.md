@@ -1,11 +1,12 @@
 # Human production qualification, version 1
 
-Owner: **the human, after terminal whole-branch review**. All results below are
-**pending human validation**. Assistants and automatic/manual CI workflows must
-not acquire weights, initialize a model or execute transcription. A successful
-schema/comparator fixture or injected application test is not a real inference
-result. Qualification tools stay in the source checkout, outside distributed
-binaries. Automatic publication is independent of this procedure.
+**All results are pending human validation.** A human runs these checks
+after reviewing the entire branch. Assistants and CI workflows, including
+manual CI runs, must never download weights, load models or transcribe audio.
+Synthetic tests verify the tools and application logic only.
+
+Qualification tools stay in the source checkout. Automatic publication
+runs independently of these checks.
 Inference/parity claims remain held until the
 human records successful qualification of the reviewed source and exact assets.
 
