@@ -23,7 +23,8 @@ PyInstaller, pip and model conversion tools are not required.
 
 The release packages can transcribe on CPU without a GPU or NPU driver.
 On Windows, install the matching Intel or Vulkan driver for acceleration.
-Intel NPUs use the driver’s Level Zero loader. The static Linux release
+The Windows production package uses the Intel NPU driver’s compiler and
+Level Zero loader. The static Linux release
 uses CPU. Default source builds provide a [model-free preview](BUILDING.md#linux-preview-build).
 
 ## Create subtitles or text
