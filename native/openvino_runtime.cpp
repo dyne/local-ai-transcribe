@@ -2,6 +2,7 @@
 #include "hub_download.hpp"
 #include <nlohmann/json.hpp>
 #include <openvino/openvino.hpp>
+#include <openvino/runtime/intel_npu/properties.hpp>
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
@@ -50,9 +51,16 @@ std::vector<std::string> gpu_targets() {
 }
 
 std::unique_ptr<ov::genai::WhisperPipeline> construct(const PipelineAttempt& attempt, const RuntimeLogger& log = {}) {
-    std::filesystem::create_directories(attempt.cache_dir);
-    const auto cache=attempt.cache_dir.u8string();
-    ov::AnyMap properties{{"CACHE_DIR",std::string(cache.begin(),cache.end())}};
+    const bool driver_compiler = !TRANSCRIBE_LEGACY_OPENVINO && attempt.device == "NPU";
+    // Keep driver-compiled blobs separate from blobs produced by earlier releases.
+    const auto cache_dir = driver_compiler ? attempt.cache_dir / "driver" : attempt.cache_dir;
+    std::filesystem::create_directories(cache_dir);
+    const auto cache = cache_dir.u8string();
+    ov::AnyMap properties{{"CACHE_DIR", std::string(cache.begin(), cache.end())}};
+    if (driver_compiler) {
+        properties.emplace(ov::intel_npu::compiler_type(ov::intel_npu::CompilerType::DRIVER));
+        if (log) log("OpenVINO NPU compiler requested: DRIVER");
+    }
     if(attempt.static_pipeline && (TRANSCRIBE_LEGACY_OPENVINO || attempt.device!="GPU"))
         properties.emplace("STATIC_PIPELINE",true);
     if (!TRANSCRIBE_LEGACY_OPENVINO && attempt.device=="GPU") {
