@@ -5,6 +5,8 @@ Local AI Transcribe is free software by [Plan-B.foundation](https://plan-b.found
 Your recordings stay on your machine. The first run may need to download
 a Whisper model.
 
+[Run the hardware check and share your results](HARDWARE-TESTING.md).
+
 ## Transcribe a recording
 
 1. [Download the archive and SHA-256 checksum](https://github.com/dyne/local-ai-transcribe/releases/latest)
