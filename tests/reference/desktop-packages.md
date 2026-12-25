@@ -2,7 +2,7 @@
 
 Pull requests build the GUI on Windows x64 (MSVC) and Intel macOS
 (`macos-26-intel`). Manual and release runs also build on Arm64 macOS
-(`macos-26`). Each build runs the full model-free suite, with 198 tests on
+(`macos-15`). Each build runs the full model-free suite, with 198 tests on
 Windows and 200 on each Mac. No workflow downloads or loads model weights.
 
 macOS production forces curl's `CURL_ZLIB`, `CURL_BROTLI` and `CURL_ZSTD`
@@ -13,11 +13,10 @@ curl macro creates cache strings, so parent normal variables alone do not
 enforce that policy. HTTPS/OpenSSL and strict runtime ownership checks remain
 enabled; unowned Homebrew libraries are not copied as a workaround.
 
-Only the Arm package lane resolves the image-default Xcode through
-`xcode-select -p`, validates major version 26 and exports `DEVELOPER_DIR` plus its
-resolved C/C++ compilers. It uses no hardcoded Xcode installation path or
-fallback. A separate `xcode-27` runner installs the Arm archive built on `macos-26`.
-The download and release checks use the producer’s `production-macos-26-gui-ON` prefix.
+The Arm package job selects Xcode 26.3 on `macos-15` through
+`DEVELOPER_DIR` and verifies the compiler before building. The clean-install
+job runs on `xcode-27` and downloads the matching artifact by its
+`production-macos-15-gui-ON` prefix.
 Before dependency builds, the Arm lane logs Xcode, SDK, compiler and actual
 host runtime, then compiles, links and runs `stop_source`, `stop_token` and
 `jthread` cancellation with a ten-second process bound. The macOS
@@ -26,13 +25,10 @@ as `-isysroot` to the probe. Its verified `SDKROOT` is exported for the full
 Arm job; CMake receives `CMAKE_OSX_SYSROOT` and FFmpeg receives its explicit
 `--sysroot`, selected compiler and compile/link deployment flags. These values
 are retained in preflight metadata, CMakeCache and FFmpeg build options.
-The explicit deployment
-target is 15.0; this is a build target, while execution evidence applies to the
-actual hosted macOS version. Package load-command metadata records the actual
-SDK/minimum version. Intel packaging and the independent diagnostic keep their
-existing defaults. This route executes on the actual hosted macOS26 version;
-the 15.0 deployment target does not establish a macOS15 runtime test.
-No cancellation implementation or test inventory changes.
+The Arm deployment target is macOS 15.0. Package load commands record the
+SDK and minimum OS version. Run results also record the host version so the
+build's runtime coverage is clear. Intel packaging and diagnostics use their
+image defaults.
 
 `BuildDesktopRelease.ps1` reuses `BuildProductionProfile.ps1` and the existing
 `native-package` target. Windows keeps `local-ai-transcribe-windows-x64.zip`.

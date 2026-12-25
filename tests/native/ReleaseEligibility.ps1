@@ -19,7 +19,7 @@ try { $inventorySHA=[Convert]::ToHexString($hashAlgorithm.ComputeHash([Text.Enco
 finally { $hashAlgorithm.Dispose() }
 # The Arm installer runs on a different image. Its input must identify the build runner.
 $arm = Get-ReleaseTargets | Where-Object { $_.platform -eq "macos-arm64" }
-if ($arm.prefix -cne "production-macos-26-gui-ON") { throw "Arm64 artifact prefix must match the production build." }
+if ($arm.prefix -cne "production-macos-15-gui-ON") { throw "Arm64 artifact prefix must match the production build." }
 $targets=@(); $humanTargets=@()
 foreach ($definition in Get-ReleaseTargets) {
     $directory="$baseline/$($definition.platform)"
