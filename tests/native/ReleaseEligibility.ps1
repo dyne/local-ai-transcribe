@@ -17,9 +17,11 @@ $inventoryLF=[IO.File]::ReadAllText("$PSScriptRoot/ctest-inventory.json").Replac
 $hashAlgorithm=[Security.Cryptography.SHA256]::Create()
 try { $inventorySHA=[Convert]::ToHexString($hashAlgorithm.ComputeHash([Text.Encoding]::UTF8.GetBytes($inventoryLF))).ToLowerInvariant() }
 finally { $hashAlgorithm.Dispose() }
-# The Arm installer runs on a different image. Its input must identify the build runner.
+# Installed checks and release assembly use the production build label.
 $arm = Get-ReleaseTargets | Where-Object { $_.platform -eq "macos-arm64" }
 if ($arm.prefix -cne "production-macos-15-gui-ON") { throw "Arm64 artifact prefix must match the production build." }
+$intel = Get-ReleaseTargets | Where-Object { $_.platform -eq 'macos-x86_64' }
+if ($intel.prefix -cne 'production-macos-15-intel-gui-ON') { throw 'Intel artifact prefix must match the production build.' }
 $targets=@(); $humanTargets=@()
 foreach ($definition in Get-ReleaseTargets) {
     $directory="$baseline/$($definition.platform)"

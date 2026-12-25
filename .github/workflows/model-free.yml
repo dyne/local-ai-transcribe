@@ -108,9 +108,9 @@ jobs:
         # The shipping Linux binary is built and tested separately by musl.
         # Native Arm runner allocation is required for qualification, outside PRs.
         include: >-
-          ${{ fromJSON(inputs.release_version && '[{"os":"macos-15","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
-          || github.event_name == 'pull_request' && '[{"os":"ubuntu-24.04"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
-          || '[{"os":"ubuntu-24.04"},{"os":"macos-15","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]') }}
+          ${{ fromJSON(inputs.release_version && '[{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
+          || github.event_name == 'pull_request' && '[{"os":"ubuntu-24.04"},{"os":"macos-15-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
+          || '[{"os":"ubuntu-24.04"},{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]') }}
     steps:
       - uses: actions/checkout@v6.0.2
         with:
@@ -128,20 +128,25 @@ jobs:
           done
           brew list --versions openssl@3 || brew install openssl@3
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
-      - name: Validate Arm Xcode 26 and C++20 cancellation
-        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+      - name: Select Xcode 26.3 and the macOS 15 deployment target
+        if: runner.os == 'macOS'
         shell: pwsh
         env:
-          MACOSX_DEPLOYMENT_TARGET: '15.0'
           DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
         run: |
           if (-not (Test-Path -LiteralPath $env:DEVELOPER_DIR -PathType Container)) {
             throw "Required Xcode installation not found at $env:DEVELOPER_DIR"
           }
+          & xcodebuild -version
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot run the selected Xcode.' }
+          "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
+          "MACOSX_DEPLOYMENT_TARGET=15.0" >> $env:GITHUB_ENV
+      - name: Validate Arm C++20 cancellation
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
           ./tools/native/MacCancellationPreflight.ps1 -Evidence "$env:RUNNER_TEMP/arm-toolchain"
           "SDKROOT=$env:SDKROOT" >> $env:GITHUB_ENV
-          "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
-          "MACOSX_DEPLOYMENT_TARGET=$env:MACOSX_DEPLOYMENT_TARGET" >> $env:GITHUB_ENV
           "CC=$(& xcrun --find clang)" >> $env:GITHUB_ENV
           if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve selected Xcode C compiler.' }
           "CXX=$(& xcrun --find clang++)" >> $env:GITHUB_ENV
@@ -196,7 +201,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.docs_only != 'true' && inputs.release_version == ''
     name: macOS baseline dependency diagnostics
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6.0.2
@@ -225,14 +230,14 @@ jobs:
       fail-fast: false
       matrix:
         include: >-
-          ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-2025","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]'
-          || '[{"os":"windows-2025","platform":"windows-x64"},{"os":"xcode-27","build_os":"macos-15","platform":"macos-arm64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]') }}
+          ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-2025","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x86_64"}]'
+          || '[{"os":"windows-2025","platform":"windows-x64"},{"os":"macos-15","platform":"macos-arm64"},{"os":"macos-15-intel","platform":"macos-x86_64"}]') }}
     uses: ./.github/workflows/qualify-installed.yml
     with:
       run_contract_fixtures: ${{ inputs.release_version == '' }}
       os: ${{ matrix.os }}
       platform: ${{ matrix.platform }}
-      artifact: production-${{ matrix.build_os || matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
+      artifact: production-${{ matrix.os }}-gui-ON-${{ github.sha }}-${{ github.run_attempt }}
       archive: local-ai-transcribe-${{ matrix.platform }}.zip
   musl:
     needs: scope
