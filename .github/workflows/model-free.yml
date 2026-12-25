@@ -108,9 +108,9 @@ jobs:
         # The shipping Linux binary is built and tested separately by musl.
         # Native Arm runner allocation is required for qualification, outside PRs.
         include: >-
-          ${{ fromJSON(inputs.release_version && '[{"os":"macos-26","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
+          ${{ fromJSON(inputs.release_version && '[{"os":"macos-15","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
           || github.event_name == 'pull_request' && '[{"os":"ubuntu-24.04"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]'
-          || '[{"os":"ubuntu-24.04"},{"os":"macos-26","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]') }}
+          || '[{"os":"ubuntu-24.04"},{"os":"macos-15","arch":"arm64"},{"os":"macos-26-intel","arch":"x86_64"},{"os":"windows-2025","arch":"x64"}]') }}
     steps:
       - uses: actions/checkout@v6.0.2
         with:
@@ -128,14 +128,16 @@ jobs:
           done
           brew list --versions openssl@3 || brew install openssl@3
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
-      - name: Validate image-default Arm Xcode and C++20 cancellation
+      - name: Validate Arm Xcode 26 and C++20 cancellation
         if: runner.os == 'macOS' && matrix.arch == 'arm64'
         shell: pwsh
         env:
           MACOSX_DEPLOYMENT_TARGET: '15.0'
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
         run: |
-          $env:DEVELOPER_DIR = (& xcode-select -p).Trim()
-          if ($LASTEXITCODE -ne 0 -or -not $env:DEVELOPER_DIR) { throw 'Cannot resolve image-default Xcode.' }
+          if (-not (Test-Path -LiteralPath $env:DEVELOPER_DIR -PathType Container)) {
+            throw "Required Xcode installation not found at $env:DEVELOPER_DIR"
+          }
           ./tools/native/MacCancellationPreflight.ps1 -Evidence "$env:RUNNER_TEMP/arm-toolchain"
           "SDKROOT=$env:SDKROOT" >> $env:GITHUB_ENV
           "DEVELOPER_DIR=$env:DEVELOPER_DIR" >> $env:GITHUB_ENV
@@ -224,7 +226,7 @@ jobs:
       matrix:
         include: >-
           ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-2025","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]'
-          || '[{"os":"windows-2025","platform":"windows-x64"},{"os":"xcode-27","build_os":"macos-26","platform":"macos-arm64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]') }}
+          || '[{"os":"windows-2025","platform":"windows-x64"},{"os":"xcode-27","build_os":"macos-15","platform":"macos-arm64"},{"os":"macos-26-intel","platform":"macos-x86_64"}]') }}
     uses: ./.github/workflows/qualify-installed.yml
     with:
       run_contract_fixtures: ${{ inputs.release_version == '' }}

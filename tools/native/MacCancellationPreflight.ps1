@@ -16,7 +16,7 @@ function Capture([string]$Name, [string]$Program, [string[]]$Arguments) {
 }
 Capture xcode xcodebuild @('-version')
 if ((Get-Content -Raw "$Evidence/xcode.stdout") -notmatch '(?m)^Xcode 26(?:\.|\s|$)') {
-    throw 'Arm packaging requires image-default Xcode 26. Inspect the toolchain evidence.'
+    throw 'Arm packaging requires Xcode 26. Inspect the toolchain evidence.'
 }
 Capture sdk-version xcrun @('--sdk','macosx','--show-sdk-version')
 Capture sdk-path xcrun @('--sdk','macosx','--show-sdk-path')
