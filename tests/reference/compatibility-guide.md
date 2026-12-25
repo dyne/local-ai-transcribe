@@ -12,8 +12,8 @@ release.
 | Candidate | Application and companion | Runtime contract and observed limits |
 | --- | --- | --- |
 | Windows MSVC x64 | `local-ai-transcribe-windows-x64.zip`; `local-ai-transcribe.exe`, `srt2txt.exe` | Owned codec, OpenVINO and MSVC libraries included; CPU needs no Intel GPU/NPU driver. Hosted Windows 2025 execution does not establish every Windows 10/11 installation. Unsigned; signing/SmartScreen acceptance pending. |
-| macOS Arm64 | `local-ai-transcribe-macos-arm64.zip` | Native hosted Arm runner; Arm deployment target 15.0, runtime checks on the actual hosted macOS 26 image. Minimum-OS acceptance remains untested. |
-| macOS Intel x86-64 | `local-ai-transcribe-macos-x86_64.zip` | Native hosted Intel runner; actual toolchain/minimum-OS load commands retained. No Rosetta or universal-binary substitution. |
+| macOS Arm64 | `local-ai-transcribe-macos-arm64.zip` | Native `macos-15` build and clean-install jobs. The deployment target is 15.0. Runtime evidence applies to the hosted OS build recorded in CI. |
+| macOS Intel x86-64 | `local-ai-transcribe-macos-x86_64.zip` | Native `macos-15-intel` build and clean-install jobs. The deployment target is 15.0. CI records the toolchain and minimum-OS load commands. |
 | Linux x86-64 musl | `local-ai-transcribe-linux-x86_64-musl.tar.gz`; `local-ai-transcribe`, `srt2txt` | Approved pinned `dyne/musl-action` static-x11 toolchain; every ELF has no interpreter/shared dependency. Software X11 renderer; XWayland supplies Wayland display access. Host X11 socket, CA store and external dialog provider remain prerequisites. |
 
 On macOS both executables are in

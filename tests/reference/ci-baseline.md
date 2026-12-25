@@ -11,7 +11,7 @@ required jobs.
 Pull requests that change code or packaging inputs require GUI-enabled production builds for Ubuntu, Windows,
 Intel macOS, and static Linux musl. The installed checks cover Windows,
 Intel macOS, and Linux musl. Manual and release qualification also run
-the native Arm64 build on `macos-15` and clean installation on `xcode-27`.
+the native Arm64 build and clean installation on `macos-15`.
 Those runs require the exact source, CTest, native GUI, archive, and
 installed matrix for all four targets before `Model-free required` succeeds.
 PRs limited to `GUIDE.md`, `HARDWARE-TESTING.md`, or Markdown under
@@ -170,9 +170,10 @@ Additional model-free checks run before each Windows/Linux build:
 
 The same standard production jobs create Windows/macOS archives and retain package hashes, source/compiler/architecture metadata, native rendered journeys and extracted CLI/companion checks. See [desktop package contracts](desktop-packages.md). Native dialog acceptance, external file associations and real-model qualification remain distinct human checks.
 
-The Arm64 package job uses `macos-15` with Xcode 26.3. The clean installation
-runs independently on `xcode-27`. Intel packaging and diagnostics use
-`macos-26-intel`. In run 51756226388, both attempts on `macos-26` ended before
+Arm64 builds and clean installations use `macos-15`. Intel builds, clean
+installations and diagnostics use `macos-15-intel`. Both package builds use
+Xcode 26.3. The historical installed-artifact workflow keeps its original
+runner images for its frozen packages. In run 51756226388, both attempts on `macos-26` ended before
 a runner acquired the job. The older `macos-15` image also had queue-only
 cancellations in run 49867867099. A successful native build and installation
 are still required. The cancellation preflight checks the selected toolchain

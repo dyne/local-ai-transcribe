@@ -1,7 +1,7 @@
 # Windows and macOS production package contracts
 
 Pull requests build the GUI on Windows x64 (MSVC) and Intel macOS
-(`macos-26-intel`). Manual and release runs also build on Arm64 macOS
+(`macos-15-intel`). Manual and release runs also build on Arm64 macOS
 (`macos-15`). Each build runs the full model-free suite, with 198 tests on
 Windows and 200 on each Mac. No workflow downloads or loads model weights.
 
@@ -13,10 +13,9 @@ curl macro creates cache strings, so parent normal variables alone do not
 enforce that policy. HTTPS/OpenSSL and strict runtime ownership checks remain
 enabled; unowned Homebrew libraries are not copied as a workaround.
 
-The Arm package job selects Xcode 26.3 on `macos-15` through
-`DEVELOPER_DIR` and verifies the compiler before building. The clean-install
-job runs on `xcode-27` and downloads the matching artifact by its
-`production-macos-15-gui-ON` prefix.
+Both macOS package jobs select Xcode 26.3 through `DEVELOPER_DIR`.
+Separate clean-install jobs run the resulting archives on `macos-15` and
+`macos-15-intel`, matching the build architecture.
 Before dependency builds, the Arm lane logs Xcode, SDK, compiler and actual
 host runtime, then compiles, links and runs `stop_source`, `stop_token` and
 `jthread` cancellation with a ten-second process bound. The macOS
@@ -25,10 +24,9 @@ as `-isysroot` to the probe. Its verified `SDKROOT` is exported for the full
 Arm job; CMake receives `CMAKE_OSX_SYSROOT` and FFmpeg receives its explicit
 `--sysroot`, selected compiler and compile/link deployment flags. These values
 are retained in preflight metadata, CMakeCache and FFmpeg build options.
-The Arm deployment target is macOS 15.0. Package load commands record the
+Both macOS builds target 15.0. Package load commands record the
 SDK and minimum OS version. Run results also record the host version so the
-build's runtime coverage is clear. Intel packaging and diagnostics use their
-image defaults.
+build's runtime coverage is clear.
 
 `BuildDesktopRelease.ps1` reuses `BuildProductionProfile.ps1` and the existing
 `native-package` target. Windows keeps `local-ai-transcribe-windows-x64.zip`.
