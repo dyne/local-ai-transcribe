@@ -2,7 +2,7 @@
 
 ## Install
 
-Download your platform archive and its SHA-256 checksum from
+Download your platform archive and the `SHA256SUMS` file from
 [GitHub Releases](https://github.com/dyne/local-ai-transcribe/releases/latest).
 The desktop archives are
 `local-ai-transcribe-windows-x64.zip`, `local-ai-transcribe-macos-arm64.zip`,
@@ -10,7 +10,8 @@ The desktop archives are
 `local-ai-transcribe-linux-x86_64-musl.tar.gz`. See the
 [compatibility and rollout guide](tests/reference/compatibility-guide.md) for
 native paths, prerequisites, migration and the reversible Windows rollout.
-Extract an archive into its own application directory.
+Compare your archive’s SHA-256 digest with its entry in `SHA256SUMS`, then
+extract the archive into its own application directory.
 Each archive contains `local-ai-transcribe` and `srt2txt` (`.exe` on Windows),
 their native libraries, notices, source information and file checksums.
 Run the commands from that directory, or use their absolute paths. Python,

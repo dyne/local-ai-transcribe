@@ -116,6 +116,14 @@ Reject 'failed-matrix' {param($root) $m=Get-Content -Raw "$root/matrix.json"|Con
 Reject 'wrong-source' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$m.sourceRevision='9'*40;Save-Matrix $root $m} 'matrix is missing or failed'
 Reject 'missing-target' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$m.targets=@($m.targets|Select-Object -First 3);Save-Matrix $root $m} 'four desktop artifacts'
 Reject 'changed-archive' {param($root) Add-Content "$root/assets/local-ai-transcribe-windows-x64.zip" 'changed'} 'Evidence digest differs'
+Reject 'invalid-internal-sidecar' {
+    param($root)
+    $m = Get-Content -Raw "$root/matrix.json" | ConvertFrom-Json -AsHashtable
+    $path = "$root/$($m.targets[0].checksum.path)"
+    Set-Content -LiteralPath $path -Value ('0' * 64)
+    $m.targets[0].checksum = Ref $root $path
+    Save-Matrix $root $m
+} 'archive naming/checksum differs'
 Reject 'historical-installed-source' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[0].installed.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.sourceRevision='9'*40;Write-Json $p $r;$m.targets[0].installed=Ref $root $p;Save-Matrix $root $m} 'another source, run or archive'
 Reject 'historical-installed-run' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[0].installed.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.inputIdentity.runId='99';Write-Json $p $r;$m.targets[0].installed=Ref $root $p;Save-Matrix $root $m} 'another source, run or archive'
 Reject 'failed-ctest' {param($root) $m=Get-Content -Raw "$root/matrix.json"|ConvertFrom-Json -AsHashtable;$p="$root/$($m.targets[0].ctest.path)";$r=Get-Content -Raw $p|ConvertFrom-Json -AsHashtable;$r.counts.failed=1;Write-Json $p $r;$m.targets[0].ctest=Ref $root $p;Save-Matrix $root $m} 'CTest evidence differs or failed'
@@ -132,6 +140,23 @@ Reject 'human-failed-metric' {param($root) $r=Get-Content -Raw "$root/human-qual
 $plan=@(Get-ReleasePublicationPlan $eligibility $revision $version @{tag=$null;release=$null})
 if ('create-exact-lightweight-tag' -notin $plan -or 'publish-verified-draft' -notin $plan) { throw 'Successful dry-run plan incomplete.' }
 $results.Add(@{name='new-draft-plan';passed=$true})
+$archives = @(Get-ReleaseTargets | ForEach-Object { $_.archive } | Sort-Object -CaseSensitive)
+$expectedAssets = @($archives) + 'SHA256SUMS'
+if ($eligibility.assets.Count -ne 5 -or @($eligibility.assets.Keys | Where-Object { $_ -cnotin $expectedAssets }).Count) {
+    throw 'Public release must contain four archives and the single SHA256SUMS manifest.'
+}
+$rows = foreach ($name in $archives) {
+    "$((Ref $baseline "$baseline/assets/$name").sha256)  $name"
+}
+$expectedManifest = ($rows -join "`n") + "`n"
+if ([Text.Encoding]::ASCII.GetString($eligibility.manifest) -cne $expectedManifest) {
+    throw 'The public manifest must list each verified archive exactly once in filename order.'
+}
+[IO.File]::WriteAllBytes("$Work/SHA256SUMS", $eligibility.manifest)
+if ((Ref $Work "$Work/SHA256SUMS").sha256 -cne $eligibility.assets['SHA256SUMS']) {
+    throw 'The published manifest digest does not match the bytes to upload.'
+}
+$results.Add(@{name='single-public-checksum-manifest';passed=$true})
 foreach ($state in @(@{tag=@{type='commit';sha=('9'*40)};release=$null},@{tag=$null;release=@{version=$version;sourceRevision=$revision;draft=$true;assets=@(@{name='unexpected';sha256=('9'*64)})}},@{tag=$null;release=@{version=$version;sourceRevision=$revision;draft=$true;assets=@(@{name='local-ai-transcribe-windows-x64.zip';sha256=('9'*64)})}})) {
     $failed=$false;try{$null=Get-ReleasePublicationPlan $eligibility $revision $version $state}catch{$failed=$true}
     if(-not $failed){throw 'Immutable tag/asset check accepted a conflict.'};$results.Add(@{name='immutable-conflict';passed=$true})
@@ -177,6 +202,9 @@ $before=@(Get-ChildItem $baseline -File -Recurse | Sort-Object FullName | ForEac
 & "$PSScriptRoot/../../tools/native/PublishWindowsRelease.ps1" -Repository $repository -Version $version -Revision $revision -ArtifactDirectory "$baseline/assets" -EvidenceDirectory $baseline -AllowSyntheticDryRun > "$Work/publisher-dry-run.json"
 $dry=Get-Content -Raw "$Work/publisher-dry-run.json"|ConvertFrom-Json
 if ($dry.publicReleaseAllowed -ne $false -or $dry.mode -cne 'dry-run') { throw 'Dry-run exposed publication.' }
+if (@($dry.assets.PSObject.Properties).Count -ne 5 -or $dry.assets.SHA256SUMS -cne $eligibility.assets['SHA256SUMS']) {
+    throw 'Dry-run asset list differs from the publication manifest.'
+}
 $draft=$dry.draftRequest
 if ($draft.tag_name -cne $version -or $draft.name -cne $version -or $draft.target_commitish -cne $revision -or
     $draft.draft -isnot [bool] -or -not $draft.draft -or

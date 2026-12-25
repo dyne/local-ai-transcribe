@@ -280,7 +280,8 @@ skip candidate releases. Only the final main release job gets contents write
 permission after successful qualification. The publisher defaults to a local
 dry run. Synthetic fixtures never authorize publication. CI verifies the run,
 all four archive/checksum pairs and source identities, creates an exact lightweight
-tag, uploads to a draft, verifies all eight assets, then publishes. Never overwrite tags
+tag, and uploads four archives and one `SHA256SUMS` file. It verifies all five
+draft assets before publishing. Never overwrite tags
 or assets. Matching drafts may resume; an existing public release is read-only.
 The human CPU reference does not establish NPU behavior. NPU validation
 requires a Windows machine and driver; absent hardware stays pending human

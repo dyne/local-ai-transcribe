@@ -56,7 +56,6 @@ function Assert-ReleaseMatrix([string]$Root,[string]$Revision,[string]$Repositor
         if ($target.archive.path -cne "assets/$($definition.archive)" -or $target.checksum.path -cne "assets/$($definition.archive).sha256" -or
             [IO.Path]::GetFileName($archive) -cne $definition.archive -or [IO.File]::ReadAllText($checksum).Trim() -cne "$($target.archive.sha256)  $($definition.archive)") { throw 'Release archive naming/checksum differs.' }
         $assets[$definition.archive]=$target.archive.sha256
-        $assets["$($definition.archive).sha256"]=$target.checksum.sha256
         $metadata=Get-Content -Raw (Assert-ReleaseFile $Root $target.metadata) | ConvertFrom-Json
         if ($metadata.sourceRevision -cne $Revision -or $metadata.platform -cne $definition.platform -or $metadata.gui -cne 'ON' -or $metadata.profile -cne 'production' -or $metadata.version -cne $Version) { throw 'Packaged source/profile/version differs.' }
         if ($definition.os -ceq 'Linux' -and ($metadata.action -cne 'abc4ba007dfe8305b78ca772445db4418090e64f' -or $metadata.toolchainSHA256 -cne '53d059be3b7ade7411c402fc57319400971490b4d4bc9b433a6f52e059c111ac')) { throw 'Linux distribution requires the approved static-x11 action/toolchain.' }
@@ -109,7 +108,16 @@ function Assert-ReleaseMatrix([string]$Root,[string]$Revision,[string]$Repositor
             }
         }
     }
-    return @{matrix=$matrix; matrixSHA256=(Get-FileHash "$Root/matrix.json").Hash.ToLowerInvariant(); assets=$assets; inputs=$packageInputs}
+    # Generate the public manifest from the four verified archives. Stable order
+    # and LF endings keep its digest identical across publication retries.
+    $rows = foreach ($name in ($assets.Keys | Sort-Object -CaseSensitive)) {
+        "$($assets[$name])  $name"
+    }
+    $manifest = [Text.Encoding]::ASCII.GetBytes(($rows -join "`n") + "`n")
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $assets['SHA256SUMS'] = [Convert]::ToHexString($sha.ComputeHash($manifest)).ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    return @{matrix=$matrix; matrixSHA256=(Get-FileHash "$Root/matrix.json").Hash.ToLowerInvariant(); assets=$assets; manifest=$manifest; inputs=$packageInputs}
 }
 function Assert-PublicationRun($Run, $Matrix, [string]$RunId, [string]$RunAttempt, [string]$EvidenceAttempt, [string]$Event) {
     # The publisher is the last job in the live workflow. Its successful
@@ -176,6 +184,6 @@ function Get-ReleasePublicationPlan($Eligibility,[string]$Revision,[string]$Vers
     }
     if (-not $State.tag) { $operations += 'create-exact-lightweight-tag' }
     if (-not $State.release) { $operations += 'create-draft' }
-    $operations += @('upload-only-missing-matching-assets','verify-all-eight-assets-and-tag','publish-verified-draft')
+    $operations += @('upload-only-missing-matching-assets','verify-all-assets-and-tag','publish-verified-draft')
     return $operations
 }

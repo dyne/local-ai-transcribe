@@ -27,7 +27,7 @@ $draftRequest = @{
 if (-not $Publish) {
     $state=if($PublicationState){Get-Content -Raw $PublicationState | ConvertFrom-Json}else{@{tag=$null;release=$null}}
     $operations=@(Get-ReleasePublicationPlan $eligibility $Revision $Version $state)
-    $plan = @{mode='dry-run'; sourceRevision=$Revision; matrixSHA256=$eligibility.matrixSHA256; publicReleaseAllowed=$false; operations=$operations}
+    $plan = @{mode='dry-run'; sourceRevision=$Revision; matrixSHA256=$eligibility.matrixSHA256; publicReleaseAllowed=$false; operations=$operations; assets=$eligibility.assets}
     if ('create-draft' -in $operations) { $plan.draftRequest = $draftRequest }
     $plan | ConvertTo-Json -Depth 6
     return
@@ -41,9 +41,6 @@ $checkout=(& git -C "$PSScriptRoot/../.." rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $checkout -cne $Revision -or (& git -C "$PSScriptRoot/../.." status --porcelain --untracked-files=no)) { throw 'Publication tools require the exact clean reviewed source.' }
 $archiveName = 'local-ai-transcribe-windows-x64.zip'
 $archive = Join-Path $ArtifactDirectory $archiveName
-$checksum = "$archive.sha256"
-$archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-if ([IO.File]::ReadAllText($checksum).Trim() -cne "$archiveHash  $archiveName") { throw 'Archive checksum differs.' }
 $expectedAssets = $eligibility.assets
 $zip = [IO.Compression.ZipFile]::OpenRead($archive)
 try {
@@ -70,6 +67,8 @@ try {
 # Local verification above completes before any GitHub mutation.
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('native-release-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
+$manifestPath = Join-Path $scratch 'SHA256SUMS'
+[IO.File]::WriteAllBytes($manifestPath, $eligibility.manifest)
 function Invoke-Gh([string[]]$Arguments, [switch]$AllowMissing) {
     $errorPath = Join-Path $scratch 'gh.stderr'
     $output = @(& gh @Arguments 2> $errorPath)
@@ -133,7 +132,7 @@ if ($release) { Assert-Release $release }
 if ($release -and -not $release.draft) {
     if (-not $tag) { throw 'Published release has no matching tag.' }
     Test-Assets $release -RequireAll
-    Write-Output "Verified existing $Version for $Revision with all eight assets."
+    Write-Output "Verified existing $Version for $Revision with all $($expectedAssets.Count) assets."
     return
 }
 if ($release) { Test-Assets $release }
@@ -156,8 +155,9 @@ $releaseEndpoint = "repos/$Repository/releases/$releaseId"
 foreach ($name in $expectedAssets.Keys) {
     if (-not @($release.assets | Where-Object { $_.name -ceq $name }).Count) {
         # GitHub rejects an upload with the same name as an existing asset.
+        $uploadPath = if ($name -ceq 'SHA256SUMS') { $manifestPath } else { Join-Path $ArtifactDirectory $name }
         Invoke-Gh @('api', '--method', 'POST', "https://uploads.github.com/${releaseEndpoint}/assets?name=$name",
-            '-H', 'Content-Type: application/octet-stream', '--input', (Join-Path $ArtifactDirectory $name)) | Out-Null
+            '-H', 'Content-Type: application/octet-stream', '--input', $uploadPath) | Out-Null
     }
 }
 $release = Invoke-Gh @('api', $releaseEndpoint) | ConvertFrom-Json
@@ -171,4 +171,4 @@ if ($release.draft) {
     Test-Assets $release -RequireAll
     if (-not (Get-Tag)) { throw 'Release tag disappeared during publication.' }
 }
-Write-Output "Published and verified $Version for $Revision with all eight assets."
+Write-Output "Published and verified $Version for $Revision with all $($expectedAssets.Count) assets."
