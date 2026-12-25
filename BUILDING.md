@@ -194,8 +194,8 @@ Sampling is not a kernel trace.
 
 FFmpeg 7.1.6 provides native audio decoding in common containers. Build options,
 source hashes, licenses and source identities are packaged under
-`share/doc/local-ai-transcribe`. Check `SHA256SUMS` and the archive's adjacent
-`.sha256` file. The Windows ZIP includes the application, converter, and runtime
+`share/doc/local-ai-transcribe`. Compare the downloaded archive with the
+release’s `SHA256SUMS`. The archive contains its own installed-file manifest. The Windows ZIP includes the application, converter, and runtime
 libraries. Models are acquired separately on Windows.
 
 The desktop build fetches pinned SDL3, Dear ImGui, ImKit, and Clay sources.
@@ -209,7 +209,7 @@ macOS Arm64 and assemble the source/digest-bound release matrix. The
 four shipping packages with the intended version, their full production tests,
 clean installs and evidence checks. Without a bump, CI stops after version
 resolution. After successful qualification, the final job automatically
-publishes all four packages and checksums with GitHub-generated release notes.
+publishes all four packages and a single `SHA256SUMS` file with GitHub-generated release notes.
 CI never acquires, initializes or transcribes real model weights.
 The release workflow previews the version read-only on PRs with pinned
 `ietf-tools/semver-action`, using full tag history and the exact event SHA.
@@ -218,7 +218,7 @@ releases follow Conventional Commits. If the commits require no version
 bump, the workflow skips publication.
 
 The publisher defaults to a dry run locally. Only the final release job on
-`main` gets write access. It checks all eight draft assets against the exact
+`main` gets write access. It checks all five draft assets against the exact
 source and package digests before publishing. Existing tags and assets are
 immutable. Matching drafts can resume, and existing public releases are
 checked read-only. See [release gates](tests/reference/release-gates.md).

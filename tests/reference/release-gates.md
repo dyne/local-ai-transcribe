@@ -57,8 +57,10 @@ job. It checks the source, version, run ID, producing attempt, artifact IDs,
 digests and package receipts before creating the lightweight tag. It creates a
 draft with the version as title and asks GitHub to
 [generate release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes).
-It uploads each of the four archives and four SHA-256 files, then checks the
-tag, names, upload states and digests before making the release public.
+It generates a single `SHA256SUMS` from the four verified archive digests.
+It uploads the four archives and that manifest, then checks the tag, names,
+upload states and digests before making the release public. The per-archive
+checksum files are kept in the CI evidence bundle.
 
 If only publication failed, rerun the publishing job to reuse the successful
 qualification attempt. A matching draft keeps its existing notes and assets.

@@ -9,7 +9,7 @@ a Whisper model.
 
 ## Transcribe a recording
 
-1. [Download the archive and SHA-256 checksum](https://github.com/dyne/local-ai-transcribe/releases/latest)
+1. [Download your platform archive and the `SHA256SUMS` file](https://github.com/dyne/local-ai-transcribe/releases/latest)
    for Windows x64, macOS (Apple Silicon or Intel) or Linux x86-64.
    Verify the checksum and extract the archive into its own folder.
 2. Open **Local AI Transcribe** and select **Choose media**. Pick a file
